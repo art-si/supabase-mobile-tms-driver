@@ -1,3 +1,4 @@
+import { distanceMeters } from '@mobile-core/coordinates'
 import type { Waybill } from '@/api/types'
 
 const AVERAGE_TRUCK_SPEED_KMH = 60
@@ -38,23 +39,6 @@ function toValidPoint(point?: RoutePoint) {
   }
 }
 
-function toRadians(value: number) {
-  return (value * Math.PI) / 180
-}
-
-function distanceBetweenKm(start: ValidRoutePoint, end: ValidRoutePoint) {
-  const earthRadiusKm = 6371
-  const latDelta = toRadians(end.latitude - start.latitude)
-  const lonDelta = toRadians(end.longitude - start.longitude)
-  const startLat = toRadians(start.latitude)
-  const endLat = toRadians(end.latitude)
-
-  const a =
-    Math.sin(latDelta / 2) ** 2 +
-    Math.cos(startLat) * Math.cos(endLat) * Math.sin(lonDelta / 2) ** 2
-  return earthRadiusKm * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
-}
-
 export function getRouteDistanceKm(waybill?: Waybill | null) {
   if (!waybill) return undefined
   if (Number.isFinite(waybill.remainingDistanceKm)) return Number(waybill.remainingDistanceKm)
@@ -70,9 +54,14 @@ export function getRoutePointsDistanceKm(routePoints?: RoutePoint[]) {
   for (let index = 1; index < points.length; index += 1) {
     const previous = points[index - 1]
     const current = points[index]
-    if (previous && current) total += distanceBetweenKm(previous, current)
+    if (previous && current) {
+      total += distanceMeters(
+        [previous.longitude, previous.latitude],
+        [current.longitude, current.latitude]
+      ) ?? 0
+    }
   }
-  return total
+  return total / 1000
 }
 
 export function getWaybillRoutePoints(waybill?: Waybill | null) {

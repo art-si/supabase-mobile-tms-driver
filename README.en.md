@@ -1,6 +1,6 @@
 <div align="center">
 
-The app uses the shared design system in supabase-mobile-pro. Build it from the main repository’s modules directory, or use MOBILE_PRO_ROOT to locate the matching main repository checkout.
+The app uses the shared design system in `supabase-mobile-pro`. For a standalone checkout, run `pnpm install` to download the pinned Gitee archive. A checkout under the main repository's `modules/` directory uses the local shared sources. Set `MOBILE_PRO_ROOT` to point to a local platform checkout for joint development.
   <h1>Art Supabase TMS Driver</h1>
   <p><strong>A driver-facing H5 and WeChat Mini Program connected to the Art Supabase TMS execution lifecycle</strong></p>
   <p>

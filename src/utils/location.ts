@@ -1,4 +1,5 @@
 import { captureBrowserGcj02, captureNativeGcj02, toGcj02Location, type LocationCoordinates } from '@mobile-core/location'
+import { distanceMeters } from '@mobile-core/coordinates'
 import type { CargoOperationLocation } from '@/api/types'
 import { isAndroidApp } from '@mobile-core/platform'
 
@@ -104,14 +105,8 @@ export function calculateDistanceMeters(
 ): number | null {
   if (centerLongitude == null || centerLatitude == null) return null
 
-  const radians = (value: number) => (value * Math.PI) / 180
-  const latitudeDelta = radians(centerLatitude - location.latitude)
-  const longitudeDelta = radians(centerLongitude - location.longitude)
-  const a =
-    Math.sin(latitudeDelta / 2) ** 2 +
-    Math.cos(radians(location.latitude)) *
-      Math.cos(radians(centerLatitude)) *
-      Math.sin(longitudeDelta / 2) ** 2
-
-  return 6371000 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
+  return distanceMeters(
+    [location.longitude, location.latitude],
+    [centerLongitude, centerLatitude]
+  ) ?? null
 }

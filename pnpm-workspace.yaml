@@ -3,5 +3,16 @@ allowBuilds:
   core-js: true
   core-js-pure: true
   esbuild: true
-minimumReleaseAgeExclude:
-  - vite@8.1.0
+# Expose Pro packages that application code and Uni resolve by name.
+publicHoistPattern:
+  - '@capacitor/*'
+  - '@dcloudio/*'
+  - '@vue/compiler-sfc'
+  - '@vue/tsconfig'
+  - '@wot-ui/ui'
+  - 'pinia'
+  - 'playwright'
+  - 'sass'
+  - 'typescript'
+  - 'vite'
+  - 'vue'
