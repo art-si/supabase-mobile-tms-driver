@@ -3,6 +3,7 @@ import MobileWorkspace from '@mobile-core/components/MobileWorkspace.vue'
 import MobileEmptyState from '@mobile-core/components/MobileEmptyState.vue'
 import { computed, ref } from "vue";
 import { onLoad, onShow } from "@dcloudio/uni-app";
+import { usePullDownRefresh } from "@mobile-core/pull-down-refresh";
 import { getDriverExpenseContext } from "@/api/expense";
 import { getUserFacingErrorMessage } from "@/api/supabase";
 import type {
@@ -55,6 +56,7 @@ onLoad((query) => {
 onShow(() => {
   if (!sheetVisible.value) void load();
 });
+usePullDownRefresh(load, () => !sheetVisible.value && !loading.value);
 
 async function load() {
   if (!id.value) {

@@ -11,7 +11,7 @@ import MobileTopBar from '@mobile-core/components/MobileTopBar.vue'
 import MobileWorkspace from '@mobile-core/components/MobileWorkspace.vue'
 import TmsPageSkeleton from '@mobile-core/components/TmsPageSkeleton.vue'
 import { revealControl } from '@mobile-core/form-focus'
-import TmsDateTimePicker from '@/components/business/TmsDateTimePicker.vue'
+import MobileCalendarDate from '@mobile-core/components/MobileCalendarDate.vue'
 import {
   appointmentError, getDriverAppointmentContext, submitDriverAppointment,
   type AppointmentKind, type EligibleAppointmentWaybill
@@ -194,8 +194,8 @@ async function submit() {
           {{ saving ? '正在提交…' : '提交入场申请' }}
         </MobileAction>
       </view>
-      <TmsDateTimePicker
-        :model-value="scheduledAt ?? defaultDate.getTime()" v-model:visible="dateOpen" title="选择预计入场时间"
+      <MobileCalendarDate
+        :model-value="scheduledAt ?? defaultDate.getTime()" v-model:visible="dateOpen" title="选择预计入场时间" trigger-id="appointment-time" show-time
         @update:model-value="scheduledAt = $event"
       />
     </MobileWorkspace>

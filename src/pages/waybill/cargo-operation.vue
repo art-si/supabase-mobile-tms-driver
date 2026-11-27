@@ -569,6 +569,7 @@ function showError(error: unknown, fallback: string) {
               :images="form.photoUrls"
               :label="title + '照片'"
               upload-label="上传照片"
+              overlay-remove
               :readonly="isCompleted"
               :disabled="Boolean(state.uploading) || state.submitting || state.analyzing"
               :uploading="state.uploading === 'photo'"
@@ -587,6 +588,7 @@ function showError(error: unknown, fallback: string) {
               :images="form.weighbridgeTicketUrls"
               :label="title + '磅单'"
               upload-label="上传磅单"
+              overlay-remove
               :limit="3"
               :readonly="isCompleted"
               :disabled="Boolean(state.uploading) || state.submitting || state.analyzing"

@@ -37,6 +37,24 @@ export function openWaybillNavigation({ point, address, name }: ReturnType<typeo
   // #endif
 }
 
+export function openCoordinateOnMap(point: Pick<ValidRoutePoint, 'latitude' | 'longitude'>, address = '') {
+  // #ifdef H5
+  const coordinates = encodeURIComponent(`${point.latitude},${point.longitude}`)
+  openWebMapUrl(`https://apis.map.qq.com/uri/v1/geocoder?coord=${coordinates}&referer=tms-driver`, true)
+  // #endif
+
+  // #ifndef H5
+  uni.openLocation({
+    latitude: point.latitude,
+    longitude: point.longitude,
+    name: '费用发生位置',
+    address,
+    scale: 16,
+    fail() { uni.showToast({ title: '地图暂不可用，请稍后重试', icon: 'none' }) }
+  })
+  // #endif
+}
+
 // #ifdef H5
 function openWebMapLocation(name: string, address: string, destination?: ValidRoutePoint) {
   const title = encodeURIComponent(name || address || '目的地')
@@ -45,21 +63,26 @@ function openWebMapLocation(name: string, address: string, destination?: ValidRo
     ? `https://apis.map.qq.com/uri/v1/routeplan?type=drive&to=${title}&tocoord=${destination.latitude},${destination.longitude}&policy=1&referer=tms-driver`
     : `https://apis.map.qq.com/uri/v1/search?keyword=${keyword}&referer=tms-driver`
 
+  openWebMapUrl(url)
+}
+
+function openWebMapUrl(url: string, preserveDraft = false) {
   if (isAndroidApp()) {
-    void openAndroidMap(url)
+    void openAndroidMap(url, preserveDraft)
     return
   }
   const opened = window.open(url, '_blank')
-  if (!opened) window.location.href = url
+  if (!opened && preserveDraft) uni.showToast({ title: '请允许浏览器打开地图后重试', icon: 'none' })
+  else if (!opened) window.location.href = url
 }
 
-async function openAndroidMap(url: string) {
+async function openAndroidMap(url: string, preserveDraft = false) {
   try {
     const { Browser } = await import('@capacitor/browser')
     await Browser.open({ url })
   } catch {
-    // The bridge can still hand an external top-level navigation to Android.
-    window.location.assign(url)
+    if (preserveDraft) uni.showToast({ title: '地图暂不可用，请稍后重试', icon: 'none' })
+    else window.location.assign(url)
   }
 }
 // #endif

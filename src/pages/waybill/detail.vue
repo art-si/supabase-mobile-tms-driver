@@ -464,7 +464,9 @@ function viewReceipt() {
                   variant="link"
                   :disabled="actionBusy"
                   @click="openCancellation"
-                >{{ activeAction === 'cancel' ? '正在取消…' : '取消运单' }}</MobileAction>
+                >
+                  <MobileInlineLabel icon="close" :label="activeAction === 'cancel' ? '正在取消…' : '取消运单'" />
+                </MobileAction>
               </view>
             </template>
 

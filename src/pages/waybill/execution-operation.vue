@@ -12,7 +12,7 @@ import {
 import type { ExecutionAction, Waybill } from "@/api/types";
 import MobileIcon from "@mobile-core/components/MobileIcon.vue";
 import TmsPageSkeleton from "@mobile-core/components/TmsPageSkeleton.vue";
-import TmsDateTimePicker from "@/components/business/TmsDateTimePicker.vue";
+import MobileCalendarDate from "@mobile-core/components/MobileCalendarDate.vue";
 import MobileAction from "@mobile-core/components/MobileAction.vue";
 import MobileEvidence from "@mobile-core/components/MobileEvidence.vue";
 import MobileField from "@mobile-core/components/MobileField.vue";
@@ -282,6 +282,7 @@ function showError(error: unknown, fallback: string) {
           <MobileEvidence
             :images="form.photoUrls"
             :label="photoLabel"
+            overlay-remove
             :uploading="state.uploading"
             :disabled="submissionLocked"
             @remove="removePhoto"
@@ -314,10 +315,12 @@ function showError(error: unknown, fallback: string) {
           {{ submission === 'saving' ? '正在提交…' : submission === 'saved' ? '已提交' : title }}
         </MobileAction>
       </view>
-      <TmsDateTimePicker
+      <MobileCalendarDate
         v-model="form.occurredAt"
         v-model:visible="datePickerVisible"
         :title="'选择' + timeLabel"
+        trigger-id="execution-time"
+        show-time
       />
     </MobileWorkspace>
   </wd-config-provider>

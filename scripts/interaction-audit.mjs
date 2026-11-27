@@ -79,6 +79,19 @@ async function visit(path, ready) {
   }
 }
 
+async function pullDown() {
+  await page.evaluate(() => { window.scrollTo(0, 0); document.body.scrollTop = 0; document.documentElement.scrollTop = 0 })
+  const client = await context.newCDPSession(page)
+  const touch = (type, y) => client.send('Input.dispatchTouchEvent', {
+    type, touchPoints: type === 'touchEnd' ? [] : [{ x: 150, y, id: 1 }]
+  })
+  try {
+    await touch('touchStart', 170)
+    for (const y of [185, 210, 245, 285, 330, 375, 420]) await touch('touchMove', y)
+    await touch('touchEnd')
+  } finally { await client.detach() }
+}
+
 async function step(name, action, options = {}) {
   const before = page.url()
   let error = ''
@@ -339,6 +352,18 @@ try {
       })
       await scope.getByRole('button', { name: visibleProofName, exact: true }).waitFor()
     }
+    const checkOverlayRemove = async (name, scope = page) => {
+      const remove = scope.getByRole('button', { name, exact: true })
+      const geometry = await remove.evaluate(element => {
+        const target = element.getBoundingClientRect()
+        const tile = element.closest('.mobile-evidence__item').getBoundingClientRect()
+        const mark = element.querySelector('.mobile-evidence__remove-mark')?.getBoundingClientRect()
+        return { width: target.width, height: target.height, top: target.top - tile.top, right: tile.right - target.right, mark: mark?.width }
+      })
+      if (geometry.width < 44 || geometry.height < 44 || geometry.top > 1 || geometry.right > 1 || !geometry.mark) {
+        throw new Error(`Upload delete control is not a top-right touch target: ${name} ${JSON.stringify(geometry)}`)
+      }
+    }
     const detailPath = `/pages/waybill/detail?id=${encodeURIComponent(waybillId)}`
     await visit(detailPath, detailReady)
     await step('lifecycle-accept', async () => {
@@ -359,6 +384,8 @@ try {
       await chooser.element().dispatchEvent('cancel')
       await uploadFixtureImage('上传照片', '预览第 1 张装货照片')
       await uploadFixtureImage('上传磅单', '预览第 1 张装货磅单')
+      await checkOverlayRemove('删除第 1 张装货照片')
+      await checkOverlayRemove('删除第 1 张装货磅单')
       const submit = action('提交装货信息')
       await page.locator('#cargo-net-weight input').fill('0')
       await page.getByText('请输入大于 0 的净重。', { exact: true }).waitFor()
@@ -370,7 +397,10 @@ try {
       await tare.fill('13')
       await page.getByText('毛重不得小于皮重。', { exact: true }).waitFor()
       if (!await submit.isDisabled()) throw new Error('Inconsistent gross and tare weights enabled cargo submission')
-      const [grossBox, tareBox] = await Promise.all([gross.boundingBox(), tare.boundingBox()])
+      const [grossBox, tareBox] = await page.evaluate(() => ['#cargo-gross-weight input', '#cargo-tare-weight input'].map(selector => {
+        const rect = document.querySelector(selector)?.getBoundingClientRect()
+        return rect ? { y: rect.y } : null
+      }))
       if (!grossBox || !tareBox || Math.abs(grossBox.y - tareBox.y) > 1) throw new Error('A weight error misaligned the weight inputs')
       await gross.fill('')
       await tare.fill('')
@@ -379,6 +409,7 @@ try {
     })
     await step('lifecycle-departure', async () => {
       await action('录入发车信息').click()
+      await checkOverlayRemove('删除第 1 张发车照片')
       const field = page.locator('#execution-odometer input')
       const odometer = await field.inputValue()
       const departureRpc = request => request.url().endsWith('/rest/v1/rpc/tms_record_waybill_departure')
@@ -412,6 +443,8 @@ try {
     })
     await step('lifecycle-sign', async () => {
       await action('办理签收').click()
+      await checkOverlayRemove('删除第 1 张签收回单')
+      await checkOverlayRemove('删除第 1 张签字照片')
       await page.locator('#signature-signer input').fill('测试签收人')
       await action('确认签收').click()
       await page.getByRole('dialog', { name: '签收已完成' }).waitFor()
@@ -437,6 +470,7 @@ try {
       await page.getByRole('dialog', { name: '选择费用项目' }).locator('.mobile-select__option').first().click()
       await page.locator('#expense-amount input').fill('96.30')
       await uploadFixtureImage('添加费用凭证', '预览第 1 张费用凭证', page.getByRole('dialog', { name: '新增费用上报' }))
+      await checkOverlayRemove('删除第 1 张费用凭证', page.getByRole('dialog', { name: '新增费用上报' }))
       await action('提交审批').click()
       const record = page.locator('.expense-record').filter({ hasText: 'BX20261116002' })
       await record.getByText('审批中', { exact: true }).waitFor()
@@ -527,7 +561,10 @@ try {
     })
   }
   await step('waybill-refresh', async () => {
-    await page.locator('[aria-label="刷新运单列表"]').click()
+    await page.waitForFunction(() => !document.querySelector('.driver-stack[aria-busy="true"]'))
+    const request = page.waitForRequest(item => item.url().includes('tms_list_driver_mobile_waybills'))
+    await pullDown()
+    await request
     await page.waitForSelector(listReady, { timeout: 20000 })
   })
   await step('waybill-card-open', () => page.locator('.route-card--list .route-card__open').first().click())
@@ -633,6 +670,12 @@ try {
     const timePicker = page.getByRole('dialog', { name: (await dateTrigger.getAttribute('aria-label')) ?? '', exact: true })
     const dateBefore = await dateValue.innerText()
     await step(`execution-${action}-date-picker`, async () => {
+      const dock = await page.locator('.execution-footer').evaluate(element => {
+        const footer = element.getBoundingClientRect()
+        const workspace = element.closest('.mobile-workspace--sticky-dock').getBoundingClientRect()
+        return { footer: footer.width, workspace: workspace.width, offset: Math.abs(footer.left - workspace.left) }
+      })
+      if (Math.abs(dock.footer - dock.workspace) > 1 || dock.offset > 1) throw new Error(`The submission dock must span the workspace: ${JSON.stringify(dock)}`)
       const dateRect = await dateTrigger.boundingBox()
       const odometerRect = await page.locator('#execution-odometer').boundingBox()
       if (!dateRect || !odometerRect || dateRect.height < 44 ||

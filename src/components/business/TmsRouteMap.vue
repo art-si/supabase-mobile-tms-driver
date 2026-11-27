@@ -368,9 +368,10 @@ function loadAmap() {
   if (amapLoadPromise) return amapLoadPromise
   const key = import.meta.env.VITE_AMAP_KEY
   const securityJsCode = import.meta.env.VITE_AMAP_SECURITY_JS_CODE
+  const serviceHost = import.meta.env.VITE_AMAP_SERVICE_HOST?.trim()
   if (!key) return Promise.reject(new RouteConfigurationError('地图 JS API 密钥未配置'))
-  if (securityJsCode) {
-    window._AMapSecurityConfig = { securityJsCode }
+  if (!window._AMapSecurityConfig && (serviceHost || securityJsCode)) {
+    window._AMapSecurityConfig = serviceHost ? { serviceHost } : { securityJsCode }
   }
 
   const script = document.createElement('script')
@@ -982,6 +983,7 @@ declare global {
     AMap?: any
     _AMapSecurityConfig?: {
       securityJsCode?: string
+      serviceHost?: string
     }
   }
 }

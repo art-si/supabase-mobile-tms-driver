@@ -6,13 +6,14 @@ import { fixtureAccount, fixturePassword, useAuditFixture } from './audit-fixtur
 const account = fixtureAccount || process.env.TMS_AUDIT_ACCOUNT || process.argv[2]
 const password = fixturePassword || process.env.TMS_AUDIT_PASSWORD || process.argv[3]
 const width = Number(process.env.TMS_AUDIT_WIDTH || process.argv[4] || 393)
+const height = Number(process.env.TMS_AUDIT_HEIGHT || 852)
 if (!account || !password) throw new Error('Provide account and password as arguments or environment variables.')
 
 const base = process.env.TMS_AUDIT_BASE || 'http://127.0.0.1:5173/'
 const output = resolve(process.env.TMS_AUDIT_OUTPUT || 'artifacts/visual-audit')
 await mkdir(output, { recursive: true })
 const browser = await chromium.launch({ channel: 'chrome', headless: true })
-const context = await browser.newContext({ viewport: { width, height: 852 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce' })
+const context = await browser.newContext({ viewport: { width, height }, isMobile: true, hasTouch: true, reducedMotion: 'reduce' })
 await useAuditFixture(context, base)
 const page = await context.newPage()
 try {
@@ -77,7 +78,11 @@ try {
   console.log('date picker opened')
   const timePicker = page.getByRole('dialog', { name: '选择签收时间', exact: true })
   const confirmTime = timePicker.getByRole('button', { name: '确定', exact: true })
-  await timePicker.locator('.datetime-sheet__time-field .wd-input').first().waitFor({ timeout: 10000 })
+  const hour = timePicker.getByRole('spinbutton', { name: '小时', exact: true })
+  const minute = timePicker.getByRole('spinbutton', { name: '分钟', exact: true })
+  await hour.waitFor({ timeout: 10000 })
+  await timePicker.locator('.mobile-calendar__day').first().waitFor()
+  if (await timePicker.locator('input').count()) throw new Error('Time must be selected instead of typed')
   await page.waitForTimeout(200)
   const pickerScreenshot = resolve(output, `${width}-signature-date-picker.png`)
   await page.screenshot({ path: pickerScreenshot })
@@ -86,24 +91,40 @@ try {
   const dateAfter = await displayedDate.innerText()
   await dateControl.click()
   await page.waitForFunction(() => document.activeElement?.closest('[role="dialog"][aria-label="选择签收时间"]'))
-  const nestedTrigger = page.locator('.datetime-sheet__date')
-  await nestedTrigger.press('Space')
-  await page.waitForFunction(() =>
-    document.querySelector('.datetime-sheet__date')?.getAttribute('aria-expanded') === 'true')
-  const calendar = page.getByRole('dialog', { name: '选择日期', exact: true })
-  await calendar.waitFor()
+  await hour.scrollIntoViewIfNeeded()
+  const client = await context.newCDPSession(page)
+  try {
+    for (const [column, name, maximum] of [[hour, '小时', 23], [minute, '分钟', 59]]) {
+      const previous = Number(await column.getAttribute('aria-valuenow'))
+      const box = await column.boundingBox()
+      const x = box.x + box.width / 2, y = box.y + box.height / 2
+      const direction = previous >= maximum - 3 ? -1 : 1
+      const touch = (type, nextY) => client.send('Input.dispatchTouchEvent', {
+        type, touchPoints: type === 'touchEnd' ? [] : [{ x, y: nextY, id: 1 }]
+      })
+      await touch('touchStart', y + 35 * direction)
+      for (const delta of [20, 5, -10, -25, -40, -55]) await touch('touchMove', y + delta * direction)
+      await touch('touchEnd')
+      await page.waitForFunction(({ name, previous }) => Number(document.querySelector(`[role="dialog"][aria-label="选择签收时间"] [role="spinbutton"][aria-label="${name}"]`).getAttribute('aria-valuenow')) !== previous, { name, previous })
+    }
+  } finally { await client.detach() }
   await page.keyboard.press('Escape')
-  await calendar.waitFor({ state: 'hidden' })
-  await page.waitForFunction(() => document.activeElement?.classList.contains('datetime-sheet__date'))
-  await nestedTrigger.press('Enter')
-  await calendar.getByRole('button', { name: '确定', exact: true }).click()
-  await calendar.waitFor({ state: 'hidden' })
-  await page.locator('.datetime-sheet__time-field input').first().fill('19')
-  await page.locator('.datetime-sheet__time-field input').last().fill('35')
+  await timePicker.waitFor({ state: 'hidden' })
+  await page.waitForFunction(() => document.activeElement?.id === 'signature-time')
+  await dateControl.press('Enter')
+  await timePicker.locator('.mobile-calendar__day[aria-pressed="false"]:not([disabled])').first().click()
+  await hour.press('End')
+  await minute.press('End')
+  await page.waitForFunction(() => [...document.querySelectorAll('[aria-label="选择签收时间"] .mobile-time__wheel uni-picker-view-column')].every(column => {
+    const selected = column.querySelector('.mobile-time__option--selected')?.getBoundingClientRect()
+    const indicator = column.querySelector('.uni-picker-view-indicator')?.getBoundingClientRect()
+    return selected && indicator && Math.abs(selected.y - indicator.y) <= 1
+  }))
   await confirmTime.click()
   await timePicker.waitFor({ state: 'hidden' })
   const editedDate = await displayedDate.innerText()
   await dateControl.click()
+  await hour.press('Home')
   await timePicker.getByRole('button', { name: '取消', exact: true }).click()
   await timePicker.waitFor({ state: 'hidden' })
   const afterCancel = await displayedDate.innerText()
@@ -114,7 +135,7 @@ try {
       Math.abs(measurements.dateGap - measurements.signerGap) > 1 ||
       Math.abs(measurements.dateHeight - measurements.signerHeight) > 1 ||
       measurements.noticeIconOffset === null || measurements.noticeIconOffset > 1 || measurements.closeTargetSize < 44 ||
-      dateBefore !== dateAfter || !editedDate.endsWith('19:35') || editedDate !== afterCancel) {
+      dateBefore !== dateAfter || !editedDate.endsWith('23:59') || editedDate !== afterCancel) {
     process.exitCode = 1
   }
 } finally {

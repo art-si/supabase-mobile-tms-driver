@@ -22,13 +22,17 @@ import MobileInlineLabel from "@mobile-core/components/MobileInlineLabel.vue";
 import MobileCalendarDate from "@mobile-core/components/MobileCalendarDate.vue";
 import MobileEvidence from "@mobile-core/components/MobileEvidence.vue";
 import MobileField from "@mobile-core/components/MobileField.vue";
+import MobileLocationFeedback from "@mobile-core/components/MobileLocationFeedback.vue";
 import MobilePickerTrigger from "@mobile-core/components/MobilePickerTrigger.vue";
 import MobileSelect from "@mobile-core/components/MobileSelect.vue";
 import MobileIcon from '@mobile-core/components/MobileIcon.vue'
+import { wgs84ToGcj02 } from "@mobile-core/coordinates";
+import { LocationPermissionError } from "@mobile-core/location";
 import { useAuthStore } from "@/stores/auth";
 import { useDictionaryStore } from "@/stores/dictionary";
 import { chooseImages } from "@mobile-core/files";
-import { getCurrentGcj02Location } from "@/utils/location";
+import { getExpenseLocation } from "@/utils/expense-location";
+import { openCoordinateOnMap } from "@/utils/navigation";
 
 defineOptions({ options: { styleIsolation: "shared" } });
 
@@ -73,6 +77,7 @@ const form = reactive({
   expenseLocation: "",
   longitude: null as number | null,
   latitude: null as number | null,
+  coordinateSystem: null as DriverExpenseRecord["expenseCoordinateSystem"],
   remark: "",
 });
 const attachments = ref<ExpenseAttachmentDraft[]>([]);
@@ -84,12 +89,37 @@ const submitError = ref("");
 const ocrEnabled = ref(true);
 const ocrResult = ref<DriverExpenseOcrAnalyzeResponse>();
 const appliedOcrResult = ref<DriverExpenseOcrAnalyzeResponse>();
+const locationError = ref("");
+const locationPermissionDenied = ref(false);
+const resolvedAddress = ref("");
+const locationResolutionFailed = ref(false);
+const locationAccuracy = ref<number>();
 
 const visible = computed({
   get: () => props.modelValue,
   set: (value) => emit("update:modelValue", value),
 });
 const isEditing = computed(() => Boolean(props.record));
+const locationPoint = computed(() => {
+  const { longitude, latitude } = form;
+  if (typeof longitude !== "number" || typeof latitude !== "number" ||
+    !Number.isFinite(longitude) || !Number.isFinite(latitude) ||
+    Math.abs(longitude) > 180 || Math.abs(latitude) > 90) return null;
+  return { longitude, latitude };
+});
+const mapPoint = computed(() => {
+  const point = locationPoint.value;
+  if (!point) return null;
+  if (form.coordinateSystem === "gcj02") return point;
+  if (form.coordinateSystem === "wgs84") {
+    const [longitude, latitude] = wgs84ToGcj02(point.longitude, point.latitude);
+    return { longitude, latitude };
+  }
+  return null;
+});
+const locationCoordinates = computed(() => locationPoint.value
+  ? `经度 ${locationPoint.value.longitude.toFixed(6)}，纬度 ${locationPoint.value.latitude.toFixed(6)}`
+  : "");
 const expenseItemOptions = computed(() => props.expenseItems.map((item) => ({
   id: item.id,
   name: item.parentName ? `${item.parentName} · ${item.itemName}` : item.itemName,
@@ -165,6 +195,7 @@ function resetForm() {
   form.expenseLocation = record?.expenseLocation || "";
   form.longitude = record?.expenseLongitude ?? null;
   form.latitude = record?.expenseLatitude ?? null;
+  form.coordinateSystem = record?.expenseCoordinateSystem ?? null;
   form.remark = record?.remark || "";
   initialRemoteUrls.value = [...(record?.attachments || [])];
   attachments.value = initialRemoteUrls.value.map((url, index) => ({
@@ -176,6 +207,11 @@ function resetForm() {
   submitError.value = "";
   ocrResult.value = undefined;
   appliedOcrResult.value = undefined;
+  locationError.value = "";
+  locationPermissionDenied.value = false;
+  resolvedAddress.value = "";
+  locationResolutionFailed.value = false;
+  locationAccuracy.value = undefined;
 }
 
 async function prepareSheet() {
@@ -330,23 +366,49 @@ function applyOcrResult() {
 
 async function locateExpense() {
   if (busy.value) return;
+  locationError.value = "";
+  locationPermissionDenied.value = false;
   state.locating = true;
   try {
-    const location = await getCurrentGcj02Location(
-      form.expenseLocation || undefined,
-    );
+    const location = await getExpenseLocation();
     form.longitude = location.longitude;
     form.latitude = location.latitude;
-    form.expenseLocation = location.locationText || form.expenseLocation;
-    uni.showToast({
-      title: location.locationText ? "当前位置已记录" : "坐标已记录，请补充地点名称",
-      icon: location.locationText ? "success" : "none",
-    });
+    form.coordinateSystem = "gcj02";
+    resolvedAddress.value = location.locationText || "";
+    locationResolutionFailed.value = !resolvedAddress.value;
+    locationAccuracy.value = typeof location.accuracyM === "number" && Number.isFinite(location.accuracyM) && location.accuracyM >= 0
+      ? Math.max(1, Math.ceil(location.accuracyM)) : undefined;
+    if (resolvedAddress.value) {
+      form.expenseLocation = resolvedAddress.value;
+    }
   } catch (error) {
-    showError(error, "定位失败，请手动填写地点");
+    locationPermissionDenied.value = error instanceof LocationPermissionError;
+    const message = getUserFacingErrorMessage(error, "定位失败，请稍后重试").replace(/[。！!]+$/, "");
+    locationError.value = `${message}。${locationPoint.value ? "原定位仍保留。" : "也可手动填写地点。"}`;
   } finally {
     state.locating = false;
   }
+}
+
+function updateExpenseLocation(value: string) {
+  form.expenseLocation = value;
+  locationError.value = "";
+  locationPermissionDenied.value = false;
+}
+
+function clearExpenseLocation() {
+  form.longitude = null;
+  form.latitude = null;
+  form.coordinateSystem = null;
+  resolvedAddress.value = "";
+  locationResolutionFailed.value = false;
+  locationAccuracy.value = undefined;
+  locationError.value = "";
+  locationPermissionDenied.value = false;
+}
+
+function viewExpenseLocation() {
+  if (mapPoint.value) openCoordinateOnMap(mapPoint.value, form.expenseLocation.trim());
 }
 
 function formatLocalDate(timestamp: number) {
@@ -368,7 +430,7 @@ function buildOcrFinalPayload() {
     expenseLongitude: form.longitude,
     expenseLatitude: form.latitude,
     expenseCoordinateSystem:
-      form.longitude === null || form.latitude === null ? null : "gcj02",
+      form.longitude === null || form.latitude === null ? null : form.coordinateSystem,
     remark: form.remark.trim() || null,
   };
 }
@@ -441,7 +503,7 @@ async function submit() {
       expenseLongitude: form.longitude,
       expenseLatitude: form.latitude,
       expenseCoordinateSystem:
-        form.longitude === null || form.latitude === null ? null : "gcj02",
+        form.longitude === null || form.latitude === null ? null : form.coordinateSystem,
       remark: form.remark.trim() || null,
     } as const;
     let costId: string;
@@ -580,6 +642,7 @@ function showError(error: unknown, fallback: string) {
           :images="attachmentImages"
           label="费用凭证"
           upload-label="添加费用凭证"
+          overlay-remove
           :uploading="state.choosing"
           :disabled="busy"
           @upload="addAttachments"
@@ -641,18 +704,44 @@ function showError(error: unknown, fallback: string) {
             :disabled="busy"
           />
         </view>
-        <view class="expense-field__location-row">
+        <view class="expense-location">
           <MobileField
-            v-model="form.expenseLocation"
+            :model-value="form.expenseLocation"
             field="expense-location"
             label="费用发生地点"
-            placeholder="选填"
+            placeholder="可手动填写地点名称"
             :maxlength="300"
             :disabled="busy"
-          />
-          <MobileAction variant="link" :disabled="busy" @click="locateExpense">
-            <MobileInlineLabel icon="location" :label="state.locating ? '定位中…' : '当前位置'" :icon-size="16" />
-          </MobileAction>
+            @update:model-value="updateExpenseLocation"
+          >
+            <template #suffix>
+              <MobileAction
+                class="expense-location__locate"
+                variant="icon"
+                :disabled="busy"
+                :aria-busy="state.locating || undefined"
+                :aria-label="state.locating ? '定位中' : locationPoint ? '重新定位' : '获取当前位置'"
+                @click="locateExpense"
+              >
+                <MobileIcon name="location" size="20px" />
+              </MobileAction>
+            </template>
+          </MobileField>
+          <MobileLocationFeedback v-if="locationError" :message="locationError" :permission-denied="locationPermissionDenied" @permission-granted="locateExpense" />
+          <view v-if="locationPoint" class="expense-location__result">
+            <view class="expense-location__result-header">
+              <MobileInlineLabel icon="location" label="位置已记录" icon-size="16px" />
+              <view class="expense-location__result-actions">
+                <MobileAction v-if="mapPoint" variant="link" :disabled="busy" @click="viewExpenseLocation">查看地图</MobileAction>
+                <MobileAction variant="link" :disabled="busy" @click="clearExpenseLocation">清除定位</MobileAction>
+              </view>
+            </view>
+            <text v-if="resolvedAddress" class="expense-location__address">{{ resolvedAddress }}</text>
+            <text class="expense-location__coordinates">{{ locationCoordinates }}</text>
+            <text v-if="locationAccuracy !== undefined" class="expense-location__note">定位精度约 {{ locationAccuracy }} 米</text>
+            <text v-if="!mapPoint" class="expense-location__note">当前坐标暂不能在地图中查看，请重新定位。</text>
+            <text v-else-if="locationResolutionFailed || (!resolvedAddress && !form.expenseLocation.trim())" class="expense-location__note">未获取到详细地址，请确认或填写上方地点名称。</text>
+          </view>
         </view>
         <MobileField
           v-model="form.remark"
@@ -720,7 +809,21 @@ function showError(error: unknown, fallback: string) {
   @include form.field-grid;
 }
 .expense-field__invoice { grid-column: 1 / -1; }
-.expense-field__location-row { --mobile-inline-pair-gap: 5px; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px; }
+.expense-location { display: grid; min-width: 0; gap: 8px; }
+.expense-location__locate.mobile-action { width: 44px; min-width: 44px; height: 44px; min-height: 44px; color: var(--tms-primary-strong); }
+.expense-location__result {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+  padding: 8px 12px;
+  border: 1px solid var(--tms-line);
+  border-radius: 12px;
+  background: var(--tms-surface-soft);
+}
+.expense-location__result-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 8px; color: var(--tms-primary-strong); font-size: 14px; font-weight: 650; }
+.expense-location__result-actions { display: flex; align-items: center; gap: 4px; }
+.expense-location__address, .expense-location__coordinates, .expense-location__note { color: var(--tms-muted); font-size: max(13px, .8125rem); line-height: 1.5; overflow-wrap: anywhere; }
+.expense-location__coordinates { font-variant-numeric: tabular-nums; }
 .expense-ocr { display: grid; min-width: 0; gap: 8px; padding-top: 8px; border-top: 1px solid var(--tms-line-subtle); }
 .expense-ocr__identity { min-width: 0; display: grid; gap: 3px; font-size: 14px; font-weight: 650; }
 .expense-ocr__identity .expense-field__help { font-weight: 400; }

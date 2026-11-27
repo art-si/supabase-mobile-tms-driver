@@ -2,11 +2,11 @@
 import MobileWorkspace from '@mobile-core/components/MobileWorkspace.vue'
 import MobileEmptyState from '@mobile-core/components/MobileEmptyState.vue'
 import { computed, nextTick, ref } from 'vue'
-import { onLoad, onPageScroll, onPullDownRefresh, onShow, onUnload } from '@dcloudio/uni-app'
+import { onLoad, onPageScroll, onShow, onUnload } from '@dcloudio/uni-app'
 import { createLatestRequest } from '@mobile-core/latest-request'
+import { usePullDownRefresh } from '@mobile-core/pull-down-refresh'
 import { watchMobilePageQuery } from '@mobile-core/watchMobilePageQuery'
 import TmsBottomNav from '@/components/business/TmsBottomNav.vue'
-import MobileIcon from '@mobile-core/components/MobileIcon.vue'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
 import MobileInlineLabel from '@mobile-core/components/MobileInlineLabel.vue'
 import MobileSegmented from '@mobile-core/components/MobileSegmented.vue'
@@ -82,13 +82,7 @@ onShow(async () => {
   void load()
 })
 
-onPullDownRefresh(async () => {
-  try {
-    await refreshList()
-  } finally {
-    uni.stopPullDownRefresh()
-  }
-})
+usePullDownRefresh(refreshList, () => !pending.value)
 
 async function load(group: WaybillStatusGroup = active.value) {
   const isCurrent = requests.start()
@@ -155,15 +149,6 @@ function openWaybill(item: Waybill) {
             label="运单状态筛选"
             @update:model-value="switchGroup"
           />
-          <MobileAction
-            class="waybill-refresh" variant="icon"
-            aria-label="刷新运单列表"
-            :disabled="pending"
-            @click="refreshList"
-          >
-            <wd-loading v-if="pending" type="circular" color="var(--tms-primary)" size="30rpx" />
-            <MobileIcon v-else name="refresh" size="32rpx" aria-hidden="true" />
-          </MobileAction>
         </view>
 
         <view v-if="loadError && currentResult" class="waybill-sync-error" role="alert">
@@ -196,9 +181,7 @@ function openWaybill(item: Waybill) {
             </MobileAction>
           </TmsRouteCard>
         </view>
-        <MobileEmptyState v-else class="driver-card" icon="waybill" title="当前筛选下暂无任务" description="可以切换状态，或刷新查看新任务。">
-          <MobileAction class="driver-inline" @click="refreshList">重新同步</MobileAction>
-        </MobileEmptyState>
+        <MobileEmptyState v-else class="driver-card" icon="waybill" title="当前筛选下暂无任务" description="可以切换状态，或下拉刷新查看新任务。" />
       </view>
 
       <TmsBottomNav v-if="!service" active="waybill" />
@@ -207,21 +190,7 @@ function openWaybill(item: Waybill) {
 </template>
 
 <style scoped lang="scss">
-.waybill-filters {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 8px;
-}
-
-.waybill-refresh.mobile-action {
-  align-self: start;
-  margin-top: 4px;
-  color: var(--mobile-workspace-accent);
-  background: var(--mobile-workspace-surface);
-  border: 1px solid var(--mobile-workspace-line);
-  border-radius: 13px;
-}
+.waybill-filters { min-width: 0; }
 
 .waybill-count { margin-inline: 2px; }
 

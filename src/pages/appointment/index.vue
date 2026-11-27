@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { onLoad, onPullDownRefresh, onShow, onUnload } from '@dcloudio/uni-app'
+import { onLoad, onShow, onUnload } from '@dcloudio/uni-app'
 import { createLatestRequest } from '@mobile-core/latest-request'
+import { usePullDownRefresh } from '@mobile-core/pull-down-refresh'
 import { mergePageRows } from '@mobile-core/list-rows'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
 import MobileEmptyState from '@mobile-core/components/MobileEmptyState.vue'
 import MobileIcon from '@mobile-core/components/MobileIcon.vue'
-import MobileInlineLabel from '@mobile-core/components/MobileInlineLabel.vue'
 import MobileListFooter from '@mobile-core/components/MobileListFooter.vue'
 import MobileLoadError from '@mobile-core/components/MobileLoadError.vue'
 import MobileStatusTag from '@mobile-core/components/MobileStatusTag.vue'
@@ -49,10 +49,7 @@ watchAppointmentQuery('index', query => {
   nextOffset = 0
   void load()
 })
-onPullDownRefresh(async () => {
-  try { await load() }
-  finally { uni.stopPullDownRefresh() }
-})
+usePullDownRefresh(() => load(), () => !loading.value)
 
 async function load(append = false) {
   if (loading.value || (append && (loadingMore.value || !hasMore.value))) return
@@ -112,15 +109,6 @@ function openApplication() {
           <view class="driver-stack" :aria-busy="loading || loadingMore">
             <view class="driver-heading appointment-records__heading">
               <text class="mobile-group-title" role="heading" aria-level="2">入场预约记录</text>
-              <MobileAction
-                class="appointment-refresh"
-                variant="link"
-                :aria-label="loading ? '正在刷新预约记录' : '刷新预约记录'"
-                :disabled="loading"
-                @click="load()"
-              >
-                <MobileInlineLabel icon="refresh" :label="loading ? '刷新中…' : '刷新'" :icon-size="16" />
-              </MobileAction>
             </view>
             <MobileLoadError v-if="error" title="预约记录刷新失败" :message="error" @retry="load()" />
             <template v-if="records.length">
@@ -153,7 +141,6 @@ function openApplication() {
 .appointment-action__copy { display: grid; min-width: 0; gap: 2px; }
 .appointment-action__notice { padding-top: 8px; border-top: 1px solid var(--mobile-workspace-line); }
 .appointment-records__heading .mobile-group-title { min-width: 0; margin: 0; overflow-wrap: anywhere; }
-.appointment-refresh { min-width: 44px; min-height: 44px; font-size: max(13px, .8125rem); }
 .appointment-record { display: grid; min-width: 0; gap: 6px; overflow-wrap: anywhere; }
 .appointment-record__no { min-width: 0; color: var(--mobile-workspace-muted); font-size: 13px; font-weight: 650; }
 .appointment-record__time { color: var(--mobile-workspace-ink); font-size: 20px; font-weight: 720; font-variant-numeric: tabular-nums; }

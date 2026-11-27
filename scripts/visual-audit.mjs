@@ -194,7 +194,7 @@ async function capture(name, path) {
     )
   }) : undefined
   const touchTargets = auditAlignment ? await page.locator(
-    '.bottom-nav__item, .waybill-refresh, .top-bar__icon, .mine-icon-button, .mobile-sheet__close, .route-card__nav',
+    '.bottom-nav__item, .top-bar__icon, .mine-icon-button, .mobile-sheet__close, .route-card__nav',
   ).evaluateAll(elements => elements.flatMap(element => {
     const { width, height } = element.getBoundingClientRect()
     return width && height ? [{

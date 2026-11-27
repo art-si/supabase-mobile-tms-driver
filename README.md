@@ -76,7 +76,10 @@ VITE_SUPABASE_MP_URL=
 VITE_SUPABASE_KEY=your-publishable-or-anon-key
 VITE_AMAP_KEY=
 VITE_AMAP_SECURITY_JS_CODE=
+VITE_AMAP_SERVICE_HOST=
 ```
+
+正式 H5 的地图和地点解析可使用 `VITE_AMAP_SERVICE_HOST` 指向已部署的高德 JS 安全代理；安全密钥保存在代理服务端。未配置或解析失败时，费用定位仍保留坐标，地点名称可手动填写。
 
 微信小程序开发与生产构建：
 

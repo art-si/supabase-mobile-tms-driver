@@ -32,10 +32,10 @@
     "appid": "wx024c76d6303e71c6",
     "permission": {
       "scope.userLocation": {
-        "desc": "用于司机到达装卸货地点时进行定位打卡"
+        "desc": "用于装卸货定位打卡及选择费用发生地点"
       }
     },
-    "requiredPrivateInfos": ["getLocation"],
+    "requiredPrivateInfos": ["getLocation", "chooseLocation"],
     "setting": {
       "urlCheck": false,
       "es6": true,

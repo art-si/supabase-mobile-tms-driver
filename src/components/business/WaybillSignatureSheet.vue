@@ -4,7 +4,7 @@ import { getWaybillExecutionContext, signWaybill, uploadWaybillProofFiles } from
 import type { Waybill } from '@/api/types'
 import { getUserFacingErrorMessage } from '@/api/supabase'
 import TmsRecordTimeNotice from '@/components/business/TmsRecordTimeNotice.vue'
-import TmsDateTimePicker from '@/components/business/TmsDateTimePicker.vue'
+import MobileCalendarDate from '@mobile-core/components/MobileCalendarDate.vue'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
 import MobileBottomSheet from '@mobile-core/components/MobileBottomSheet.vue'
 import MobileEvidence from '@mobile-core/components/MobileEvidence.vue'
@@ -204,6 +204,7 @@ function showError(error: unknown, fallback: string) {
             :images="kind === 'receipt' ? form.receiptUrls : form.signatureUrls"
             :label="kind === 'receipt' ? '签收回单' : '签字照片'"
             :upload-label="kind === 'receipt' ? '上传回单' : '上传签字照片'"
+            overlay-remove
             :limit="kind === 'receipt' ? 5 : 3"
             :disabled="state.submitting || Boolean(state.uploading)"
             :uploading="state.uploading === kind"
@@ -240,8 +241,8 @@ function showError(error: unknown, fallback: string) {
       </view>
     </template>
     <template #overlay>
-      <TmsDateTimePicker
-        v-model="form.signedAt" v-model:visible="datePickerVisible" title="选择签收时间"
+      <MobileCalendarDate
+        v-model="form.signedAt" v-model:visible="datePickerVisible" title="选择签收时间" trigger-id="signature-time" show-time
       />
     </template>
   </MobileBottomSheet>

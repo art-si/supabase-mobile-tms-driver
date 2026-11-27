@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
+import { usePullDownRefresh } from '@mobile-core/pull-down-refresh'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
 import MobileEmptyState from '@mobile-core/components/MobileEmptyState.vue'
 import MobileField from '@mobile-core/components/MobileField.vue'
@@ -13,7 +14,7 @@ import MobileWorkspace from '@mobile-core/components/MobileWorkspace.vue'
 import TmsPageSkeleton from '@mobile-core/components/TmsPageSkeleton.vue'
 import { revealControl } from '@mobile-core/form-focus'
 import { driverExceptionError, getDriverExceptionWorkspace, submitDriverException, type DriverExceptionWorkspace } from '@/api/driver-exception'
-import TmsDateTimePicker from '@/components/business/TmsDateTimePicker.vue'
+import MobileCalendarDate from '@mobile-core/components/MobileCalendarDate.vue'
 import { usePageTheme } from '@/composables/usePageTheme'
 import { useAuthStore } from '@/stores/auth'
 import { formatDateTime, formatMoney } from '@/utils/format'
@@ -52,6 +53,7 @@ onLoad((options) => {
   if (typeof options?.id === 'string') linkedWaybill.value = options.id
   void load()
 })
+usePullDownRefresh(load, () => !formOpen.value && !receipt.value && !loading.value && !submitting.value)
 
 async function load() {
   loading.value = true
@@ -184,9 +186,9 @@ async function showRecords() {
           <MobileEmptyState v-else class="driver-card" icon="notice" :title="choices.length ? '暂无异常报备' : '暂无可关联运单'" :description="choices.length ? '发生运输异常时，可选择关联运单提交报备。' : '仅支持已关联运输订单、未取消的本人运单。如有异常，请联系调度。'" />
         </template>
       </view>
-      <TmsDateTimePicker
+      <MobileCalendarDate
         v-if="formOpen" :model-value="Number.isFinite(form.time) ? form.time : Date.now()"
-        v-model:visible="dateOpen" title="选择发生时间"
+        v-model:visible="dateOpen" title="选择发生时间" trigger-id="driver-exception-time" show-time
         @update:model-value="form.time = $event; clearError('time')"
       />
     </MobileWorkspace>
