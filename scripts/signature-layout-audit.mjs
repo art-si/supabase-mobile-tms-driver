@@ -14,6 +14,7 @@ const output = resolve(process.env.TMS_AUDIT_OUTPUT || 'artifacts/visual-audit')
 await mkdir(output, { recursive: true })
 const browser = await chromium.launch({ channel: 'chrome', headless: true })
 const context = await browser.newContext({ viewport: { width, height }, isMobile: true, hasTouch: true, reducedMotion: 'reduce' })
+if (fixtureAccount) process.env.TMS_AUDIT_DETAIL_STATUS ??= 'unloading'
 await useAuditFixture(context, base)
 const page = await context.newPage()
 try {
@@ -28,19 +29,7 @@ try {
   await page.locator('.route-card--detail').waitFor({ timeout: 20000 })
   console.log('detail ready')
   const sign = page.getByRole('button', { name: '办理签收', exact: true })
-  if (await sign.isVisible()) await sign.click()
-  else {
-    const opened = await page.evaluate(() => {
-      const current = getCurrentPages().at(-1)
-      const vm = current?.$vm
-      const state = vm?.$?.setupState
-      if (vm && 'signatureVisible' in vm) vm.signatureVisible = true
-      else if (state && 'signatureVisible' in state) state.signatureVisible = true
-      else return false
-      return true
-    })
-    if (!opened) throw new Error('Use a waybill that is ready for signature to audit this sheet.')
-  }
+  await sign.click({ timeout: 20000 })
   console.log('sheet opened')
   const dateControl = page.getByRole('button', { name: '选择签收时间', exact: true }).first()
   await dateControl.waitFor({ timeout: 20000 })

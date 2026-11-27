@@ -76,6 +76,9 @@ export async function useAuditFixture(context, base) {
       return route.fulfill({ contentType: 'image/svg+xml', body: illustration })
     }
     if (url.origin === origin) return route.fallback()
+    if (url.origin === 'https://tongji-collector.dcloud.net.cn' && url.pathname === '/WebTrack.gif') {
+      return route.fulfill({ status: 204, body: '' })
+    }
     if (!/^\/(rest|auth|functions|storage)\/v1\//.test(url.pathname)) return route.abort()
 
     const method = request.method()
