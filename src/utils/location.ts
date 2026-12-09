@@ -1,4 +1,4 @@
-import { captureBrowserGcj02, captureNativeGcj02, toGcj02Location, type LocationCoordinates } from '@mobile-core/location'
+import { captureBrowserGcj02, captureCapacitorGcj02, captureNativeGcj02, LocationPermissionError, type LocationCoordinates } from '@mobile-core/location'
 import { distanceMeters } from '@mobile-core/coordinates'
 import type { CargoOperationLocation } from '@/api/types'
 import { isAndroidApp } from '@mobile-core/platform'
@@ -19,29 +19,19 @@ export async function getCurrentGcj02Location(locationText?: string): Promise<Ca
 async function getAndroidGcj02Location(locationText?: string): Promise<CargoOperationLocation> {
   try {
     const { Geolocation } = await import('@capacitor/geolocation')
-    let permission = await Geolocation.checkPermissions()
-    if (permission.location === 'prompt' || permission.location === 'prompt-with-rationale') {
-      permission = await Geolocation.requestPermissions({ permissions: ['location'] })
-    }
     // Approximate Android location can be several kilometers from the check-in point.
-    if (permission.location === 'granted') {
-      const { coords } = await Geolocation.getCurrentPosition({
-        enableHighAccuracy: true,
-        enableLocationFallback: true,
-        timeout: 15000,
-        maximumAge: 5000
-      })
-      return withBrowserAddress(toGcj02Location(coords), locationText)
-    }
+    const coordinates = await captureCapacitorGcj02(Geolocation, {
+      requirePrecise: true, timeout: 15000, maximumAge: 5000
+    })
+    return withBrowserAddress(coordinates, locationText)
   } catch (error) {
     const code = error && typeof error === 'object' && 'code' in error ? error.code : undefined
-    if (code === 'OS-PLUG-GLOC-0003') {
+    if (error instanceof LocationPermissionError || code === 'OS-PLUG-GLOC-0003') {
       throw new Error('请在 Android 系统设置中允许应用访问精确位置后重试')
     }
     if (code === 'OS-PLUG-GLOC-0010') throw new Error('定位超时，请移至开阔区域后重试')
     throw new Error('暂时无法获取位置，请开启手机定位服务后重试')
   }
-  throw new Error('请在 Android 系统设置中允许应用访问精确位置后重试')
 }
 
 async function withBrowserAddress(

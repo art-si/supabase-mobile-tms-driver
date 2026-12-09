@@ -9,8 +9,8 @@ importers:
   .:
     dependencies:
       supabase-mobile-pro:
-        specifier: https://gitee.com/art-si/supabase-mobile-pro/repository/archive/d16fa58148cc1653647f862a784445f66029362c.tar.gz
-        version: https://gitee.com/art-si/supabase-mobile-pro/repository/archive/d16fa58148cc1653647f862a784445f66029362c.tar.gz(@types/node@26.6.6)(esbuild@0.27.7)(postcss@8.5.33)(terser@5.48.0)
+        specifier: https://gitee.com/art-si/supabase-mobile-pro/repository/archive/f8a922d4e8d7c8a478a68b015bd60195b8f5938a.tar.gz
+        version: https://gitee.com/art-si/supabase-mobile-pro/repository/archive/f8a922d4e8d7c8a478a68b015bd60195b8f5938a.tar.gz(@types/node@26.6.6)(esbuild@0.27.7)(postcss@8.5.33)(terser@5.48.0)
 
 packages:
 
@@ -1476,8 +1476,8 @@ packages:
     resolution: {integrity: sha512-5AXjrcMClTryPe9LgZrygpB1lj7s0S9E0+W+AHaVKAVyHanafK86iPSvG5xHVSp/jC+VH1UXu0TAEmY279xH7A==}
     engines: {node: '>=14.6'}
 
-  accepts@1.3.8:
-    resolution: {integrity: sha512-PYAthTa2m2VKxuvSD3DPC/Gy+U+sOA1LAuT8mkmRuvw+NACSaeXEQ+NHcVF7rONl6qcaxV3Uuemwawk+7+SJLw==}
+  accepts@1.3.9:
+    resolution: {integrity: sha512-rE953YTErUDjIGLSJLf0OXT8AsdAFY8mI6ghNtJxWLNz5LqNYWCIJ8QfIZlDQI+QtmVUOGB59UrxMVdZ1Kni9Q==}
     engines: {node: '>= 0.6'}
 
   acorn@8.17.0:
@@ -1728,8 +1728,8 @@ packages:
   core-js@3.49.0:
     resolution: {integrity: sha512-es1U2+YTtzpwkxVLwAFdSpaIMyQaq0PBgm3YD1W3Qpsn1NAmO3KSgZfu+oGSWVu6NvLHoHCV/aYcsE5wiB7ALg==}
 
-  cross-spawn@7.0.6:
-    resolution: {integrity: sha512-uV2QOWP2nWzsy2aMp8aRibhi9dlzF5Hgh5SHaB9OiTGEyDTiJJyx0uy51QXdyWbtAHNua4XJzUKca3OzKUd3vA==}
+  cross-spawn@7.1.2:
+    resolution: {integrity: sha512-8BPK2r+sKWC8sDinRwLwrFMq2lXTBBwzYYEB9LiCznfMurOi4FOvQflq3XOLGG+HPdMSVpe+k/s96+AtDEOgPg==}
     engines: {node: '>= 8'}
 
   css-font-size-keywords@1.0.0:
@@ -2372,8 +2372,8 @@ packages:
     engines: {node: '>=16.0.0'}
     hasBin: true
 
-  negotiator@0.6.3:
-    resolution: {integrity: sha512-+EUsqGPLsM+j/zdChZjsnX51g4XrHFOIXwfnCVPGlQk/k5giakcKsuxCObBRu6DSm9opw/O6slWbJdghQM4bBg==}
+  negotiator@0.6.5:
+    resolution: {integrity: sha512-vW9jHoEh5h9LhFq1ty5UHkTKj41A4KXFxNhGt9NjLgftg+90zM0JztED16gRa9p+b/8R36ACwBTomlsQVgXnFQ==}
     engines: {node: '>= 0.6'}
 
   node-addon-api@7.0.0:
@@ -2821,8 +2821,8 @@ packages:
     resolution: {integrity: sha512-NrX+1dVVh+6Y9dnQ19pR0pP4FiEIlUvdTGn8pw6CKTNq5sgib2nIhmUNT5TAmhWmvKr3WcxBcP3E8nWezuipuQ==}
     engines: {node: '>=8'}
 
-  string_decoder@1.3.0:
-    resolution: {integrity: sha512-hkRX8U1WjJFd8LsDJ2yQ/wWWxaopEsABU1XfkM8A+j0+85JAGppt16cr1Whg6KIbb4okU6Mql6BOj+uup/wKeA==}
+  string_decoder@1.4.0:
+    resolution: {integrity: sha512-r8azg21Y67ckRmeG0hHol5CeDXMs4ZFkFT6eXMO39hX7khvJcopBcYTCeWZ0rQXkMoPh8lVdbjmsOMGL8krxRQ==}
 
   strip-ansi@5.2.0:
     resolution: {integrity: sha512-DuRs1gKbBqsMKIZlrffwlug8MHkcnpjs5VPmL1PAh+mA30U0DTotfDZ0d2UUsXpPmPmMMJ6W773MaA3J+lbiWA==}
@@ -2835,14 +2835,14 @@ packages:
   strip-literal@3.1.0:
     resolution: {integrity: sha512-8r3mkIM/2+PpjHoOtiAW8Rg3jJLHaV7xPwG+YRGrv6FP0wwk/toTpATxWYOW0BKdWwl82VT2tFYi5DlROa0Mxg==}
 
-  supabase-mobile-pro@https://gitee.com/art-si/supabase-mobile-pro/repository/archive/d16fa58148cc1653647f862a784445f66029362c.tar.gz:
-    resolution: {integrity: sha512-ebeR1hd2JrwNAAcH5u2t3Ail7NWZJpL6D9o8aCBkyT9J5aK4Rvcugehksy9AX2YCzzRK6+w4TVG2E0FnAc+wJQ==, tarball: https://gitee.com/art-si/supabase-mobile-pro/repository/archive/d16fa58148cc1653647f862a784445f66029362c.tar.gz}
+  supabase-mobile-pro@https://gitee.com/art-si/supabase-mobile-pro/repository/archive/f8a922d4e8d7c8a478a68b015bd60195b8f5938a.tar.gz:
+    resolution: {integrity: sha512-e99Ac7pDfNyePoRmRGilJMIhTAquP5kIyLHpemIJZzuqmXP+GH2d59YMOdCeCcYSPV7qnOKcrOqjzNIql170EA==, tarball: https://gitee.com/art-si/supabase-mobile-pro/repository/archive/f8a922d4e8d7c8a478a68b015bd60195b8f5938a.tar.gz}
     version: 0.1.1
     engines: {node: '>=22.13.0'}
     hasBin: true
 
-  superjson@2.2.6:
-    resolution: {integrity: sha512-H+ue8Zo4vJmV2nRjpx86P35lzwDT3nItnIsocgumgr0hHMQ+ZGq5vrERg9kJBo5AWGmxZDhzDo+WVIJqkB0cGA==}
+  superjson@2.2.7:
+    resolution: {integrity: sha512-QK/H+tosbovdRvIuGqcWn8g3IxPZY7B8ZPowCAmWsV8bPvCk+bGMlZt90C4AxZjnzMO2WBRDacr1+0i1AOy/5g==}
     engines: {node: '>=16'}
 
   supports-color@5.5.0:
@@ -4518,7 +4518,7 @@ snapshots:
       '@ionic/utils-process': 2.1.12
       '@ionic/utils-stream': 3.1.7
       '@ionic/utils-terminal': 2.3.5
-      cross-spawn: 7.0.6
+      cross-spawn: 7.1.2
       debug: 4.4.3
       tslib: 2.9.1
     transitivePeerDependencies:
@@ -5182,7 +5182,7 @@ snapshots:
       mitt: 3.0.1
       perfect-debounce: 1.0.0
       speakingurl: 14.0.1
-      superjson: 2.2.6
+      superjson: 2.2.7
 
   '@vue/devtools-shared@7.7.10':
     dependencies:
@@ -5241,10 +5241,10 @@ snapshots:
 
   '@xmldom/xmldom@0.9.12': {}
 
-  accepts@1.3.8:
+  accepts@1.3.9:
     dependencies:
       mime-types: 2.1.34
-      negotiator: 0.6.3
+      negotiator: 0.6.5
 
   acorn@8.17.0: {}
 
@@ -5480,7 +5480,7 @@ snapshots:
 
   core-js@3.49.0: {}
 
-  cross-spawn@7.0.6:
+  cross-spawn@7.1.2:
     dependencies:
       path-key: 3.1.1
       shebang-command: 2.0.0
@@ -5611,7 +5611,7 @@ snapshots:
 
   express@4.20.0:
     dependencies:
-      accepts: 1.3.8
+      accepts: 1.3.9
       array-flatten: 1.1.1
       body-parser: 1.20.3
       content-disposition: 0.5.4
@@ -6058,7 +6058,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  negotiator@0.6.3: {}
+  negotiator@0.6.5: {}
 
   node-addon-api@7.0.0:
     optional: true
@@ -6302,7 +6302,7 @@ snapshots:
     dependencies:
       inherits: 2.0.4
       process-nextick-args: 2.0.1
-      string_decoder: 1.3.0
+      string_decoder: 1.4.0
       util-deprecate: 1.0.2
 
   readdirp@3.6.0:
@@ -6532,7 +6532,7 @@ snapshots:
       is-fullwidth-code-point: 3.0.0
       strip-ansi: 5.2.0
 
-  string_decoder@1.3.0:
+  string_decoder@1.4.0:
     dependencies:
       safe-buffer: 5.2.1
 
@@ -6548,7 +6548,7 @@ snapshots:
     dependencies:
       js-tokens: 9.0.1
 
-  supabase-mobile-pro@https://gitee.com/art-si/supabase-mobile-pro/repository/archive/d16fa58148cc1653647f862a784445f66029362c.tar.gz(@types/node@26.6.6)(esbuild@0.27.7)(postcss@8.5.33)(terser@5.48.0):
+  supabase-mobile-pro@https://gitee.com/art-si/supabase-mobile-pro/repository/archive/f8a922d4e8d7c8a478a68b015bd60195b8f5938a.tar.gz(@types/node@26.6.6)(esbuild@0.27.7)(postcss@8.5.33)(terser@5.48.0):
     dependencies:
       '@capacitor/android': 8.6.2(@capacitor/core@8.6.2)
       '@capacitor/app': 8.1.2(@capacitor/core@8.6.2)
@@ -6573,6 +6573,7 @@ snapshots:
       '@vue/compiler-sfc': 3.5.45
       '@vue/tsconfig': 0.9.1(typescript@6.0.3)(vue@3.5.45(typescript@6.0.3))
       '@wot-ui/ui': 2.4.0(vue@3.5.45(typescript@6.0.3))
+      json5: 2.2.3
       pinia: 3.0.4(typescript@6.0.3)(vue@3.5.45(typescript@6.0.3))
       playwright: 1.65.1
       sass: 1.108.2
@@ -6602,7 +6603,7 @@ snapshots:
       - utf-8-validate
       - yaml
 
-  superjson@2.2.6:
+  superjson@2.2.7:
     dependencies:
       copy-anything: 4.1.5
 

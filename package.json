@@ -11,9 +11,14 @@
     "typecheck": "mobile-pro typecheck --noEmit --pretty false",
     "audit:visual": "node scripts/visual-audit.mjs",
     "audit:interactions": "node scripts/interaction-audit.mjs",
-    "audit:expense-layout": "node scripts/expense-layout-audit.mjs"
+    "audit:expense-layout": "node scripts/expense-layout-audit.mjs",
+    "postinstall": "mobile-pro design --link"
   },
   "dependencies": {
-    "supabase-mobile-pro": "https://gitee.com/art-si/supabase-mobile-pro/repository/archive/d16fa58148cc1653647f862a784445f66029362c.tar.gz"
+    "supabase-mobile-pro": "https://gitee.com/art-si/supabase-mobile-pro/repository/archive/f8a922d4e8d7c8a478a68b015bd60195b8f5938a.tar.gz"
+  },
+  "packageManager": "pnpm@11.9.0",
+  "engines": {
+    "node": ">=22.13.0"
   }
 }

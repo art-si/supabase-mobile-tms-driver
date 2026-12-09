@@ -6,3 +6,6 @@
 /src/_mobile-core/
 /src/static/fonts/NotoSansSC-OFL.txt
 /src/static/fonts/BootstrapIcons-MIT.txt
+
+# Linked from the pinned Pro package
+/.agents/skills/
