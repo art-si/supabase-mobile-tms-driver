@@ -223,13 +223,13 @@ function showError(error: unknown, fallback: string) {
 
     <template #footer>
       <view class="signature-sheet__footer">
-        <text v-if="!state.loading && !state.error" class="signature-sheet__copy" role="status">
+        <text v-if="!state.loading && !state.error" class="signature-sheet__copy signature-sheet__footer-note" role="status">
           {{ submitMissing.length ? '还需 ' + submitMissing.join('、') : '签收后还需录入收车时间和里程。' }}
         </text>
         <view class="signature-sheet__controls">
           <MobileAction class="signature-sheet__action tms-secondary-action" :disabled="state.submitting" @click="visible = false">取消</MobileAction>
           <MobileAction
-            class="signature-sheet__action tms-primary-action" :disabled="!canSubmit" :aria-busy="state.submitting"
+            class="signature-sheet__action signature-sheet__submit tms-primary-action" :disabled="!canSubmit" :aria-busy="state.submitting"
             @click="submit"
           >
             <view class="mobile-inline-pair">
@@ -249,14 +249,16 @@ function showError(error: unknown, fallback: string) {
 </template>
 
 <style scoped lang="scss">
+@use '@mobile-core/styles/native-layout.scss' as native-layout;
+
 .signature-sheet__section { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .signature-sheet__content {
-  display: grid;
+  @include native-layout.grid-flow;
   gap: 12px;
   padding: 12px max(16px, var(--mobile-safe-right)) 16px max(16px, var(--mobile-safe-left));
 }
 .signature-sheet__fields {
-  display: grid;
+  @include native-layout.grid-flow;
   min-width: 0;
   gap: 10px;
   padding: 14px;
@@ -266,7 +268,19 @@ function showError(error: unknown, fallback: string) {
 }
 .signature-sheet__label { color: var(--tms-text-strong); font-size: 14px; font-weight: 690; }
 .signature-sheet__copy { color: var(--tms-text-secondary); font-size: 13px; line-height: 1.4; overflow-wrap: anywhere; }
-.signature-sheet__footer { display: grid; gap: 8px; }
-.signature-sheet__controls { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+.signature-sheet__footer { @include native-layout.grid-flow; }
+.signature-sheet__controls { @include native-layout.grid-flow(row); }
+/* #ifndef APP-HARMONY */
+.signature-sheet__footer, .signature-sheet__controls { gap: 8px; }
+.signature-sheet__controls { grid-template-columns: repeat(2,minmax(0,1fr)); }
+/* #endif */
+/* #ifdef APP-HARMONY */
+.signature-sheet__footer-note { margin-bottom: 8px; }
+.signature-sheet__submit { margin-left: 8px; }
+/* #endif */
 .signature-sheet__action { display: flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; }
+
+/* #ifdef APP-HARMONY */
+.signature-sheet__action { flex: 1; }
+/* #endif */
 </style>

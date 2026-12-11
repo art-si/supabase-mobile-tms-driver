@@ -91,6 +91,15 @@ try {
   await expectNoOverflow()
   await page.screenshot({ path: `${output}/320-record.png` })
   unavailable = true
+  await page.evaluate(() => uni.startPullDownRefresh())
+  await label('报备记录刷新失败').waitFor()
+  assert(await label('延误 · YD20261116001').isVisible(), 'A failed refresh must preserve the existing records')
+  await page.screenshot({ path: `${output}/320-refresh-error.png` })
+  unavailable = false
+  await button('重试').click()
+  await label('报备记录刷新失败').waitFor({ state: 'hidden' })
+  assert(await label('延误 · YD20261116001').isVisible())
+  unavailable = true
   await page.reload()
   await label('异常报备服务尚未开通。当前有异常时，请先联系调度。').waitFor()
   assert.deepEqual(errors, [])

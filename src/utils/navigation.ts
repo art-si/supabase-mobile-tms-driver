@@ -13,10 +13,12 @@ export function getWaybillNavigationTarget(waybill: Waybill) {
   return { point, address, stop, name: station || point?.name || city || stop }
 }
 
-export function openWaybillNavigation({ point, address, name }: ReturnType<typeof getWaybillNavigationTarget>) {
-
+export function openWaybillNavigation(
+  { point, address, name }: ReturnType<typeof getWaybillNavigationTarget>,
+  showAddress?: (title: string, address: string) => void
+) {
   if (!point) {
-    openAddressFallback(name, address)
+    openAddressFallback(name, address, showAddress)
     return
   }
   // #ifdef H5
@@ -87,7 +89,7 @@ async function openAndroidMap(url: string, preserveDraft = false) {
 }
 // #endif
 
-function openAddressFallback(name: string, address: string) {
+function openAddressFallback(name: string, address: string, showAddress?: (title: string, address: string) => void) {
   if (!address) {
     uni.showToast({ title: '暂无导航地址', icon: 'none' })
     return
@@ -95,21 +97,15 @@ function openAddressFallback(name: string, address: string) {
 
   // #ifdef H5
   openWebMapLocation(name, address)
-  return
   // #endif
 
+  // #ifndef H5
   uni.setClipboardData({
     data: address,
     success() {
       uni.showToast({ title: '已复制目的地地址', icon: 'none' })
     },
-    fail() {
-      uni.showModal({
-        title: name,
-        content: address,
-        showCancel: false,
-        confirmText: '知道了'
-      })
-    }
+    fail() { showAddress?.(name, address) }
   })
+  // #endif
 }

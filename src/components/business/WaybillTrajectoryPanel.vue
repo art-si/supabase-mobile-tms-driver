@@ -170,7 +170,9 @@ const traceDescription = computed(() => {
 </template>
 
 <style scoped lang="scss">
-.trajectory-panel { display: grid; min-width: 0; gap: 10px; }
+@use '@mobile-core/styles/native-layout.scss' as native-layout;
+
+.trajectory-panel { @include native-layout.grid-flow; min-width: 0; gap: 10px; }
 .trajectory-panel__header { flex-wrap: wrap; }
 .trajectory-panel__map {
   position: relative;
@@ -200,9 +202,9 @@ const traceDescription = computed(() => {
   border: 2px solid var(--mobile-workspace-accent);
   border-radius: 50%;
 }
-.trace-list { display: grid; }
+.trace-list { @include native-layout.grid-flow; }
 .trace-list__item {
-  display: grid;
+  @include native-layout.grid-flow;
   min-width: 0;
   gap: 4px;
   padding-block: 9px;

@@ -1,0 +1,22 @@
+{
+  "platforms": [
+    "app-harmony"
+  ],
+  "harmonyLocation": true,
+  "manifest": {
+    "name": "TMS 司机端",
+    "uni-app-x": {
+      "vapor": true
+    },
+    "app-harmony": {
+      "distribute": {
+        "bundleName": "com.artsi.tms.driver",
+        "modules": {
+          "uni-location": {
+            "system": {}
+          }
+        }
+      }
+    }
+  }
+}

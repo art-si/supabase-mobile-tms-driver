@@ -6,6 +6,8 @@
   "scripts": {
     "dev:h5": "mobile-pro uni -p h5",
     "dev:mp-weixin": "mobile-pro uni -p mp-weixin",
+    "prepare:x:app-harmony": "mobile-pro x prepare app-harmony",
+    "build:x:app-harmony": "mobile-pro x build app-harmony",
     "build:h5": "mobile-pro uni build -p h5 --outDir docs",
     "build:mp-weixin": "mobile-pro uni build -p mp-weixin",
     "typecheck": "mobile-pro typecheck --noEmit --pretty false",

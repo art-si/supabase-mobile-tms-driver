@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="TMS Driver">
+  <defs>
+    <linearGradient id="field" x2="1" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#146F69"/>
+      <stop offset="1" stop-color="#082E32"/>
+    </linearGradient>
+  </defs>
+  <g id="background">
+    <path fill="url(#field)" d="M0 0h512v512H0z"/>
+  </g>
+  <g id="foreground">
+    <path fill="#94E2D3" d="M144 392l54-53h28l-42 53zm224 0l-54-53h-28l42 53z"/>
+    <path fill="#FFC46A" d="M247 354h18l10 38h-38z"/>
+    <path fill="#94E2D3" d="M125 182h-15a10 10 0 0 0-10 10v27h17v-20h11zm262 0h15a10 10 0 0 1 10 10v27h-17v-20h-11z"/>
+    <path fill="#F7FFFD" fill-rule="evenodd" d="M190 119h132c17 0 30 10 35 27l22 68c5 16 8 22 8 45v28c0 16-9 28-22 33v14c0 9-7 16-16 16h-19c-9 0-16-7-16-16v-12H198v12c0 9-7 16-16 16h-19c-9 0-16-7-16-16v-14c-13-5-22-17-22-33v-28c0-23 3-29 8-45l22-68c5-17 18-27 35-27zm4 28c-8 0-12 3-14 10l-15 49h182l-15-49c-2-7-6-10-14-10zm-29 106c-7 0-12 5-12 12v10c0 7 5 12 12 12h23c7 0 12-5 12-12v-10c0-7-5-12-12-12zm159 0c-7 0-12 5-12 12v10c0 7 5 12 12 12h23c7 0 12-5 12-12v-10c0-7-5-12-12-12z"/>
+    <path stroke="#0D4C4D" stroke-linecap="round" stroke-width="8" d="M232 266h48m-42 15h36"/>
+  </g>
+</svg>

@@ -162,10 +162,16 @@ async function submit() {
             <template v-if="selected">
               <view class="appointment-facts">
                 <template v-if="choices.length === 1">
+                  <view class="appointment-facts__row">
                   <text class="driver-copy">运单号</text><text class="appointment-facts__value" translate="no">{{ selected.waybillNo }}</text>
+                </view>
                 </template>
-                <text class="driver-copy">车牌号</text><text class="appointment-facts__value" translate="no">{{ selected.plateNo }}</text>
-                <text class="driver-copy">入场区域</text><text class="appointment-facts__value">{{ selected.station || '以调度安排为准' }}</text>
+                <view class="appointment-facts__row">
+                  <text class="driver-copy">车牌号</text><text class="appointment-facts__value" translate="no">{{ selected.plateNo }}</text>
+                </view>
+                <view class="appointment-facts__row">
+                  <text class="driver-copy">入场区域</text><text class="appointment-facts__value">{{ selected.station || '以调度安排为准' }}</text>
+                </view>
               </view>
             </template>
           </view>
@@ -203,6 +209,23 @@ async function submit() {
 </template>
 
 <style scoped lang="scss">
-.appointment-facts { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; gap: 8px 12px; }
+@use '@mobile-core/styles/native-layout.scss' as native-layout;
+
+.appointment-facts {
+  @include native-layout.grid-flow;
+  /* #ifndef APP-HARMONY */
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: 8px 12px;
+  /* #endif */
+}
+/* #ifndef APP-HARMONY */
+.appointment-facts__row { display: contents; }
+/* #endif */
 .appointment-facts__value { min-width: 0; color: var(--mobile-workspace-ink); font-weight: 650; overflow-wrap: anywhere; }
+
+/* #ifdef APP-HARMONY */
+.appointment-facts__row { display: flex; flex-direction: row; align-items: center; margin-bottom: 8px; }
+.appointment-facts__value { flex: 1; margin-left: 12px; }
+/* #endif */
 </style>

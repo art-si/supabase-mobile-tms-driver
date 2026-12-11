@@ -7,6 +7,14 @@ import { usePageTheme } from '@/composables/usePageTheme'
 import { useAuthStore } from '@/stores/auth'
 import { useProfileStore } from '@/stores/profile'
 
+// The H5 bundler resolves assets against the deployment base; native reads its packaged static directory.
+let atlas = '/static/login-atlas.png'
+let driverMark = '/static/brand/driver-mark.png'
+// #ifdef H5
+atlas = new URL('../../static/login-atlas.png', import.meta.url).href
+driverMark = new URL('../../static/brand/driver-mark.png', import.meta.url).href
+// #endif
+
 const { themeName } = usePageTheme()
 const auth = useAuthStore()
 const profile = useProfileStore()
@@ -14,10 +22,8 @@ const profile = useProfileStore()
 const brand = {
   name: 'TMS',
   badge: '司机端',
-  eyebrow: '智慧运输协同',
-  title: '每一程，都清晰可控',
-  description: '任务、路线、车辆与回单集中处理，让运输履约更简单。',
-  benefits: ['任务实时同步', '数据安全连接']
+  title: '司机登录',
+  description: '使用车队分配的账号登录'
 }
 
 function openHome() {
@@ -46,10 +52,7 @@ async function authenticatePhone(code: string) {
 
 function explainError(error: unknown, channel?: 'phone') {
   if (channel === 'phone') return wechatPhoneLoginError(error)
-  return getUserFacingErrorMessage(
-    error,
-    channel === 'phone' ? '手机号登录暂不可用，请使用账号密码登录' : '登录失败，请检查账号与密码'
-  )
+  return getUserFacingErrorMessage(error, '登录失败，请检查账号与密码')
 }
 </script>
 
@@ -57,15 +60,24 @@ function explainError(error: unknown, channel?: 'phone') {
   <MobileLogin
     :theme-name="themeName"
     :brand="brand"
+    presentation="plain"
+    :backdrop-src="atlas"
     account-label="司机账号"
-    account-placeholder="请输入手机号/邮箱"
-    account-hint="使用后台分配的司机账号"
+    account-placeholder="手机号或邮箱"
     remember-key="tms-driver-account"
-    help-text="司机账号由车队管理员开通与管理"
-    forgot-password-text="请联系车队管理员重置密码"
+    help-text="账号开通请联系车队管理员"
+    forgot-password-text="忘记密码，请联系车队管理员重置。"
     :authenticate="authenticate"
     :authenticate-phone="isWechatPhoneLoginEnabled ? authenticatePhone : undefined"
     :explain-error="explainError"
     @success="openHome"
-  />
+  >
+    <template #logo>
+      <image class="driver-login-mark" :src="driverMark" mode="aspectFit" aria-hidden="true" alt="" />
+    </template>
+  </MobileLogin>
 </template>
+
+<style scoped>
+.driver-login-mark { width: 36px; height: 36px; border-radius: 8px; flex-shrink: 0; }
+</style>

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import MobileWorkspace from '@mobile-core/components/MobileWorkspace.vue'
+import MobileLoadError from '@mobile-core/components/MobileLoadError.vue'
 import MobileEmptyState from '@mobile-core/components/MobileEmptyState.vue'
 import { computed, nextTick, ref } from 'vue'
 import { onLoad, onPageScroll, onShow, onUnload } from '@dcloudio/uni-app'
@@ -151,10 +152,8 @@ function openWaybill(item: Waybill) {
           />
         </view>
 
-        <view v-if="loadError && currentResult" class="waybill-sync-error" role="alert">
-          <text>同步失败，当前显示上次查询结果</text>
-          <MobileAction class="waybill-retry" @click="refreshList">重试</MobileAction>
-        </view>
+        <MobileLoadError v-if="loadError && currentResult" inline title="运单刷新失败"
+          message="当前显示上次查询结果。" @retry="refreshList" />
         <TmsPageSkeleton
           v-if="!currentResult"
           compact
@@ -193,24 +192,4 @@ function openWaybill(item: Waybill) {
 .waybill-filters { min-width: 0; }
 
 .waybill-count { margin-inline: 2px; }
-
-.waybill-sync-error {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 4px 10px 4px 14px;
-  color: var(--tms-orange-strong);
-  background: var(--tms-orange-soft);
-  border-radius: 14px;
-  font-size: 13px;
-}
-
-.waybill-retry {
-  flex: none;
-  min-width: 44px;
-  min-height: 44px;
-  color: inherit;
-  font-weight: 700;
-}
 </style>

@@ -1,0 +1,6 @@
+{
+  "layered-image": {
+    "background": "$media:driver_icon_background",
+    "foreground": "$media:driver_icon_foreground"
+  }
+}

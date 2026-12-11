@@ -609,6 +609,7 @@ function showError(error: unknown, fallback: string) {
         </MobileField>
         <view class="expense-field--split">
           <MobileField
+            class="mobile-form-pair__cell"
             v-model="form.amount"
             field="expense-amount"
             label="金额（元）"
@@ -618,7 +619,7 @@ function showError(error: unknown, fallback: string) {
             :disabled="busy"
             required
           />
-          <MobileField field="expense-date" label="发生日期" required>
+          <MobileField class="mobile-form-pair__cell" field="expense-date" label="发生日期" required>
             <MobilePickerTrigger
               id="expense-date"
               label="选择费用发生日期"
@@ -676,6 +677,7 @@ function showError(error: unknown, fallback: string) {
         <text class="expense-field__title" role="heading" aria-level="3">补充信息</text>
         <view class="expense-field__input-grid">
           <MobileField
+            class="mobile-form-pair__cell"
             v-model="form.providerName"
             field="expense-provider"
             label="商户 / 收款方"
@@ -683,7 +685,7 @@ function showError(error: unknown, fallback: string) {
             :maxlength="100"
             :disabled="busy"
           />
-          <MobileField field="expense-payment" label="支付方式">
+          <MobileField class="mobile-form-pair__cell" field="expense-payment" label="支付方式">
             <MobileSelect
               v-model="form.paymentChannel"
               field="expense-payment"
@@ -697,7 +699,7 @@ function showError(error: unknown, fallback: string) {
           <MobileField
             v-model="form.invoiceNo"
             field="expense-invoice"
-            class="expense-field__invoice"
+            class="expense-field__invoice mobile-form-pair__full"
             label="发票号码"
             placeholder="选填"
             :maxlength="100"
@@ -757,8 +759,8 @@ function showError(error: unknown, fallback: string) {
 
     <template #footer>
       <view class="expense-sheet__footer">
-        <text v-if="submitError" class="mobile-dock__note mobile-dock__note--error" role="alert">{{ submitError }}</text>
-        <text v-if="missingFields.length" class="expense-sheet__completion">还需补充：{{ missingFields.join("、") }}</text>
+        <text v-if="submitError" class="expense-sheet__footer-note mobile-dock__note mobile-dock__note--error" role="alert">{{ submitError }}</text>
+        <text v-if="missingFields.length" class="expense-sheet__footer-note expense-sheet__completion">还需补充：{{ missingFields.join("、") }}</text>
         <MobileAction
           class="mobile-dock__action tms-primary-action"
           :aria-busy="state.submitting"
@@ -780,16 +782,18 @@ function showError(error: unknown, fallback: string) {
 </template>
 
 <style scoped lang="scss">
+@use '@mobile-core/styles/native-layout.scss' as native-layout;
+
 @use '@mobile-core/styles/form';
 .expense-sheet__sections {
-  display: grid;
+  @include native-layout.grid-flow;
   min-width: 0;
   gap: 12px;
   padding: 12px max(16px, var(--mobile-safe-right)) 16px max(16px, var(--mobile-safe-left));
   color: var(--tms-text-strong);
 }
 .expense-field {
-  display: grid;
+  @include native-layout.grid-flow;
   min-width: 0;
   gap: 12px;
   padding: 14px;
@@ -809,10 +813,10 @@ function showError(error: unknown, fallback: string) {
   @include form.field-grid;
 }
 .expense-field__invoice { grid-column: 1 / -1; }
-.expense-location { display: grid; min-width: 0; gap: 8px; }
+.expense-location { @include native-layout.grid-flow; min-width: 0; gap: 8px; }
 .expense-location__locate.mobile-action { width: 44px; min-width: 44px; height: 44px; min-height: 44px; color: var(--tms-primary-strong); }
 .expense-location__result {
-  display: grid;
+  @include native-layout.grid-flow;
   min-width: 0;
   gap: 4px;
   padding: 8px 12px;
@@ -824,11 +828,11 @@ function showError(error: unknown, fallback: string) {
 .expense-location__result-actions { display: flex; align-items: center; gap: 4px; }
 .expense-location__address, .expense-location__coordinates, .expense-location__note { color: var(--tms-muted); font-size: max(13px, .8125rem); line-height: 1.5; overflow-wrap: anywhere; }
 .expense-location__coordinates { font-variant-numeric: tabular-nums; }
-.expense-ocr { display: grid; min-width: 0; gap: 8px; padding-top: 8px; border-top: 1px solid var(--tms-line-subtle); }
-.expense-ocr__identity { min-width: 0; display: grid; gap: 3px; font-size: 14px; font-weight: 650; }
+.expense-ocr { @include native-layout.grid-flow; min-width: 0; gap: 8px; padding-top: 8px; border-top: 1px solid var(--tms-line-subtle); }
+.expense-ocr__identity { min-width: 0; @include native-layout.grid-flow; gap: 3px; font-size: 14px; font-weight: 650; }
 .expense-ocr__identity .expense-field__help { font-weight: 400; }
 .expense-ocr__result {
-  display: grid;
+  @include native-layout.grid-flow;
   gap: 6px;
   padding: 10px 12px;
   border-radius: 10px;
@@ -847,6 +851,14 @@ function showError(error: unknown, fallback: string) {
   background: var(--tms-red-soft);
   font-size: 13px;
 }
-.expense-sheet__reject-copy { display: grid; min-width: 0; gap: 4px; overflow-wrap: anywhere; }
-.expense-sheet__footer { display: grid; gap: 6px; }
+.expense-sheet__reject-copy { @include native-layout.grid-flow; min-width: 0; gap: 4px; overflow-wrap: anywhere; }
+.expense-sheet__footer {
+  @include native-layout.grid-flow;
+  /* #ifndef APP-HARMONY */
+  gap: 6px;
+  /* #endif */
+}
+/* #ifdef APP-HARMONY */
+.expense-sheet__footer-note { margin-bottom: 6px; }
+/* #endif */
 </style>

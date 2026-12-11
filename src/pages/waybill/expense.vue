@@ -158,20 +158,20 @@ async function handleSuccess(costId: string) {
 
         <view class="driver-card driver-stack" aria-labelledby="expense-total-title">
           <view class="driver-heading expense-total">
-            <view>
+            <view class="expense-total__copy">
               <text id="expense-total-title" class="driver-copy" role="heading" aria-level="2">累计上报</text>
               <text class="expense-total__amount">{{ formatMoney(stats.totalAmount) }}</text>
             </view>
             <text class="driver-copy">{{ stats.reportCount }} 笔记录</text>
           </view>
           <view class="expense-totals">
-            <view>
+            <view class="expense-totals__cell">
               <text class="driver-copy">审批中</text>
-              <text>{{ stats.pendingCount }} 笔</text>
+              <text class="expense-totals__value">{{ stats.pendingCount }} 笔</text>
             </view>
-            <view>
+            <view class="expense-totals__cell">
               <text class="driver-copy">已通过</text>
-              <text>{{ formatMoney(stats.approvedAmount) }}</text>
+              <text class="expense-totals__value">{{ formatMoney(stats.approvedAmount) }}</text>
             </view>
           </view>
         </view>
@@ -235,28 +235,46 @@ async function handleSuccess(costId: string) {
 </template>
 
 <style scoped lang="scss">
+@use '@mobile-core/styles/native-layout.scss' as native-layout;
+
 .expense-waybill-number { min-width: 0; overflow-wrap: anywhere; color: var(--mobile-workspace-muted); font-size: 14px; font-weight: 650; }
-.expense-total > view { min-width: 0; }
+.expense-total__copy { min-width: 0; }
 .expense-total__amount {
   display: block;
   margin-top: 4px;
   color: var(--mobile-workspace-ink);
-  font-size: clamp(24px, 6.4vw, 34px);
+
+/* #ifndef APP-HARMONY */
+font-size: clamp(24px, 6.4vw, 34px);
+/* #endif */
+
+/* #ifdef APP-HARMONY */
+font-size: 26px;
+/* #endif */
+
   font-weight: 750;
   line-height: 1.15;
-  letter-spacing: -.025em;
+
+/* #ifndef APP-HARMONY */
+letter-spacing: -.025em;
+/* #endif */
+
+/* #ifdef APP-HARMONY */
+letter-spacing: -0.6px;
+/* #endif */
+
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
 .expense-totals {
-  display: grid;
+  @include native-layout.grid-flow(row);
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
   padding-top: 12px;
   border-top: 1px solid var(--mobile-workspace-line);
 }
-.expense-totals > view, .expense-record__name { min-width: 0; display: grid; gap: 3px; }
-.expense-totals > view > text:last-child { font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.expense-totals__cell, .expense-record__name { min-width: 0; @include native-layout.grid-flow; gap: 3px; }
+.expense-totals__value { font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .expense-record__amount-row { flex-wrap: wrap; }
 .expense-record__amount { min-width: 0; font-size: 20px; font-weight: 750; line-height: 1.15; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .expense-record__number { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
@@ -272,4 +290,9 @@ async function handleSuccess(costId: string) {
 }
 .expense-record__review--rejected { color: var(--tms-red-strong); background: var(--tms-red-soft); }
 .expense-record__retry { justify-self: start; }
+
+/* #ifdef APP-HARMONY */
+.expense-totals__cell { flex: 1; }
+.expense-totals__value { margin-top: 3px; }
+/* #endif */
 </style>

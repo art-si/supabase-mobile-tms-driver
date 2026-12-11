@@ -525,7 +525,7 @@ function viewReceipt() {
             <text class="mobile-group-title" role="heading" aria-level="2">货物信息</text>
             <view class="mobile-group">
               <view v-for="row in cargoRows" :key="row.label" class="mobile-row mobile-row--static detail-info-row">
-                <text class="driver-copy">{{ row.label }}</text>
+                <text class="driver-copy detail-info-row__key">{{ row.label }}</text>
                 <text class="detail-info-row__value">{{ row.value }}</text>
               </view>
             </view>
@@ -629,8 +629,10 @@ function viewReceipt() {
 </template>
 
 <style scoped lang="scss">
+@use '@mobile-core/styles/native-layout.scss' as native-layout;
+
 .detail-actions {
-  display: grid;
+  @include native-layout.grid-flow;
   min-width: 0;
   gap: 8px;
   padding-block: 12px;
@@ -663,8 +665,8 @@ function viewReceipt() {
   --mobile-action-link-active-background: var(--tms-red-soft);
 }
 
-.detail-info-row { display: grid; grid-template-columns: minmax(0, auto) minmax(0, 1fr); }
-.detail-info-row > text { min-width: 0; }
+.detail-info-row { @include native-layout.grid-flow(row); grid-template-columns: minmax(0, auto) minmax(0, 1fr); }
+.detail-info-row__key, .detail-info-row__value { min-width: 0; }
 .detail-info-row__value {
   color: var(--mobile-workspace-ink);
   font-size: 14px;
@@ -685,6 +687,10 @@ function viewReceipt() {
   align-items: center;
   gap: 14px;
 }
-.pending-footer__charge { display: grid; gap: 2px; }
+.pending-footer__charge { @include native-layout.grid-flow; gap: 2px; }
 .pending-footer__money { font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+
+/* #ifdef APP-HARMONY */
+.detail-info-row__value { flex: 1; margin-left: 8px; }
+/* #endif */
 </style>

@@ -111,9 +111,11 @@ async function load() {
 </template>
 
 <style scoped lang="scss">
+@use '@mobile-core/styles/native-layout.scss' as native-layout;
+
 .certification-head { flex-wrap: wrap; }
 .certification-sync {
-  display: grid;
+  @include native-layout.grid-flow(row);
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 8px;
@@ -128,4 +130,8 @@ async function load() {
 }
 .certification-sync__action { min-width: 44px; min-height: 44px; }
 .certification-note { display: block; margin-top: 8px; }
+
+/* #ifdef APP-HARMONY */
+.certification-sync__copy { flex: 1; margin-right: 8px; }
+/* #endif */
 </style>

@@ -8,6 +8,14 @@ declare module '*.vue' {
 
 declare module '*.scss'
 
+interface Window {
+  AMap?: any
+  _AMapSecurityConfig?: {
+    securityJsCode?: string
+    serviceHost?: string
+  }
+}
+
 interface ImportMetaEnv {
   readonly VITE_SUPABASE_URL: string
   readonly VITE_SUPABASE_MP_URL?: string

@@ -12,7 +12,7 @@ import { isWechatPhoneLoginEnabled } from '@mobile-core/wechat-phone-login'
 import MobileLoadError from '@mobile-core/components/MobileLoadError.vue'
 import MobileSectionHeading from '@mobile-core/components/MobileSectionHeading.vue'
 import MobileSignOutDialog from '@mobile-core/components/MobileSignOutDialog.vue'
-import { useOverlayFocus } from '@mobile-core/overlay-focus'
+import MobileConfirmDialog from '@mobile-core/components/MobileConfirmDialog.vue'
 import MobileTopBar from '@mobile-core/components/MobileTopBar.vue'
 import type { MobileIconName } from '@mobile-core/icons'
 import MobileMetricGrid from '@mobile-core/components/MobileMetricGrid.vue'
@@ -37,12 +37,6 @@ const helpVisible = ref(false)
 const contactNoticeVisible = ref(false)
 const logoutConfirmVisible = ref(false)
 const showSkeleton = computed(() => !profile.summary && (initialLoading.value || Boolean(loadError.value)))
-
-type PopupPanel = HTMLElement | { $el?: unknown }
-const contactPanel = ref<PopupPanel>()
-useOverlayFocus(contactNoticeVisible, {
-  panel: () => contactPanel.value, cancel: () => { contactNoticeVisible.value = false }
-})
 
 const metrics = computed(() => [
   { label: '运输次数', value: profile.summary?.completedCount ?? 0 },
@@ -226,10 +220,10 @@ async function confirmLogout() {
       >
         <view class="mine-help__panel">
           <view class="mine-help__steps">
-            <view><text>1</text><text>在运单列表核对站点与货物信息，接受任务。</text></view>
-            <view><text>2</text><text>到达装货地打卡，填写重量并上传照片与磅单。</text></view>
-            <view><text>3</text><text>录入发车信息。到达后完成卸货、签收和回单上传。</text></view>
-            <view><text>4</text><text>录入收车里程与车辆照片。垫付费用可在运单内上报。</text></view>
+            <view class="mine-help__step"><text class="mine-help__number">1</text><text class="mine-help__copy">在运单列表核对站点与货物信息，接受任务。</text></view>
+            <view class="mine-help__step"><text class="mine-help__number">2</text><text class="mine-help__copy">到达装货地打卡，填写重量并上传照片与磅单。</text></view>
+            <view class="mine-help__step"><text class="mine-help__number">3</text><text class="mine-help__copy">录入发车信息。到达后完成卸货、签收和回单上传。</text></view>
+            <view class="mine-help__step"><text class="mine-help__number">4</text><text class="mine-help__copy">录入收车里程与车辆照片。垫付费用可在运单内上报。</text></view>
           </view>
         </view>
         <template #footer>
@@ -237,14 +231,14 @@ async function confirmLogout() {
         </template>
       </MobileBottomSheet>
 
-      <wd-popup v-model="contactNoticeVisible" position="center" round :z-index="70"
-      >
-        <view ref="contactPanel" class="mine-dialog__body" role="alertdialog" aria-modal="true" aria-label="联系车队" tabindex="-1">
-          <text class="section-title" role="heading" aria-level="2">联系车队</text>
-          <text class="driver-copy">当前承运商尚未配置联系电话，请联系车队管理员。</text>
-          <MobileAction class="tms-primary-action mine-modal-action" @click="contactNoticeVisible = false">我知道了</MobileAction>
-        </view>
-      </wd-popup>
+      <MobileConfirmDialog
+        v-model="contactNoticeVisible"
+        title="联系车队"
+        message="当前承运商尚未配置联系电话，请联系车队管理员。"
+        confirm-text="我知道了"
+        :show-cancel="false"
+        :destructive="false"
+      />
 
       <MobileSignOutDialog v-model="logoutConfirmVisible" :sign-out="confirmLogout" />
     </MobileWorkspace>
@@ -252,8 +246,10 @@ async function confirmLogout() {
 </template>
 
 <style scoped lang="scss">
+@use '@mobile-core/styles/native-layout.scss' as native-layout;
+
 .mine-page__content {
-  display: grid;
+  @include native-layout.grid-flow;
   min-width: 0;
   gap: 16px;
 }
@@ -272,7 +268,7 @@ async function confirmLogout() {
 }
 
 .mine-help__steps {
-  display: grid;
+  @include native-layout.grid-flow;
   gap: 12px;
   margin: 0;
   color: var(--mobile-workspace-muted);
@@ -280,28 +276,27 @@ async function confirmLogout() {
   line-height: 1.5;
 }
 
-.mine-help__steps view {
-  display: grid;
+.mine-help__step {
+  @include native-layout.grid-flow(row);
   grid-template-columns: 24px minmax(0, 1fr);
   gap: 8px;
 }
 
-.mine-help__steps view text:first-child {
+.mine-help__number {
   color: var(--mobile-workspace-accent);
   font-weight: 700;
 }
 
-.mine-dialog__body {
-  display: grid;
-  width: min(84vw, 360px);
-  padding: 20px;
-  gap: 14px;
-  background: var(--mobile-workspace-surface);
-}
-
 .mine-modal-action.mobile-action {
-  display: grid;
+  @include native-layout.grid-flow;
   width: 100%;
   place-items: center;
 }
+
+/* #ifdef APP-HARMONY */
+.mine-help__number { width: 24px; }
+.mine-help__copy { flex: 1; }
+.mine-help__step { margin-bottom: 12px; }
+.mine-modal-action.mobile-action { align-items: center; justify-content: center; }
+/* #endif */
 </style>

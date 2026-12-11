@@ -10,7 +10,11 @@ export async function getCurrentGcj02Location(locationText?: string): Promise<Ca
   // #endif
 
   // #ifndef H5
-  const { address, ...coordinates } = await captureNativeGcj02()
+  let requirePrecise = false
+  // #ifdef APP && VUE3-VAPOR
+  requirePrecise = true
+  // #endif
+  const { address, ...coordinates } = await captureNativeGcj02({ requirePrecise })
   return { ...coordinates, locationText: locationText?.trim() || formatLocationAddress(address) }
   // #endif
 }
@@ -63,6 +67,7 @@ function formatLocationAddress(address: unknown) {
   return parts.join('') || undefined
 }
 
+// #ifdef H5
 async function reverseGeocodeAmap(longitude: number, latitude: number) {
   const key = import.meta.env.VITE_AMAP_WEB_SERVICE_KEY
   if (!key) return undefined
@@ -87,6 +92,8 @@ async function reverseGeocodeAmap(longitude: number, latitude: number) {
     return undefined
   }
 }
+
+// #endif
 
 export function calculateDistanceMeters(
   location: Pick<CargoOperationLocation, 'longitude' | 'latitude'>,

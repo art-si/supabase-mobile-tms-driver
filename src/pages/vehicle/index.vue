@@ -147,8 +147,10 @@ const documentViewer = ref<InstanceType<typeof MobileImagePreview>>()
 </template>
 
 <style scoped lang="scss">
+@use '@mobile-core/styles/native-layout.scss' as native-layout;
+
 .vehicle-card {
-  display: grid;
+  @include native-layout.grid-flow(row);
   grid-template-columns: 88px minmax(0, 1fr);
   align-items: center;
   gap: 12px;
@@ -160,10 +162,22 @@ const documentViewer = ref<InstanceType<typeof MobileImagePreview>>()
 
 .vehicle-card__plate {
   color: var(--mobile-workspace-ink);
-  font-size: clamp(19px, 5vw, 24px);
+
+/* #ifndef APP-HARMONY */
+font-size: clamp(19px, 5vw, 24px);
+/* #endif */
+
+/* #ifdef APP-HARMONY */
+font-size: 20px;
+/* #endif */
+
   font-weight: 700;
   line-height: 1.3;
   font-variant-numeric: tabular-nums;
 }
 
+
+/* #ifdef APP-HARMONY */
+.vehicle-card__image { width: 88px; margin-right: 12px; }
+/* #endif */
 </style>

@@ -6,6 +6,7 @@ import MobileAction from '@mobile-core/components/MobileAction.vue'
 import MobileEmptyState from '@mobile-core/components/MobileEmptyState.vue'
 import MobileField from '@mobile-core/components/MobileField.vue'
 import MobilePickerTrigger from '@mobile-core/components/MobilePickerTrigger.vue'
+import MobileLoadingStatus from '@mobile-core/components/MobileLoadingStatus.vue'
 import MobileLoadError from '@mobile-core/components/MobileLoadError.vue'
 import MobileSelect from '@mobile-core/components/MobileSelect.vue'
 import MobileStatusTag from '@mobile-core/components/MobileStatusTag.vue'
@@ -36,7 +37,8 @@ const errors = ref<Partial<Record<FormField, string>>>({})
 const workspace = ref<DriverExceptionWorkspace>({ records: [], waybills: [] })
 const reports = computed(() => workspace.value.records)
 const choices = computed(() => workspace.value.waybills.map(item => ({ id: item.id, name: item.waybillNo })))
-const loading = ref(true)
+const loading = ref(false)
+const hasResult = ref(false)
 const loadError = ref('')
 const submitError = ref('')
 const formOpen = ref(false)
@@ -56,11 +58,13 @@ onLoad((options) => {
 usePullDownRefresh(load, () => !formOpen.value && !receipt.value && !loading.value && !submitting.value)
 
 async function load() {
+  if (loading.value) return
   loading.value = true
   loadError.value = ''
   try {
     if (!(await auth.ensureValidSession())) return
     workspace.value = await auth.withFreshAccess(getDriverExceptionWorkspace)
+    hasResult.value = true
     if (linkedWaybill.value && choices.value.some(item => item.id === linkedWaybill.value)) {
       form.waybill = linkedWaybill.value
       formOpen.value = true
@@ -133,8 +137,8 @@ async function showRecords() {
     <MobileWorkspace container-class="page driver-page">
       <MobileTopBar capsule="always" title="异常报备" subtitle="记录运输异常，提交给调度处理" show-back back-fallback="/pages/mine/index" />
       <view class="driver-content" role="main">
-        <TmsPageSkeleton v-if="loading" compact label="正在加载异常报备…" />
-        <MobileLoadError v-else-if="loadError" :message="loadError" @retry="load" />
+        <MobileLoadError v-if="hasResult && loadError" inline title="报备记录刷新失败" message="当前显示上次查询结果。" @retry="load" />
+        <TmsPageSkeleton v-if="!hasResult" compact label="正在加载异常报备…" :error="loadError" @retry="load" />
         <view v-else-if="receipt" id="driver-exception-receipt" class="driver-card">
           <MobileEmptyState icon="check" title="已提交异常报备" :description="`${receipt} · 待调度处理`">
             <MobileAction variant="link" @click="showRecords">查看报备记录</MobileAction>
@@ -171,7 +175,8 @@ async function showRecords() {
         <template v-else>
           <view class="driver-heading exception-list-head">
             <text class="section-title" role="heading" aria-level="2">最近报备</text>
-            <MobileAction v-if="choices.length" class="tms-primary-action" @click="start">新增报备</MobileAction>
+            <MobileLoadingStatus v-if="loading" label="正在刷新…" />
+            <MobileAction v-if="choices.length" class="tms-primary-action" :disabled="loading" @click="start">新增报备</MobileAction>
           </view>
           <view v-if="reports.length" class="mobile-group">
             <view v-for="report in reports" :key="report.id" class="mobile-row mobile-row--static exception-row">

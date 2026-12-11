@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onBeforeUnmount, ref } from 'vue'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
+import MobileConfirmDialog from '@mobile-core/components/MobileConfirmDialog.vue'
 import MobileInlineLabel from '@mobile-core/components/MobileInlineLabel.vue'
 import type { Waybill } from '@/api/types'
 import { STATUS_LABEL } from '@/utils/format'
@@ -35,6 +36,20 @@ const navigation = computed(() => {
   const target = getWaybillNavigationTarget(props.waybill)
   return target.point || target.address ? target : null
 })
+const addressNotice = ref({ title: '', message: '' })
+const addressNoticeVisible = ref(false)
+let navigationActive = true
+onBeforeUnmount(() => { navigationActive = false })
+
+function navigate() {
+  if (!navigation.value || addressNoticeVisible.value) return
+  openWaybillNavigation(navigation.value, (title, message) => {
+    if (!navigationActive || addressNoticeVisible.value) return
+    addressNotice.value = { title, message }
+    addressNoticeVisible.value = true
+  })
+}
+
 const accessibilityLabel = computed(() => {
   const item = props.waybill
   const origin = item.originCity || item.fromStationName || '发货地待确认'
@@ -83,11 +98,17 @@ const accessibilityLabel = computed(() => {
     <view v-if="$slots.default || navigation" class="route-card__actions">
       <slot />
       <view v-if="navigation" class="route-card__nav">
-        <MobileAction variant="link" :aria-label="`导航到${navigation.stop}`" @click="openWaybillNavigation(navigation)">
+        <MobileAction variant="link" :aria-label="`导航到${navigation.stop}`" @click="navigate">
           <MobileInlineLabel icon="nav" :label="`${navigation.stop}导航`" />
         </MobileAction>
       </view>
     </view>
+
+    <!-- #ifndef H5 -->
+    <MobileConfirmDialog v-if="addressNotice.title" v-model="addressNoticeVisible"
+      :title="addressNotice.title" :message="addressNotice.message"
+      confirm-text="知道了" :show-cancel="false" :destructive="false" />
+    <!-- #endif -->
   </view>
 </template>
 

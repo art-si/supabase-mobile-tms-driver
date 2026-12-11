@@ -6,8 +6,9 @@ const applicationRoot = import.meta.dirname
 
 export default defineConfig(async ({ command }) => {
   const output = process.env.UNI_OUTPUT_DIR
-  if (command === 'build' && process.env.UNI_PLATFORM === 'h5' && output &&
-      relative(resolve(applicationRoot, 'docs'), resolve(applicationRoot, output)) === '') {
+  const publishingH5 = process.env.UNI_PLATFORM === 'h5' && output &&
+    relative(resolve(applicationRoot, 'docs'), resolve(applicationRoot, output)) === ''
+  if (command === 'build' && (publishingH5 || process.env.UNI_PLATFORM === 'app-harmony')) {
     // Vite gives existing process variables precedence over dotenv files.
     process.env.VITE_AMAP_SECURITY_JS_CODE = ''
     process.env.VITE_AMAP_WEB_SERVICE_KEY = ''

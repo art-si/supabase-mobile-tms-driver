@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import MobileWorkspace from '@mobile-core/components/MobileWorkspace.vue'
 import { computed, reactive, ref } from "vue";
-import { onLoad } from "@dcloudio/uni-app";
+import { onHide, onLoad, onShow, onUnload } from "@dcloudio/uni-app";
 import { getUserFacingErrorMessage } from "@/api/supabase";
 import MobileAction from "@mobile-core/components/MobileAction.vue";
 import MobileInlineLabel from "@mobile-core/components/MobileInlineLabel.vue";
 import MobileLocationFeedback from "@mobile-core/components/MobileLocationFeedback.vue";
 import MobileEvidence from "@mobile-core/components/MobileEvidence.vue";
 import MobileField from "@mobile-core/components/MobileField.vue";
+import MobileConfirmDialog from "@mobile-core/components/MobileConfirmDialog.vue";
+import { revealControl } from "@mobile-core/form-focus";
 import MobileStatusTag from "@mobile-core/components/MobileStatusTag.vue";
 import MobileTopBar from "@mobile-core/components/MobileTopBar.vue";
 import MobileIcon from "@mobile-core/components/MobileIcon.vue";
@@ -232,32 +234,53 @@ function distanceMeters(location: CargoOperationLocation) {
   );
 }
 
+const outsideReasonOpen = ref(false);
+const outsideDistance = ref(0);
+const outsideReason = ref("");
+const outsideReasonError = ref("");
+let pendingOutsideReason: { resolve: (reason: string) => void; reject: (reason: Error) => void } | undefined;
+let checkInActive = true;
+let checkInRevision = 0;
+
 function requestOutsideReason(distance: number): Promise<string> {
+  if (!checkInActive || pendingOutsideReason) return Promise.reject(new Error("已取消打卡"));
+  outsideReason.value = "";
+  outsideReasonError.value = "";
+  outsideDistance.value = Math.round(distance);
+  outsideReasonOpen.value = true;
   return new Promise((resolve, reject) => {
-    uni.showModal({
-      title: "围栏外打卡确认",
-      content: `当前距${title.value}地约 ${Math.round(distance)} 米。继续打卡需填写原因，请在下一步输入。`,
-      editable: true,
-      placeholderText: "例如：园区入口封闭，在指定临时作业区",
-      confirmText: "确认打卡",
-      success(result) {
-        if (!result.confirm) {
-          reject(new Error("已取消打卡"));
-          return;
-        }
-        const reason = String(result.content || "").trim();
-        if (reason.length < 4) {
-          reject(new Error("围栏外打卡原因至少填写 4 个字"));
-          return;
-        }
-        resolve(reason);
-      },
-      fail() {
-        reject(new Error("已取消打卡"));
-      },
-    });
+    pendingOutsideReason = { resolve, reject };
   });
 }
+
+function settleOutsideReason(reason?: string) {
+  const request = pendingOutsideReason;
+  pendingOutsideReason = undefined;
+  outsideReasonOpen.value = false;
+  if (!request) return;
+  if (reason) request.resolve(reason);
+  else request.reject(new Error("已取消打卡"));
+}
+
+function submitOutsideReason() {
+  const reason = outsideReason.value.trim();
+  if (reason.length < 4) {
+    outsideReasonError.value = "围栏外打卡原因至少填写 4 个字";
+    void revealControl("cargo-outside-reason-input");
+    return;
+  }
+  settleOutsideReason(reason);
+}
+
+function leaveCheckIn() {
+  checkInActive = false;
+  checkInRevision += 1;
+  settleOutsideReason();
+}
+
+onShow(() => { checkInActive = true; });
+onHide(leaveCheckIn);
+onUnload(leaveCheckIn);
 
 async function resolveOutsideReason(location: CargoOperationLocation) {
   const target = context.value;
@@ -308,15 +331,18 @@ async function handleCheckIn() {
   if (state.locating || context.value?.operation) return;
   clearCheckInError();
   state.locating = true;
+  const revision = checkInRevision;
   try {
     const location = await getCurrentGcj02Location(address.value);
-    const outsideReason = await resolveOutsideReason(location);
+    if (!checkInActive || revision !== checkInRevision) return;
+    const reason = await resolveOutsideReason(location);
+    if (!checkInActive || revision !== checkInRevision) return;
     context.value = await checkInCargoOperation(
       auth.token,
       id.value,
       operationType.value,
       location,
-      outsideReason,
+      reason,
     );
     if (checkinOnly.value) {
       uni.showToast({ title: `${title.value}打卡成功`, icon: "success" });
@@ -471,15 +497,15 @@ function showError(error: unknown, fallback: string) {
           <view v-if="context.operation" class="cargo-checkin__detail">
             <text class="driver-copy">{{ formatDateTime(context.operation.checkinTime) }} · {{ checkinModeLabel }}</text>
             <view class="cargo-checkin__facts">
-              <view v-if="context.geofenceEnabled">
+              <view class="cargo-checkin__fact" v-if="context.geofenceEnabled">
                 <text class="driver-copy">围栏判定</text>
                 <text>{{ context.operation.insideGeofence ? "围栏内" : "围栏外" }}</text>
               </view>
-              <view>
+              <view class="cargo-checkin__fact">
                 <text class="driver-copy">{{ context.geofenceEnabled ? "距中心" : "定位用途" }}</text>
                 <text>{{ context.geofenceEnabled ? Math.round(context.operation.distanceM) + " 米" : "仅留痕" }}</text>
               </view>
-              <view>
+              <view class="cargo-checkin__fact">
                 <text class="driver-copy">定位精度</text>
                 <text>{{ context.operation.locationAccuracyM ? "约 " + Math.round(context.operation.locationAccuracyM) + " 米" : "—" }}</text>
               </view>
@@ -535,6 +561,7 @@ function showError(error: unknown, fallback: string) {
             />
             <view class="cargo-weight-grid">
               <MobileField
+                class="mobile-form-pair__cell"
                 v-model="form.grossWeightTon"
                 field="cargo-gross-weight"
                 label="毛重（吨）"
@@ -545,6 +572,7 @@ function showError(error: unknown, fallback: string) {
                 :disabled="state.submitting"
               />
               <MobileField
+                class="mobile-form-pair__cell"
                 v-model="form.tareWeightTon"
                 field="cargo-tare-weight"
                 label="皮重（吨）"
@@ -649,11 +677,25 @@ function showError(error: unknown, fallback: string) {
           {{ state.submitting ? "正在提交…" : "提交" + title + "信息" }}
         </MobileAction>
       </view>
+      <MobileConfirmDialog
+        v-model="outsideReasonOpen" title="围栏外打卡确认"
+        :message="'当前距' + title + '地约 ' + outsideDistance + ' 米。继续打卡需填写原因。'"
+        confirm-text="确认打卡" :destructive="false" keep-open-on-confirm
+        @confirm="submitOutsideReason" @cancel="settleOutsideReason()"
+      >
+        <MobileField v-model="outsideReason" field="cargo-outside-reason" label="打卡原因"
+          placeholder="例如：园区入口封闭，在指定临时作业区" :error="outsideReasonError"
+          :maxlength="180" :multiline-min-height="76" multiline required no-bottom-space
+          @update:model-value="outsideReasonError = ''"
+        />
+      </MobileConfirmDialog>
     </MobileWorkspace>
   </wd-config-provider>
 </template>
 
 <style scoped lang="scss">
+@use '@mobile-core/styles/native-layout.scss' as native-layout;
+
 @use '@mobile-core/styles/form';
 .cargo-checkin { display: flex; min-width: 0; align-items: center; gap: 10px; }
 .cargo-checkin__icon {
@@ -664,19 +706,19 @@ function showError(error: unknown, fallback: string) {
   background: var(--tms-primary-soft);
 }
 .cargo-checkin__icon--done { color: var(--tms-green-strong); background: var(--tms-green-soft); }
-.cargo-checkin__heading { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.cargo-checkin__heading { flex: 1; min-width: 0; @include native-layout.grid-flow; gap: 2px; }
 .cargo-checkin__address { color: var(--mobile-workspace-ink); font-size: 16px; line-height: 1.45; overflow-wrap: anywhere; }
 .cargo-checkin__detail,
-.cargo-policy { display: grid; gap: 8px; }
+.cargo-policy { @include native-layout.grid-flow; gap: 8px; }
 .cargo-checkin__facts { display: flex; flex-wrap: wrap; gap: 10px 20px; font-size: 14px; font-weight: 650; font-variant-numeric: tabular-nums; }
-.cargo-checkin__facts > view { display: grid; gap: 2px; }
+.cargo-checkin__fact { @include native-layout.grid-flow; gap: 2px; }
 .cargo-checkin__facts .driver-copy { font-weight: 400; }
 .cargo-policy, .cargo-ocr { padding-top: 10px; border-top: 1px solid var(--mobile-workspace-line); }
 .cargo-policy__title, .cargo-ocr__title { font-size: 14px; font-weight: 700; }
 .cargo-locked { --mobile-inline-pair-gap: 8px; --mobile-inline-pair-leading: 1.55; display: flex; }
 .cargo-weight-grid { @include form.field-grid; }
 .cargo-weight-warning { color: var(--tms-orange-strong); font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
-.cargo-ocr { display: grid; gap: 8px; }
+.cargo-ocr { @include native-layout.grid-flow; gap: 8px; }
 .cargo-ocr__raw {
   display: block;
   padding: 10px 12px;
@@ -688,4 +730,8 @@ function showError(error: unknown, fallback: string) {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+/* #ifdef APP-HARMONY */
+.cargo-checkin__fact { margin-right: 16px; margin-bottom: 6px; }
+/* #endif */
 </style>

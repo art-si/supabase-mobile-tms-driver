@@ -835,7 +835,15 @@ onBeforeUnmount(() => {
 }
 
 .route-map__planning--error {
-  width: max-content;
+
+/* #ifndef APP-HARMONY */
+width: max-content;
+/* #endif */
+
+/* #ifdef APP-HARMONY */
+align-self: center;
+/* #endif */
+
   max-width: calc(100% - 32px);
   border-radius: 16px;
   color: #9a5c0b;
@@ -976,15 +984,3 @@ onBeforeUnmount(() => {
   line-height: 1.45;
 }
 </style>
-
-<script lang="ts">
-declare global {
-  interface Window {
-    AMap?: any
-    _AMapSecurityConfig?: {
-      securityJsCode?: string
-      serviceHost?: string
-    }
-  }
-}
-</script>

@@ -11,7 +11,7 @@ const output = resolve(process.env.TMS_ASSISTANT_AUDIT_OUTPUT || 'artifacts/assi
 await mkdir(output, { recursive: true })
 
 const browser = await chromium.launch({ channel: 'chrome', headless: true })
-const context = await browser.newContext({ viewport: { width: 320, height: 852 }, reducedMotion: 'reduce' })
+const context = await browser.newContext({ viewport: { width: 320, height: 852 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce' })
 const requests = []
 const errors = []
 const checks = []

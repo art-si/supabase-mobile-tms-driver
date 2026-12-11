@@ -1,4 +1,8 @@
 <script setup lang="ts">
+// #ifdef APP && VUE3-VAPOR
+import { useNativeIconFont } from '@mobile-core/native-icon-font'
+useNativeIconFont()
+// #endif
 import { useStartupData } from '@mobile-core/startup'
 import { useAuthStore } from '@/stores/auth'
 import { useDictionaryStore } from '@/stores/dictionary'
@@ -18,13 +22,21 @@ useStartupData(useAuthStore, useDictionaryStore)
 @use '@mobile-core/styles/workspace.scss';
 @use '@mobile-core/styles/grouped-list.scss' as grouped-list;
 @use '@mobile-core/styles/control-reset.scss';
+@use '@mobile-core/styles/form.scss' as form;
 
 @include mobile.apply('tms');
 @include workspace.apply('driver');
 @include grouped-list.styles();
 
 page {
+/* #ifndef APP-HARMONY */
   min-height: 100%;
+/* #endif */
+
+/* #ifdef APP-HARMONY */
+  flex: 1;
+/* #endif */
+
   background: var(--tms-bg);
   color: var(--tms-text);
   overflow-x: hidden;
@@ -33,7 +45,15 @@ page {
   font-synthesis: none;
   font-variant-numeric: tabular-nums;
   font-optical-sizing: auto;
+
+/* #ifndef APP-HARMONY */
   letter-spacing: 0.01em;
+/* #endif */
+
+/* #ifdef APP-HARMONY */
+  letter-spacing: 0.15px;
+/* #endif */
+
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
@@ -72,6 +92,7 @@ body {
 /* #endif */
 
 @include control-reset.apply('tms');
+@include form.native-field-grid-cells;
 
 /* #ifdef H5 */
 uni-scroll-view .uni-scroll-view {

@@ -86,8 +86,10 @@ const originStation = computed(() => props.variant === 'compact' && props.waybil
 </template>
 
 <style scoped lang="scss">
+@use '@mobile-core/styles/native-layout.scss' as native-layout;
+
 .route-summary {
-  display: grid;
+  @include native-layout.grid-flow;
   flex: 1;
   min-width: 0;
   gap: 8px;
@@ -106,7 +108,7 @@ const originStation = computed(() => props.variant === 'compact' && props.waybil
   flex: 1 1 10.5rem;
   min-width: 0;
 }
-.route-summary__stops { display: grid; gap: 4px; }
+.route-summary__stops { @include native-layout.grid-flow; gap: 4px; }
 .route-summary__next-stop {
   --mobile-inline-pair-gap: 8px;
   --mobile-inline-pair-leading: 1.45;

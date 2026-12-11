@@ -336,9 +336,12 @@ const attachmentViewer = ref<InstanceType<typeof MobileImagePreview>>();
     <MobileSegmented v-if="hasBothTypes" v-model="selected" :options="filters" label="筛选运单记录" />
 
     <view v-if="visibleItems.length" class="tracking-list" role="list">
-      <view v-for="item in visibleItems" :key="item.id" class="tracking-item" :class="'tracking-item--' + item.tone" role="listitem">
-        <view class="tracking-item__rail" aria-hidden="true"><view class="tracking-item__dot" /></view>
-        <view class="tracking-item__content">
+      <view v-for="(item, index) in visibleItems" :key="item.id" class="tracking-item" :class="'tracking-item--' + item.tone" role="listitem">
+        <view class="tracking-item__rail" aria-hidden="true">
+          <view v-if="index < visibleItems.length - 1" class="tracking-item__line" />
+          <view class="tracking-item__dot" :class="'tracking-dot--' + item.tone" />
+        </view>
+        <view class="tracking-item__content" :class="{ 'tracking-item__content--last': index === visibleItems.length - 1 }">
           <text class="tracking-item__title" role="heading" aria-level="3">{{ item.title }}</text>
           <view class="tracking-item__meta">
             <text>{{ timeLabel(item) }}</text>
@@ -373,7 +376,9 @@ const attachmentViewer = ref<InstanceType<typeof MobileImagePreview>>();
 </template>
 
 <style scoped lang="scss">
-.tracking-card { display: grid; gap: 12px; }
+@use '@mobile-core/styles/native-layout.scss' as native-layout;
+
+.tracking-card { @include native-layout.grid-flow; gap: 12px; }
 .tracking-card__head { flex-wrap: wrap; }
 .tracking-card__warning {
   --mobile-inline-pair-gap: 7px;
@@ -384,24 +389,24 @@ const attachmentViewer = ref<InstanceType<typeof MobileImagePreview>>();
   background: var(--tms-orange-soft);
   font-size: 13px;
 }
-.tracking-list { display: grid; }
+.tracking-list { @include native-layout.grid-flow; }
 .tracking-item {
   --tracking-title-size: 15px;
   --tracking-title-line-height: 1.35;
   --tracking-dot-size: 8px;
   --tracking-dot-center: calc(var(--tracking-title-size) * var(--tracking-title-line-height) / 2);
-  display: grid;
+  @include native-layout.grid-flow(row);
   grid-template-columns: 10px minmax(0, 1fr);
   gap: 8px;
 }
 .tracking-item__rail { position: relative; display: flex; justify-content: center; }
-.tracking-item:not(:last-child) .tracking-item__rail::after {
+.tracking-item__line {
   position: absolute;
   z-index: 0;
   inset-block: var(--tracking-dot-center) calc(-1 * var(--tracking-dot-center));
   width: 1px;
   background: var(--mobile-workspace-line);
-  content: '';
+
 }
 .tracking-item__dot {
   position: relative;
@@ -412,12 +417,12 @@ const attachmentViewer = ref<InstanceType<typeof MobileImagePreview>>();
   border-radius: 50%;
   background: var(--mobile-workspace-accent);
 }
-.tracking-item--green .tracking-item__dot { background: var(--tms-green-strong); }
-.tracking-item--orange .tracking-item__dot { background: var(--tms-orange-strong); }
-.tracking-item--red .tracking-item__dot { background: var(--tms-red-strong); }
-.tracking-item--gray .tracking-item__dot { background: var(--mobile-workspace-muted); }
-.tracking-item__content { display: grid; min-width: 0; gap: 4px; padding-bottom: 16px; overflow-wrap: anywhere; }
-.tracking-item:last-child .tracking-item__content { padding-bottom: 0; }
+.tracking-dot--green { background: var(--tms-green-strong); }
+.tracking-dot--orange { background: var(--tms-orange-strong); }
+.tracking-dot--red { background: var(--tms-red-strong); }
+.tracking-dot--gray { background: var(--mobile-workspace-muted); }
+.tracking-item__content { @include native-layout.grid-flow; min-width: 0; gap: 4px; padding-bottom: 16px; overflow-wrap: anywhere; }
+.tracking-item__content--last { padding-bottom: 0; }
 .tracking-item__title { color: var(--mobile-workspace-ink); font-size: var(--tracking-title-size); font-weight: 690; line-height: var(--tracking-title-line-height); }
 .tracking-item__meta {
   display: flex;
@@ -430,5 +435,11 @@ const attachmentViewer = ref<InstanceType<typeof MobileImagePreview>>();
 }
 .tracking-item__actions { display: flex; flex-wrap: wrap; column-gap: 12px; }
 .tracking-item__action { --mobile-action-link-padding: 0; }
-.tracking-item__details { display: grid; gap: 6px; padding: 8px 10px; border-radius: 9px; background: var(--tms-surface-soft); }
+.tracking-item__details { @include native-layout.grid-flow; gap: 6px; padding: 8px 10px; border-radius: 9px; background: var(--tms-surface-soft); }
+
+/* #ifdef APP-HARMONY */
+.tracking-item__rail { width: 10px; margin-right: 8px; }
+.tracking-item__content { flex: 1; }
+.tracking-item__line { left: 4px; top: 10px; bottom: -10px; }
+/* #endif */
 </style>
