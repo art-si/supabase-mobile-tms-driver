@@ -1,5 +1,9 @@
 <script setup lang="ts">
+import { ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
+import MobileAction from '@mobile-core/components/MobileAction.vue'
+import MobileAuthMark from '@mobile-core/components/MobileAuthMark.vue'
+import MobileConfirmDialog from '@mobile-core/components/MobileConfirmDialog.vue'
 import MobileLogin from '@mobile-core/components/MobileLogin.vue'
 import MobileWorkspace from '@mobile-core/components/MobileWorkspace.vue'
 import { isWechatPhoneLoginEnabled, wechatPhoneLoginError } from '@mobile-core/wechat-phone-login'
@@ -8,22 +12,20 @@ import { usePageTheme } from '@/composables/usePageTheme'
 import { useAuthStore } from '@/stores/auth'
 import { useProfileStore } from '@/stores/profile'
 
-// The H5 bundler resolves assets against the deployment base; native reads its packaged static directory.
-let atlas = '/static/login-atlas.png'
-let driverMark = '/static/brand/driver-mark.png'
+let brandBase = '/static/brand/'
 // #ifdef H5
-atlas = new URL('../../static/login-atlas.png', import.meta.url).href
-driverMark = new URL('../../static/brand/driver-mark.png', import.meta.url).href
+brandBase = (import.meta.env.BASE_URL || '/').replace(/\/?$/, '/') + 'static/brand/'
 // #endif
 
-const { themeName } = usePageTheme()
+const { theme, themeName } = usePageTheme()
+const accountHelpVisible = ref(false)
 const auth = useAuthStore()
 const profile = useProfileStore()
 
 const brand = {
-  name: 'TMS',
-  badge: '司机端',
-  title: '司机登录',
+  name: 'TMS 司机端',
+  badge: '',
+  title: '账号登录',
   description: ''
 }
 
@@ -58,16 +60,15 @@ function explainError(error: unknown, channel?: 'phone') {
 </script>
 
 <template>
-  <MobileWorkspace container-class="driver-page mobile-workbench-auth" scroll-body-id="driver-login-body" protect-weixin-capsule>
+  <MobileWorkspace :container-class="['mobile-page', 'driver-page', 'mobile-workbench-auth', themeName]" scroll-body-id="driver-login-body" protect-weixin-capsule>
     <MobileLogin
       :theme-name="themeName"
       :brand="brand"
       presentation="workbench"
-      :backdrop-src="atlas"
+      :backdrop-src="brandBase + 'driver-auth-art-' + theme.preset + '.svg'"
       account-label="司机账号"
       account-placeholder="手机号或邮箱"
       remember-key="tms-driver-account"
-      help-text="账号开通请联系车队管理员"
       forgot-password-text="忘记密码，请联系车队管理员重置。"
       :authenticate="authenticate"
       :authenticate-phone="isWechatPhoneLoginEnabled ? authenticatePhone : undefined"
@@ -75,12 +76,30 @@ function explainError(error: unknown, channel?: 'phone') {
       @success="openHome"
     >
       <template #logo>
-        <image class="driver-login-mark" :src="driverMark" mode="aspectFit" aria-hidden="true" alt="" />
+        <MobileAuthMark :fallback="brandBase + 'driver-mark.png'" />
+      </template>
+      <template #login-options>
+        <view class="driver-login-links">
+          <MobileAction variant="link" @click="accountHelpVisible = true">
+            <text class="driver-login-links__label">如何开通账号？</text>
+          </MobileAction>
+        </view>
+        <MobileConfirmDialog v-model="accountHelpVisible" title="开通司机账号"
+          message="请联系车队管理员开通账号，再用登记的手机号或邮箱登录。"
+          confirm-text="知道了" :show-cancel="false" :destructive="false" />
       </template>
     </MobileLogin>
   </MobileWorkspace>
 </template>
 
 <style scoped>
-.driver-login-mark { width: var(--mobile-icon-tile-size, 38px); height: var(--mobile-icon-tile-size, 38px); border-radius: var(--mobile-space-2, 8px); flex-shrink: 0; }
+.driver-login-links {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  margin-top: var(--mobile-space-3);
+}
+.driver-login-links__label { font-size: var(--mobile-type-label); color: var(--mobile-workspace-accent); }
 </style>

@@ -112,7 +112,7 @@
     "navigationBarTitleText": "TMS司机端",
     "navigationBarBackgroundColor": "#ffffff",
     // #ifdef H5
-    "rpxCalcMaxDeviceWidth": 430,
+    "rpxCalcMaxDeviceWidth": 480,
     "rpxCalcBaseDeviceWidth": 375,
     // #endif
     "backgroundColor": "#f4f6fb"

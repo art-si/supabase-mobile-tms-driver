@@ -6,10 +6,9 @@ import TmsBottomNav from '@/components/business/TmsBottomNav.vue'
 import MobileIcon from '@mobile-core/components/MobileIcon.vue'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
 import MobileBottomSheet from '@mobile-core/components/MobileBottomSheet.vue'
-import MobileAccountIdentity from '@mobile-core/components/MobileAccountIdentity.vue'
+import MobileAccountOverview from '@mobile-core/components/MobileAccountOverview.vue'
 import MobileWechatPhoneBinding from '@mobile-core/components/MobileWechatPhoneBinding.vue'
 import { isWechatPhoneLoginEnabled } from '@mobile-core/wechat-phone-login'
-import MobileLoadError from '@mobile-core/components/MobileLoadError.vue'
 import MobileSectionHeading from '@mobile-core/components/MobileSectionHeading.vue'
 import MobileSignOutDialog from '@mobile-core/components/MobileSignOutDialog.vue'
 import MobileConfirmDialog from '@mobile-core/components/MobileConfirmDialog.vue'
@@ -22,8 +21,10 @@ import { useAuthStore } from '@/stores/auth'
 import { useProfileStore } from '@/stores/profile'
 import { maskIdCard, maskPhone } from '@/utils/format'
 import { usePageTheme } from '@/composables/usePageTheme'
+import { THEME_PRESETS } from '@mobile-core/theme'
 
-const { themeName } = usePageTheme()
+const { theme, themeName } = usePageTheme()
+const selectedTheme = computed(() => THEME_PRESETS.find(item => item.id === theme.preset) ?? THEME_PRESETS[0])
 const auth = useAuthStore()
 const profile = useProfileStore()
 
@@ -127,8 +128,9 @@ async function confirmLogout() {
 
 <template>
   <wd-config-provider :theme="themeName">
-    <MobileWorkspace container-class="page driver-page">
-      <MobileTopBar title="我的" capsule="always" />
+    <MobileWorkspace container-class="page driver-page mobile-page mobile-business-account">
+      <MobileTopBar title="我的" capsule="always" :show-menu="!showSkeleton" menu-icon="refresh"
+        :menu-label="syncing ? '正在刷新司机档案' : '刷新司机档案'" @menu="refreshProfile" />
 
       <view class="driver-content driver-content--tabbed" role="main">
         <TmsPageSkeleton
@@ -138,79 +140,61 @@ async function confirmLogout() {
           @retry="load"
         />
         <view v-else class="mine-page__content">
-          <MobileAccountIdentity :name="displayName" :detail="carrier?.companyName || '暂未绑定承运商'" :avatar-url="user?.avatar" initials>
-            <template #action>
-              <MobileAction
-                class="mine-icon-button" variant="icon"
-                :aria-label="syncing ? '正在刷新司机档案' : '刷新司机档案'"
-                :disabled="syncing"
-                @click="refreshProfile"
-              >
-                <MobileIcon name="refresh" size="18px" />
-              </MobileAction>
+          <MobileAccountOverview
+            :name="displayName" :detail="carrier?.companyName || '暂未绑定承运商'" :avatar-url="user?.avatar" initials
+            :error="loadError" appearance-label="外观设置" :theme-name="selectedTheme.name" :theme-color="selectedTheme.color"
+            can-sign-out @retry="load" @appearance="openSettings" @sign-out="logoutConfirmVisible = true"
+          >
+            <template #services>
+              <view class="mine-services">
+                <view v-for="group in serviceGroups" :key="group.title" class="mobile-group-section">
+                  <MobileSectionHeading :title="group.title" />
+                  <view class="mobile-group">
+                    <MobileAction
+                      v-for="service in group.services"
+                      :key="service.label"
+                      class="mobile-row mobile-business-account__row"
+                      @click="service.open"
+                    >
+                      <view class="mobile-row__icon" aria-hidden="true">
+                        <MobileIcon :name="service.icon" size="17px" />
+                      </view>
+                      <view class="mobile-row__body">
+                        <text class="mobile-row__label">{{ service.label }}</text>
+                      </view>
+                      <MobileIcon class="mobile-row__chevron" name="chevron" size="14px" aria-hidden="true" />
+                    </MobileAction>
+                  </view>
+                </view>
+
+                <view class="mobile-group-section">
+                  <MobileSectionHeading title="履约表现" />
+                  <MobileMetricGrid :items="metrics" />
+                </view>
+
+                <view class="mobile-group-section">
+                  <MobileSectionHeading title="账户信息" />
+                  <view class="mobile-group">
+                    <view class="mobile-row mobile-row--static">
+                      <view class="mobile-row__body"><text class="mobile-row__label">手机号</text></view>
+                      <text class="mobile-row__trailing mobile-row__detail mobile-row__value">{{ maskPhone(driver?.phone || user?.userPhone) }}</text>
+                    </view>
+                    <view class="mobile-row mobile-row--static">
+                      <view class="mobile-row__body"><text class="mobile-row__label">身份证号</text></view>
+                      <text class="mobile-row__trailing mobile-row__detail mobile-row__value">{{ maskIdCard(driver?.idCardNo) }}</text>
+                    </view>
+                    <view class="mobile-row mobile-row--static">
+                      <view class="mobile-row__body"><text class="mobile-row__label">准驾车型</text></view>
+                      <text class="mobile-row__trailing mobile-row__detail mobile-row__value">{{ driver?.licenseType || '--' }}</text>
+                    </view>
+                  </view>
+                </view>
+              </view>
             </template>
-          </MobileAccountIdentity>
-          <MobileLoadError v-if="loadError" title="司机档案刷新失败" :message="loadError" @retry="load()" />
-
-          <view v-for="group in serviceGroups" :key="group.title" class="mobile-group-section">
-            <MobileSectionHeading :title="group.title" />
-            <view class="mobile-group">
-              <MobileAction
-                v-for="service in group.services"
-                :key="service.label"
-                class="mobile-row"
-                @click="service.open"
-              >
-                <view class="mobile-row__icon" aria-hidden="true">
-                  <MobileIcon :name="service.icon" size="17px" />
-                </view>
-                <view class="mobile-row__body">
-                  <text class="mobile-row__label">{{ service.label }}</text>
-                </view>
-                <MobileIcon class="mobile-row__chevron" name="chevron" size="14px" aria-hidden="true" />
-              </MobileAction>
-            </view>
-          </view>
-
-          <view class="mobile-group-section">
-            <MobileSectionHeading title="履约表现" />
-            <MobileMetricGrid :items="metrics" />
-          </view>
-
-          <view class="mobile-group-section">
-            <MobileSectionHeading title="账户信息" />
-            <view class="mobile-group">
-              <view class="mobile-row mobile-row--static">
-                <view class="mobile-row__body"><text class="mobile-row__label">手机号</text></view>
-                <text class="mobile-row__trailing mobile-row__detail mobile-row__value">{{ maskPhone(driver?.phone || user?.userPhone) }}</text>
-              </view>
-              <view class="mobile-row mobile-row--static">
-                <view class="mobile-row__body"><text class="mobile-row__label">身份证号</text></view>
-                <text class="mobile-row__trailing mobile-row__detail mobile-row__value">{{ maskIdCard(driver?.idCardNo) }}</text>
-              </view>
-              <view class="mobile-row mobile-row--static">
-                <view class="mobile-row__body"><text class="mobile-row__label">准驾车型</text></view>
-                <text class="mobile-row__trailing mobile-row__detail mobile-row__value">{{ driver?.licenseType || '--' }}</text>
-              </view>
-            </view>
-          </view>
-
-          <view class="mobile-group-section">
-            <MobileSectionHeading title="设置与账号" />
-            <view class="mobile-group">
+            <template #settings>
               <MobileWechatPhoneBinding v-if="isWechatPhoneLoginEnabled && auth.isLoggedIn" :key="auth.user?.id" :bind-phone="auth.bindWechatPhone" />
-              <MobileAction class="mobile-row" aria-label="外观设置，显示模式和主题色" @click="openSettings">
-                <view class="mobile-row__icon" aria-hidden="true"><MobileIcon name="settings" size="17px" /></view>
-                <view class="mobile-row__body"><text class="mobile-row__label">外观设置</text></view>
-                <MobileIcon class="mobile-row__chevron" name="chevron" size="14px" aria-hidden="true" />
-              </MobileAction>
-            </view>
-          </view>
-          <view class="mobile-group">
-            <MobileAction class="mobile-row mobile-row--danger" @click="logoutConfirmVisible = true">
-              <text class="mobile-row__label">退出登录</text>
-            </MobileAction>
-          </view>
+            </template>
+          </MobileAccountOverview>
         </view>
       </view>
 
@@ -248,19 +232,11 @@ async function confirmLogout() {
 <style scoped lang="scss">
 @use '@mobile-core/styles/native-layout.scss' as native-layout;
 
-.mine-page__content {
+.mine-services {
   @include native-layout.grid-flow;
   min-width: 0;
-  gap: 16px;
-}
-
-.mine-icon-button.mobile-action {
-  border-radius: 50%;
-  color: var(--mobile-workspace-accent);
-}
-
-.mine-icon-button.mobile-action:active {
-  background: var(--tms-primary-soft);
+  margin-top: var(--mobile-business-account-stack);
+  gap: var(--mobile-business-account-stack);
 }
 
 .mine-help__panel {

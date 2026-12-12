@@ -11,7 +11,7 @@
     "isolatedModules": true,
     "noEmit": true,
     "ignoreDeprecations": "6.0",
-    "types": ["@dcloudio/types"],
+    "types": ["@dcloudio/types", "vite/client"],
     "baseUrl": ".",
     "paths": {
       "@/*": ["src/*"],

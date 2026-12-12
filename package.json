@@ -17,7 +17,7 @@
     "postinstall": "mobile-pro design --link"
   },
   "dependencies": {
-    "supabase-mobile-pro": "https://gitee.com/art-si/supabase-mobile-pro/repository/archive/9d205ad7e4b2b03b3a82f8ec108e27442624b3bb.tar.gz"
+    "supabase-mobile-pro": "https://gitee.com/art-si/supabase-mobile-pro/repository/archive/5d869872b85bdfc70eaa2c2b8a8ce34d85f95788.tar.gz"
   },
   "packageManager": "pnpm@11.9.0",
   "engines": {

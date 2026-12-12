@@ -124,7 +124,19 @@ async function step(name, action, options = {}) {
 
 try {
   await visit('/pages/login/index', '.login-form')
+  async function closeLoginHelp(title) {
+    const dialog = page.getByRole('dialog', { name: title, exact: true })
+    await dialog.getByRole('button', { name: '知道了', exact: true }).click()
+    await dialog.waitFor({ state: 'hidden' })
+  }
+
+  await step('login-account-help', async () => {
+    await page.getByRole('button', { name: '如何开通账号？', exact: true }).click()
+    await page.getByRole('dialog', { name: '开通司机账号' }).getByText(/车队管理员/).waitFor()
+  })
+  await closeLoginHelp('开通司机账号')
   await step('login-forgot-password', () => page.getByRole('button', { name: '忘记密码？' }).click())
+  await closeLoginHelp('账号帮助')
   await step('login-remember-toggle', () => page.locator('.login-form__remember').click())
   await page.locator('input').nth(0).fill(account)
   await page.locator('input').nth(1).fill(password)
