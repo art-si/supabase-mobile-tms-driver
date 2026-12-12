@@ -12,7 +12,7 @@ const { theme, themeName } = usePageTheme()
     <MobileWorkspace container-class="page driver-page">
       <MobileTopBar title="设置" capsule="always" show-back />
       <view class="driver-content settings-page__content" role="main">
-        <MobileAppearanceSettings :model-value="theme.preset" :persist-preset="theme.selectPreset" />
+        <MobileAppearanceSettings show-mode :model-value="theme.preset" :persist-preset="theme.selectPreset" />
       </view>
     </MobileWorkspace>
   </wd-config-provider>
