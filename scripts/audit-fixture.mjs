@@ -69,6 +69,7 @@ export async function useAuditFixture(context, base) {
   const cargoCheckedIn = new Set()
   const illustration = '<svg xmlns="http://www.w3.org/2000/svg" width="360" height="220" viewBox="0 0 360 220"><rect width="360" height="220" fill="#dfe9e8"/><rect x="25" y="30" width="310" height="160" rx="18" fill="#fff"/><path d="M56 81h151M56 112h228M56 143h181" stroke="#78a5a0" stroke-width="8" stroke-linecap="round"/><circle cx="289" cy="83" r="17" fill="#18746a"/></svg>'
 
+  const user = { id: 'audit-user', user_metadata: { mobile_appearance_v1: 'auto' } }
   await context.route('**/*', async route => {
     const request = route.request()
     const url = new URL(request.url())
@@ -76,6 +77,10 @@ export async function useAuditFixture(context, base) {
       return route.fulfill({ contentType: 'image/svg+xml', body: illustration })
     }
     if (url.origin === origin) return route.fallback()
+    // The uni-app navigation shadow is normally fetched from the DCloud CDN.
+    if (url.href === 'https://cdn.dcloud.net.cn/img/shadow-grey.png') {
+      return route.fulfill({ status: 200, contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg"/>' })
+    }
     if (url.origin === 'https://tongji-collector.dcloud.net.cn' && url.pathname === '/WebTrack.gif') {
       return route.fulfill({ status: 204, body: '' })
     }
@@ -85,9 +90,17 @@ export async function useAuditFixture(context, base) {
     const headers = {
       'access-control-allow-origin': origin,
       'access-control-allow-headers': request.headers()['access-control-request-headers'] || 'apikey, authorization, content-type',
-      'access-control-allow-methods': 'GET, POST, PATCH, DELETE, OPTIONS',
+      'access-control-allow-methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
     }
     if (method === 'OPTIONS') return route.fulfill({ status: 204, headers })
+    if (url.pathname === '/auth/v1/user') {
+      if (method === 'PUT') {
+        const mode = request.postDataJSON()?.data?.mobile_appearance_v1
+        if (!['auto', 'light', 'dark'].includes(mode)) return route.fulfill({ status: 422, headers })
+        user.user_metadata.mobile_appearance_v1 = mode
+      }
+      return route.fulfill({ headers, json: user })
+    }
     if (url.pathname.startsWith('/storage/v1/') && method === 'GET') {
       return route.fulfill({ headers, contentType: 'image/svg+xml', body: illustration })
     }
@@ -115,7 +128,7 @@ export async function useAuditFixture(context, base) {
     switch (operation) {
       case 'driver-auth':
       case 'token':
-        data = { access_token: 'fixture-token', refresh_token: 'fixture-refresh', expires_in: 3600, user: { id: 'audit-user' } }
+        data = { access_token: 'fixture-token', refresh_token: 'fixture-refresh', expires_in: 3600, user }
         break
       case 'logout': return route.fulfill({ status: 204, headers })
       case 'sys_dict_type': data = [{ id: 'payment-audit', code: 'tmsCashPaymentMethod', name: '支付方式' }]; break

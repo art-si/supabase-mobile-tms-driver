@@ -91,7 +91,15 @@ try {
   await expectNoOverflow()
   await page.screenshot({ path: `${output}/320-record.png` })
   unavailable = true
-  await page.evaluate(() => uni.startPullDownRefresh())
+  // Production H5 tree-shakes uni.startPullDownRefresh. Exercise the real gesture.
+  const touch = await context.newCDPSession(page)
+  await page.evaluate(() => window.scrollTo(0, 0))
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 150, y: 130 }] })
+  for (let y = 150; y <= 630; y += 30) {
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 150, y }] })
+  }
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  await touch.detach()
   await label('报备记录刷新失败').waitFor()
   assert(await label('延误 · YD20261116001').isVisible(), 'A failed refresh must preserve the existing records')
   await page.screenshot({ path: `${output}/320-refresh-error.png` })

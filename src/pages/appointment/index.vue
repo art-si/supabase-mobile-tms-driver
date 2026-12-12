@@ -144,6 +144,6 @@ function openApplication() {
 .appointment-action__notice { padding-top: 8px; border-top: 1px solid var(--mobile-workspace-line); }
 .appointment-records__heading .mobile-group-title { min-width: 0; margin: 0; overflow-wrap: anywhere; }
 .appointment-record { @include native-layout.grid-flow; min-width: 0; gap: 6px; overflow-wrap: anywhere; }
-.appointment-record__no { min-width: 0; color: var(--mobile-workspace-muted); font-size: 13px; font-weight: 650; }
-.appointment-record__time { color: var(--mobile-workspace-ink); font-size: 20px; font-weight: 720; font-variant-numeric: tabular-nums; }
+.appointment-record__no { min-width: 0; color: var(--mobile-workspace-muted); font-size: var(--mobile-type-label); font-weight: 650; }
+.appointment-record__time { color: var(--mobile-workspace-ink); font-size: var(--mobile-type-title); font-weight: 720; font-variant-numeric: tabular-nums; }
 </style>

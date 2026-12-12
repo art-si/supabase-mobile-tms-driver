@@ -199,9 +199,9 @@ async function confirmLogout() {
             <MobileSectionHeading title="设置与账号" />
             <view class="mobile-group">
               <MobileWechatPhoneBinding v-if="isWechatPhoneLoginEnabled && auth.isLoggedIn" :key="auth.user?.id" :bind-phone="auth.bindWechatPhone" />
-              <MobileAction class="mobile-row" aria-label="打开设置，管理主题配色" @click="openSettings">
+              <MobileAction class="mobile-row" aria-label="外观设置，显示模式和主题色" @click="openSettings">
                 <view class="mobile-row__icon" aria-hidden="true"><MobileIcon name="settings" size="17px" /></view>
-                <view class="mobile-row__body"><text class="mobile-row__label">主题配色</text></view>
+                <view class="mobile-row__body"><text class="mobile-row__label">外观设置</text></view>
                 <MobileIcon class="mobile-row__chevron" name="chevron" size="14px" aria-hidden="true" />
               </MobileAction>
             </view>
@@ -272,7 +272,7 @@ async function confirmLogout() {
   gap: 12px;
   margin: 0;
   color: var(--mobile-workspace-muted);
-  font-size: max(14px, .875rem);
+  font-size: var(--mobile-type-name);
   line-height: 1.5;
 }
 

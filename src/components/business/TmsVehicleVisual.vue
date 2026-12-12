@@ -43,7 +43,7 @@ function handlePhotoLoad() {
   width: 100%;
   overflow: hidden;
   color: var(--tms-primary);
-  background: linear-gradient(145deg, #fff, var(--tms-primary-soft));
+  background: var(--mobile-workspace-accent-surface);
 }
 
 .vehicle-visual__photo {

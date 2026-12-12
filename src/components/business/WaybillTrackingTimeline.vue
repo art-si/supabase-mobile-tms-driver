@@ -387,7 +387,7 @@ const attachmentViewer = ref<InstanceType<typeof MobileImagePreview>>();
   border-radius: 10px;
   color: var(--tms-orange-strong);
   background: var(--tms-orange-soft);
-  font-size: 13px;
+  font-size: var(--mobile-type-label);
 }
 .tracking-list { @include native-layout.grid-flow; }
 .tracking-item {
@@ -429,7 +429,7 @@ const attachmentViewer = ref<InstanceType<typeof MobileImagePreview>>();
   flex-wrap: wrap;
   gap: 2px 10px;
   color: var(--mobile-workspace-muted);
-  font-size: 12px;
+  font-size: var(--mobile-type-caption);
   line-height: 1.4;
   font-variant-numeric: tabular-nums;
 }

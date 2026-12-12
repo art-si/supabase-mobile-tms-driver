@@ -138,7 +138,7 @@ const accessibilityLabel = computed(() => {
 .route-card__progress { margin: 0 var(--route-card-padding) 14px; }
 .route-card__actions {
   --mobile-action-link-color: var(--mobile-workspace-accent, var(--tms-primary));
-  --mobile-action-link-font-size: 13px;
+  --mobile-action-link-font-size: var(--mobile-type-label);
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -153,7 +153,7 @@ const accessibilityLabel = computed(() => {
 .route-card--task .route-card__progress {
   margin-bottom: 12px;
   padding: 10px 6px 6px;
-  border-radius: 12px;
+  border-radius: var(--mobile-control-radius);
   background: var(--tms-surface-soft);
 }
 

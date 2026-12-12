@@ -330,7 +330,7 @@ function showError(error: unknown, fallback: string) {
 .execution-callout {
   --mobile-inline-pair-gap: 8px;
   color: var(--tms-info);
-  font-size: 13px;
+  font-size: var(--mobile-type-label);
 }
 .execution-callout__copy { min-width: 0; color: var(--tms-text-secondary); }
 </style>

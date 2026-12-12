@@ -237,21 +237,14 @@ async function handleSuccess(costId: string) {
 <style scoped lang="scss">
 @use '@mobile-core/styles/native-layout.scss' as native-layout;
 
-.expense-waybill-number { min-width: 0; overflow-wrap: anywhere; color: var(--mobile-workspace-muted); font-size: 14px; font-weight: 650; }
+.expense-waybill-number { min-width: 0; overflow-wrap: anywhere; color: var(--mobile-workspace-muted); font-size: var(--mobile-type-name); font-weight: 650; }
+.expense-total { flex-wrap: wrap; }
 .expense-total__copy { min-width: 0; }
 .expense-total__amount {
   display: block;
   margin-top: 4px;
   color: var(--mobile-workspace-ink);
-
-/* #ifndef APP-HARMONY */
-font-size: clamp(24px, 6.4vw, 34px);
-/* #endif */
-
-/* #ifdef APP-HARMONY */
-font-size: 26px;
-/* #endif */
-
+  font-size: var(--mobile-type-display);
   font-weight: 750;
   line-height: 1.15;
 
@@ -276,7 +269,7 @@ letter-spacing: -0.6px;
 .expense-totals__cell, .expense-record__name { min-width: 0; @include native-layout.grid-flow; gap: 3px; }
 .expense-totals__value { font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .expense-record__amount-row { flex-wrap: wrap; }
-.expense-record__amount { min-width: 0; font-size: 20px; font-weight: 750; line-height: 1.15; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.expense-record__amount { min-width: 0; font-size: var(--mobile-type-title); font-weight: 750; line-height: 1.15; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .expense-record__number { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .expense-record__review {
   --mobile-inline-pair-gap: 8px;
@@ -285,7 +278,7 @@ letter-spacing: -0.6px;
   border-radius: 9px;
   color: var(--tms-info);
   background: var(--tms-info-soft);
-  font-size: 13px;
+  font-size: var(--mobile-type-label);
   overflow-wrap: anywhere;
 }
 .expense-record__review--rejected { color: var(--tms-red-strong); background: var(--tms-red-soft); }

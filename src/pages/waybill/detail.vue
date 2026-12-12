@@ -669,18 +669,18 @@ function viewReceipt() {
 .detail-info-row__key, .detail-info-row__value { min-width: 0; }
 .detail-info-row__value {
   color: var(--mobile-workspace-ink);
-  font-size: 14px;
+  font-size: var(--mobile-type-name);
   font-weight: 650;
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
   text-align: end;
 }
 .detail-phone.mobile-action {
-  border-radius: 12px;
+  border-radius: var(--mobile-control-radius);
   color: var(--mobile-workspace-accent);
   background: var(--tms-primary-soft);
 }
-.detail-station__kind { color: var(--mobile-workspace-accent); font-size: 13px; font-weight: 700; }
+.detail-station__kind { color: var(--mobile-workspace-accent); font-size: var(--mobile-type-label); font-weight: 700; }
 
 .pending-footer {
   grid-template-columns: minmax(0, auto) minmax(0, 1fr);
@@ -688,7 +688,7 @@ function viewReceipt() {
   gap: 14px;
 }
 .pending-footer__charge { @include native-layout.grid-flow; gap: 2px; }
-.pending-footer__money { font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.pending-footer__money { font-size: var(--mobile-type-subtitle); font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 
 /* #ifdef APP-HARMONY */
 .detail-info-row__value { flex: 1; margin-left: 8px; }

@@ -81,8 +81,7 @@ body {
 
 @media (prefers-reduced-transparency: reduce) {
   page,
-  .card,
-  .bottom-nav {
+  .card {
     background: var(--tms-surface) !important;
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
@@ -90,8 +89,7 @@ body {
 }
 
 @media (prefers-contrast: more) {
-  .card,
-  .bottom-nav {
+  .card {
     border-color: var(--tms-text-secondary) !important;
   }
 }
@@ -106,5 +104,19 @@ uni-scroll-view .uni-scroll-view {
 }
 /* #endif */
 
-@include appearance.apply('tms');
+@include appearance.apply('tms', '.driver-page');
+
+/* #ifndef APP */
+// Override the uni-button disabled default without changing the send action.
+.driver-page.mobile-workspace .conversation__send.mobile-action {
+  color: var(--mobile-workspace-on-accent);
+  border-radius: var(--mobile-control-radius);
+}
+
+.driver-page.mobile-workspace .conversation__send.mobile-action.conversation__send--disabled {
+  color: var(--mobile-workbench-disabled-ink);
+  background-color: var(--mobile-workbench-disabled-surface);
+  opacity: 1;
+}
+/* #endif */
 </style>

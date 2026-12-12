@@ -30,7 +30,7 @@ withDefaults(
   background: var(--tms-info-soft);
   --mobile-inline-pair-gap: 6px;
   --mobile-inline-pair-leading: 1.55;
-  font-size: max(23rpx, 12px);
+  font-size: var(--mobile-type-caption);
   font-weight: 600;
 }
 

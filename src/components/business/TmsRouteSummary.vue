@@ -98,13 +98,13 @@ const originStation = computed(() => props.variant === 'compact' && props.waybil
   overflow-wrap: anywhere;
 }
 
-.route-summary__label { font-size: max(13px, .8125rem); font-weight: 660; line-height: 1.35; }
+.route-summary__label { font-size: var(--mobile-type-label); font-weight: 660; line-height: 1.35; }
 .route-summary__number { font-variant-numeric: tabular-nums; }
-.route-summary__route { --mobile-route-size: max(1rem, clamp(16px, 4.7vw, 20px)); }
-.route-summary--task .route-summary__route { --mobile-route-size: clamp(1.25rem, 5.7vw, 1.625rem); }
+.route-summary__route { --mobile-route-size: var(--mobile-type-subtitle); }
+.route-summary--task .route-summary__route { --mobile-route-size: var(--mobile-type-value); }
 .route-summary--task .route-summary__label { color: var(--mobile-workspace-ink, var(--tms-text-strong)); }
 .route-summary__detail-route {
-  --mobile-route-size: clamp(1.25rem, 6.3vw, 1.625rem);
+  --mobile-route-size: var(--mobile-type-value);
   flex: 1 1 10.5rem;
   min-width: 0;
 }
@@ -112,14 +112,14 @@ const originStation = computed(() => props.variant === 'compact' && props.waybil
 .route-summary__next-stop {
   --mobile-inline-pair-gap: 8px;
   --mobile-inline-pair-leading: 1.45;
-  font-size: max(14px, .875rem);
+  font-size: var(--mobile-type-name);
 }
 .route-summary__address, .route-summary__next-address { min-width: 0; }
 .route-summary__next-address { color: var(--mobile-workspace-ink, var(--tms-text)); }
 .route-summary__stop {
   --mobile-inline-pair-gap: 7px;
   --mobile-inline-pair-leading: 1.4;
-  font-size: max(13px, .8125rem);
+  font-size: var(--mobile-type-label);
 }
 .route-summary__stop-label {
   flex: none;
@@ -127,7 +127,7 @@ const originStation = computed(() => props.variant === 'compact' && props.waybil
   border-radius: 4px;
   color: var(--tms-primary);
   background: var(--tms-primary-soft);
-  font-size: 11px;
+  font-size: var(--mobile-type-caption);
   font-weight: 700;
 }
 .route-summary__stop-label--end { color: var(--tms-text-secondary); background: var(--tms-surface-muted); }

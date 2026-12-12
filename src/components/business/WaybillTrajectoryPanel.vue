@@ -186,7 +186,7 @@ const traceDescription = computed(() => {
   flex-wrap: wrap;
   gap: 6px 12px;
   color: var(--mobile-workspace-muted);
-  font-size: 12px;
+  font-size: var(--mobile-type-caption);
 }
 .trajectory-panel__legend-item { display: flex; align-items: center; gap: 5px; }
 .trajectory-panel__legend-item::before { content: ''; display: inline-block; }
@@ -213,6 +213,6 @@ const traceDescription = computed(() => {
 }
 .trace-list__item:last-child { padding-bottom: 0; }
 .trace-list__top { flex-wrap: wrap; }
-.trace-list__title { color: var(--mobile-workspace-ink); font-size: 14px; font-weight: 700; }
-.trace-list__meta { display: flex; flex-wrap: wrap; gap: 2px 9px; color: var(--mobile-workspace-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.trace-list__title { color: var(--mobile-workspace-ink); font-size: var(--mobile-type-name); font-weight: 700; }
+.trace-list__meta { display: flex; flex-wrap: wrap; gap: 2px 9px; color: var(--mobile-workspace-muted); font-size: var(--mobile-type-caption); font-variant-numeric: tabular-nums; }
 </style>

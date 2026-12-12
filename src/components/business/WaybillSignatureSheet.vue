@@ -266,8 +266,8 @@ function showError(error: unknown, fallback: string) {
   border-radius: 16px;
   background: var(--tms-surface);
 }
-.signature-sheet__label { color: var(--tms-text-strong); font-size: 14px; font-weight: 690; }
-.signature-sheet__copy { color: var(--tms-text-secondary); font-size: 13px; line-height: 1.4; overflow-wrap: anywhere; }
+.signature-sheet__label { color: var(--tms-text-strong); font-size: var(--mobile-type-name); font-weight: 690; }
+.signature-sheet__copy { color: var(--tms-text-secondary); font-size: var(--mobile-type-label); line-height: 1.4; overflow-wrap: anywhere; }
 .signature-sheet__footer { @include native-layout.grid-flow; }
 .signature-sheet__controls { @include native-layout.grid-flow(row); }
 /* #ifndef APP-HARMONY */

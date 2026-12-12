@@ -801,11 +801,11 @@ function showError(error: unknown, fallback: string) {
   border-radius: 16px;
   background: var(--tms-surface);
 }
-.expense-field__title { color: var(--tms-text-strong); font-size: 16px; font-weight: 720; line-height: 1.3; }
+.expense-field__title { color: var(--tms-text-strong); font-size: var(--mobile-type-body); font-weight: 720; line-height: 1.3; }
 .expense-field__heading { display: flex; align-items: center; justify-content: space-between; min-width: 0; gap: 8px; }
 .expense-field__help, .expense-sheet__completion {
   color: var(--tms-muted);
-  font-size: 13px;
+  font-size: var(--mobile-type-label);
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
@@ -821,15 +821,15 @@ function showError(error: unknown, fallback: string) {
   gap: 4px;
   padding: 8px 12px;
   border: 1px solid var(--tms-line);
-  border-radius: 12px;
+  border-radius: var(--mobile-control-radius);
   background: var(--tms-surface-soft);
 }
-.expense-location__result-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 8px; color: var(--tms-primary-strong); font-size: 14px; font-weight: 650; }
+.expense-location__result-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 8px; color: var(--tms-primary-strong); font-size: var(--mobile-type-name); font-weight: 650; }
 .expense-location__result-actions { display: flex; align-items: center; gap: 4px; }
-.expense-location__address, .expense-location__coordinates, .expense-location__note { color: var(--tms-muted); font-size: max(13px, .8125rem); line-height: 1.5; overflow-wrap: anywhere; }
+.expense-location__address, .expense-location__coordinates, .expense-location__note { color: var(--tms-muted); font-size: var(--mobile-type-label); line-height: 1.5; overflow-wrap: anywhere; }
 .expense-location__coordinates { font-variant-numeric: tabular-nums; }
 .expense-ocr { @include native-layout.grid-flow; min-width: 0; gap: 8px; padding-top: 8px; border-top: 1px solid var(--tms-line-subtle); }
-.expense-ocr__identity { min-width: 0; @include native-layout.grid-flow; gap: 3px; font-size: 14px; font-weight: 650; }
+.expense-ocr__identity { min-width: 0; @include native-layout.grid-flow; gap: 3px; font-size: var(--mobile-type-name); font-weight: 650; }
 .expense-ocr__identity .expense-field__help { font-weight: 400; }
 .expense-ocr__result {
   @include native-layout.grid-flow;
@@ -837,7 +837,7 @@ function showError(error: unknown, fallback: string) {
   padding: 10px 12px;
   border-radius: 10px;
   background: var(--tms-surface-soft);
-  font-size: 14px;
+  font-size: var(--mobile-type-name);
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
@@ -846,10 +846,10 @@ function showError(error: unknown, fallback: string) {
 .expense-sheet__reject-note {
   --mobile-inline-pair-gap: 8px;
   padding: 12px;
-  border-radius: 12px;
+  border-radius: var(--mobile-control-radius);
   color: var(--tms-red-strong);
   background: var(--tms-red-soft);
-  font-size: 13px;
+  font-size: var(--mobile-type-label);
 }
 .expense-sheet__reject-copy { @include native-layout.grid-flow; min-width: 0; gap: 4px; overflow-wrap: anywhere; }
 .expense-sheet__footer {

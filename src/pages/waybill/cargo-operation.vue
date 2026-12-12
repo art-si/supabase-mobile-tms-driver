@@ -697,27 +697,27 @@ function showError(error: unknown, fallback: string) {
 @use '@mobile-core/styles/native-layout.scss' as native-layout;
 
 @use '@mobile-core/styles/form';
-.cargo-checkin { display: flex; min-width: 0; align-items: center; gap: 10px; }
+.cargo-checkin { display: flex; flex-wrap: wrap; min-width: 0; align-items: center; gap: var(--mobile-space-2); }
 .cargo-checkin__icon {
   width: 40px;
   height: 40px;
-  border-radius: 12px;
+  border-radius: var(--mobile-control-radius);
   color: var(--mobile-workspace-accent);
   background: var(--tms-primary-soft);
 }
 .cargo-checkin__icon--done { color: var(--tms-green-strong); background: var(--tms-green-soft); }
-.cargo-checkin__heading { flex: 1; min-width: 0; @include native-layout.grid-flow; gap: 2px; }
-.cargo-checkin__address { color: var(--mobile-workspace-ink); font-size: 16px; line-height: 1.45; overflow-wrap: anywhere; }
+.cargo-checkin__heading { flex: 1 1 auto; min-width: 0; @include native-layout.grid-flow; gap: 2px; }
+.cargo-checkin__address { color: var(--mobile-workspace-ink); font-size: var(--mobile-type-body); line-height: 1.45; overflow-wrap: anywhere; }
 .cargo-checkin__detail,
 .cargo-policy { @include native-layout.grid-flow; gap: 8px; }
-.cargo-checkin__facts { display: flex; flex-wrap: wrap; gap: 10px 20px; font-size: 14px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.cargo-checkin__facts { display: flex; flex-wrap: wrap; gap: 10px 20px; font-size: var(--mobile-type-name); font-weight: 650; font-variant-numeric: tabular-nums; }
 .cargo-checkin__fact { @include native-layout.grid-flow; gap: 2px; }
 .cargo-checkin__facts .driver-copy { font-weight: 400; }
 .cargo-policy, .cargo-ocr { padding-top: 10px; border-top: 1px solid var(--mobile-workspace-line); }
-.cargo-policy__title, .cargo-ocr__title { font-size: 14px; font-weight: 700; }
+.cargo-policy__title, .cargo-ocr__title { font-size: var(--mobile-type-name); font-weight: 700; }
 .cargo-locked { --mobile-inline-pair-gap: 8px; --mobile-inline-pair-leading: 1.55; display: flex; }
 .cargo-weight-grid { @include form.field-grid; }
-.cargo-weight-warning { color: var(--tms-orange-strong); font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+.cargo-weight-warning { color: var(--tms-orange-strong); font-size: var(--mobile-type-label); line-height: 1.5; overflow-wrap: anywhere; }
 .cargo-ocr { @include native-layout.grid-flow; gap: 8px; }
 .cargo-ocr__raw {
   display: block;
@@ -725,7 +725,7 @@ function showError(error: unknown, fallback: string) {
   border-radius: 10px;
   background: var(--tms-surface-soft);
   color: var(--mobile-workspace-ink);
-  font-size: 13px;
+  font-size: var(--mobile-type-label);
   line-height: 1.5;
   white-space: pre-wrap;
   overflow-wrap: anywhere;

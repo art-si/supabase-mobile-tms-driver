@@ -32,6 +32,8 @@ const emit = defineEmits<{
   back: []
 }>()
 const theme = useThemeStore()
+// Map SDK callouts need literal colors. Use a dark endpoint fill for the white 12px label.
+const destinationFill = '#92400e'
 
 interface MapTile {
   id: string
@@ -87,12 +89,7 @@ const markers = computed(() => {
         color: '#ffffff',
         fontSize: 12,
         borderRadius: 14,
-        bgColor:
-          index === 0
-            ? '#24bf78'
-            : index === source.length - 1
-              ? '#ff944d'
-              : theme.mapColor,
+        bgColor: index > 0 && index === source.length - 1 ? destinationFill : theme.mapColor,
         padding: 6,
         display: 'ALWAYS'
       }
@@ -104,7 +101,7 @@ const polyline = computed(() => {
   return [
     {
       points: nativeRoadPath.value,
-      color: props.routeMode === 'nodes' ? theme.mapColor : '#20c7a7',
+      color: theme.mapColor,
       width: 8,
       dottedLine: false,
       arrowLine: true,
@@ -420,7 +417,7 @@ function createRouteMarker(
   label: string,
   type: 'start' | 'node' | 'end'
 ) {
-  const color = type === 'start' ? '#20c7a7' : type === 'end' ? '#ff944d' : theme.mapColor
+  const color = type === 'end' ? destinationFill : theme.mapColor
   return new AMap.Marker({
     position: [point.longitude, point.latitude],
     offset: new AMap.Pixel(-15, -15),
@@ -460,7 +457,7 @@ function drawDrivingPath(
   })
   const routeLine = new AMap.Polyline({
     path,
-    strokeColor: numberedNodes ? theme.mapColor : '#18c7a8',
+    strokeColor: theme.mapColor,
     strokeWeight: 9,
     strokeOpacity: 0.95,
     lineJoin: 'round',
@@ -792,19 +789,19 @@ onBeforeUnmount(() => {
   position: relative;
   height: 520rpx;
   overflow: hidden;
-  background: #dfe8f2;
+  background: var(--tms-surface-soft);
 }
 
 .route-map--empty {
   height: 360rpx;
   background:
     radial-gradient(circle at 78% 20%, rgba(var(--tms-primary-rgb), 0.12), transparent 42%),
-    linear-gradient(145deg, #edf2fa 0%, #e4ebf5 100%);
+    var(--tms-surface-soft);
 }
 
 .route-map--embedded {
   height: 440rpx;
-  border-radius: 20rpx;
+  border-radius: var(--mobile-control-radius);
 }
 
 .route-map__canvas {
@@ -824,9 +821,9 @@ onBeforeUnmount(() => {
   transform: translate(-50%, -50%);
   padding: 12rpx 22rpx;
   border-radius: 999rpx;
-  color: #667085;
-  background: rgba(255, 255, 255, 0.94);
-  font-size: max(24rpx, 12px);
+  color: var(--mobile-workspace-muted);
+  background: var(--mobile-workspace-surface);
+  font-size: var(--mobile-type-caption);
   font-weight: 700;
   display: flex;
   align-items: center;
@@ -845,9 +842,9 @@ align-self: center;
 /* #endif */
 
   max-width: calc(100% - 32px);
-  border-radius: 16px;
-  color: #9a5c0b;
-  background: rgba(255, 248, 235, 0.96);
+  border-radius: var(--mobile-control-radius);
+  color: var(--tms-orange-strong);
+  background: var(--tms-orange-soft);
   text-align: center;
   white-space: normal;
 }
@@ -871,7 +868,7 @@ align-self: center;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: max(24rpx, 12px);
+  font-size: var(--mobile-type-caption);
   font-weight: 700;
   box-shadow: 0 8rpx 22rpx rgba(31, 41, 55, 0.18);
 }
@@ -918,7 +915,7 @@ align-self: center;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: max(22rpx, 12px);
+  font-size: var(--mobile-type-caption);
   font-weight: 700;
   transform: translate(-50%, -50%);
   box-shadow: 0 8rpx 20rpx rgba(31, 41, 55, 0.16);
@@ -942,8 +939,8 @@ align-self: center;
   top: max(calc(34rpx + var(--mobile-safe-top, 0px)), var(--mobile-capsule-top, 0px));
   z-index: 3;
   border-radius: 50%;
-  color: #344054;
-  background: rgba(255, 255, 255, 0.92);
+  color: var(--mobile-workspace-ink);
+  background: var(--mobile-workspace-surface);
   box-shadow: 0 8rpx 24rpx rgba(31, 41, 55, 0.12);
 }
 
@@ -958,7 +955,7 @@ align-self: center;
   flex-direction: column;
   align-items: center;
   gap: 8rpx;
-  color: #667085;
+  color: var(--mobile-workspace-muted);
   text-align: center;
 }
 
@@ -967,20 +964,20 @@ align-self: center;
   height: 68rpx;
   margin-bottom: 4rpx;
   border: 1rpx solid rgba(var(--tms-primary-rgb), 0.14);
-  border-radius: 22rpx;
+  border-radius: var(--mobile-control-radius);
   color: var(--tms-primary);
-  background: rgba(255, 255, 255, 0.82);
+  background: var(--mobile-workspace-surface);
   box-shadow: 0 10rpx 26rpx rgba(var(--tms-primary-rgb), 0.1);
 }
 
 .route-map__empty-title {
-  color: #344054;
-  font-size: max(25rpx, 12px);
+  color: var(--mobile-workspace-ink);
+  font-size: var(--mobile-type-name);
   font-weight: 700;
 }
 
 .route-map__empty-hint {
-  font-size: max(21rpx, 12px);
+  font-size: var(--mobile-type-caption);
   line-height: 1.45;
 }
 </style>

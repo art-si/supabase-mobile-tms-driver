@@ -28,7 +28,7 @@ const context = await browser.newContext({
   deviceScaleFactor: 1,
   isMobile: true,
   hasTouch: true,
-  colorScheme: 'light',
+  colorScheme: process.env.TMS_AUDIT_SCHEME === 'dark' ? 'dark' : 'light',
   reducedMotion: 'reduce',
 })
 await useAuditFixture(context, base)
