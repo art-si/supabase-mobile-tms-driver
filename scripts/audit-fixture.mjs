@@ -18,6 +18,19 @@ const routeDetails = {
   routePoints: [{ longitude: 114.18, latitude: 30.61 }, { longitude: 120.47, latitude: 30.31 }],
 }
 
+// Simulate a server page cap below the requested limit. Both payment rows
+// appear on page two so stopping at the first short page breaks the picker.
+const dictionaryRows = {
+  sys_dict_type: [
+    { id: 'fixture-type', code: 'auditOnly', name: '测试类型', status: '1', node_type: 'dictionary', sort: 1 },
+    { id: 'payment-audit', code: 'tmsCashPaymentMethod', name: '支付方式', status: '1', node_type: 'dictionary', sort: 1 },
+  ],
+  sys_dictionary: [
+    { id: 'fixture-entry', type_id: 'fixture-type', value: 'cash', label: '其他类型', status: '1', sort: 1 },
+    { id: 'payment-cash', type_id: 'payment-audit', value: 'cash', label: '现金', status: '1', sort: 1 },
+  ],
+}
+
 export async function useAuditFixture(context, base) {
   if (!fixtureMode) return
 
@@ -131,8 +144,12 @@ export async function useAuditFixture(context, base) {
         data = { access_token: 'fixture-token', refresh_token: 'fixture-refresh', expires_in: 3600, user }
         break
       case 'logout': return route.fulfill({ status: 204, headers })
-      case 'sys_dict_type': data = [{ id: 'payment-audit', code: 'tmsCashPaymentMethod', name: '支付方式' }]; break
-      case 'sys_dictionary': data = [{ id: 'payment-cash', typeId: 'payment-audit', value: 'cash', label: '现金' }]; break
+      case 'sys_dict_type':
+      case 'sys_dictionary': {
+        const offset = Number(url.searchParams.get('offset') || 0)
+        data = dictionaryRows[operation].slice(offset, offset + 1)
+        break
+      }
       case 'tms_get_driver_mobile_profile':
         data = { driver, carrier, vehicle: empty ? null : vehicle, completedCount: empty ? 0 : 1, rating: 4.8 }
         break

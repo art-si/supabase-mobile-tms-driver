@@ -1,4 +1,5 @@
-import { keysToCamel, request, restPath } from './supabase'
+import { readWebDictionaryTable } from '@mobile-core/web-dictionary'
+import { keysToCamel, request } from './supabase'
 
 export interface DictionaryType {
   id: string
@@ -23,40 +24,23 @@ export interface DictionaryEntry {
 
 const TYPE_SELECT = 'id,code,name,status,node_type,sort'
 const ENTRY_SELECT = 'id,type_id,code,value,label,status,sort,color,tag_type'
-const PAGE_SIZE = 1000
-
-async function listAll<T>(token: string, table: string, query: string) {
-  const rows: T[] = []
-  let offset = 0
-
-  while (true) {
-    const page = await request<unknown[]>(
-      restPath(table, `${query}&limit=${PAGE_SIZE}&offset=${offset}`),
-      { token }
-    )
-    const data = keysToCamel<T[]>(page)
-    rows.push(...data)
-    if (data.length < PAGE_SIZE) break
-    offset += PAGE_SIZE
-  }
-
-  return rows
-}
 
 export async function listDictionaryTypes(token: string) {
-  return listAll<DictionaryType>(
-    token,
+  const rows = await readWebDictionaryTable(
+    path => request<unknown>(path, { token }),
     'sys_dict_type',
-    `?select=${TYPE_SELECT}&status=eq.1&node_type=eq.dictionary&order=sort.asc`
+    TYPE_SELECT
   )
+  return keysToCamel<DictionaryType[]>(rows)
 }
 
 export async function listDictionaryEntries(token: string) {
-  return listAll<DictionaryEntry>(
-    token,
+  const rows = await readWebDictionaryTable(
+    path => request<unknown>(path, { token }),
     'sys_dictionary',
-    `?select=${ENTRY_SELECT}&status=eq.1&order=sort.asc`
+    ENTRY_SELECT
   )
+  return keysToCamel<DictionaryEntry[]>(rows)
 }
 
 export async function listDictionaries(token: string) {
