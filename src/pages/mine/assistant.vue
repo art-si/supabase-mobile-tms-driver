@@ -94,6 +94,7 @@ async function requestReply() {
         intro="司机业务，有问有答"
         scope="从提送货预约到签收回单，查操作步骤、问处理流程。"
         assistance="AI 回复仅供参考，请勿输入个人或客户资料。"
+        reply-attribution="AI 生成"
         back-fallback="/pages/mine/index"
         :field="questionField"
         placeholder="问司机端操作…"

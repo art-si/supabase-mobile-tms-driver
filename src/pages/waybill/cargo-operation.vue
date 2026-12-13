@@ -499,15 +499,15 @@ function showError(error: unknown, fallback: string) {
             <view class="cargo-checkin__facts">
               <view class="cargo-checkin__fact" v-if="context.geofenceEnabled">
                 <text class="driver-copy">围栏判定</text>
-                <text>{{ context.operation.insideGeofence ? "围栏内" : "围栏外" }}</text>
+                <text class="cargo-checkin__fact-value">{{ context.operation.insideGeofence ? "围栏内" : "围栏外" }}</text>
               </view>
               <view class="cargo-checkin__fact">
                 <text class="driver-copy">{{ context.geofenceEnabled ? "距中心" : "定位用途" }}</text>
-                <text>{{ context.geofenceEnabled ? Math.round(context.operation.distanceM) + " 米" : "仅留痕" }}</text>
+                <text class="cargo-checkin__fact-value">{{ context.geofenceEnabled ? Math.round(context.operation.distanceM) + " 米" : "仅留痕" }}</text>
               </view>
               <view class="cargo-checkin__fact">
                 <text class="driver-copy">定位精度</text>
-                <text>{{ context.operation.locationAccuracyM ? "约 " + Math.round(context.operation.locationAccuracyM) + " 米" : "—" }}</text>
+                <text class="cargo-checkin__fact-value">{{ context.operation.locationAccuracyM ? "约 " + Math.round(context.operation.locationAccuracyM) + " 米" : "—" }}</text>
               </view>
             </view>
             <text v-if="context.operation.outsideReason" class="driver-copy">
@@ -638,7 +638,7 @@ function showError(error: unknown, fallback: string) {
               </view>
               <text v-if="recognitionIsStale" class="cargo-weight-warning">磅单已变更，请重新识别。</text>
               <template v-if="form.recognitionInfo">
-                <text class="driver-copy">{{ recognitionConfidence === null ? "OCR 原文" : "OCR 原文 · 可信度 " + recognitionConfidence + "%" }}</text>
+                <text class="driver-copy">AI 生成的磅单识别文字{{ recognitionConfidence === null ? "" : " · 可信度 " + recognitionConfidence + "%" }}</text>
                 <text class="cargo-ocr__raw">{{ form.recognitionInfo }}</text>
                 <text v-if="recognitionWarnings.length" class="cargo-weight-warning">{{ recognitionWarnings.slice(0, 3).join("；") }}</text>
                 <text class="driver-copy">请核对识别结果，以最终填写的重量为准。</text>
@@ -674,7 +674,7 @@ function showError(error: unknown, fallback: string) {
           :aria-busy="state.submitting"
           @click="submit"
         >
-          {{ state.submitting ? "正在提交…" : "提交" + title + "信息" }}
+          <text class="mobile-action__label">{{ state.submitting ? "正在提交…" : "提交" + title + "信息" }}</text>
         </MobileAction>
       </view>
       <MobileConfirmDialog
@@ -712,6 +712,7 @@ function showError(error: unknown, fallback: string) {
 .cargo-policy { @include native-layout.grid-flow; gap: 8px; }
 .cargo-checkin__facts { display: flex; flex-wrap: wrap; gap: 10px 20px; font-size: var(--mobile-type-name); font-weight: 650; font-variant-numeric: tabular-nums; }
 .cargo-checkin__fact { @include native-layout.grid-flow; gap: 2px; }
+.cargo-checkin__fact-value { color: var(--mobile-workspace-ink, #172033); }
 .cargo-checkin__facts .driver-copy { font-weight: 400; }
 .cargo-policy, .cargo-ocr { padding-top: 10px; border-top: 1px solid var(--mobile-workspace-line); }
 .cargo-policy__title, .cargo-ocr__title { font-size: var(--mobile-type-name); font-weight: 700; }

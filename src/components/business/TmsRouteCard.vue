@@ -64,7 +64,7 @@ const accessibilityLabel = computed(() => {
     <MobileAction
       v-if="clickable"
       class="route-card__open"
-      style="display: block; width: 100%; border-radius: inherit"
+      block
       :aria-label="accessibilityLabel"
       @click="emit('open', waybill)"
     >
@@ -73,7 +73,7 @@ const accessibilityLabel = computed(() => {
           <TmsRouteSummary :waybill="waybill" :variant="variant" :show-status="showStatus" :heading="heading" :navigation="navigation" />
         </view>
         <view class="route-card__chevron mobile-icon-box" aria-hidden="true">
-          <MobileIcon name="chevron" size="24rpx" />
+          <MobileIcon name="chevron" size="24rpx" tone="muted" />
         </view>
       </view>
     </MobileAction>
@@ -128,6 +128,10 @@ const accessibilityLabel = computed(() => {
   gap: 8px;
   padding: var(--route-card-padding);
 }
+
+/* #ifndef APP-HARMONY */
+.route-card__open { display: block; border-radius: inherit; }
+/* #endif */
 
 .route-card__content { flex: 1; min-width: 0; }
 
@@ -186,4 +190,23 @@ const accessibilityLabel = computed(() => {
 @media (hover: hover) {
   .route-card__open:hover { background: var(--tms-surface-soft); }
 }
+
+/* #ifdef APP-HARMONY */
+.route-card__open {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  padding: 0;
+}
+.route-card__summary {
+  flex-direction: row;
+  align-self: stretch;
+  padding: 14px 16px;
+}
+.route-card__chevron { flex-shrink: 0; width: 18px; margin-left: 6px; }
+.route-card__progress { margin: 0 16px 12px; }
+.route-card__operations { margin: 0 16px 12px; }
+.route-card__actions { margin: 0 16px; padding: 4px 0; }
+.route-card__nav { margin-left: auto; }
+/* #endif */
 </style>

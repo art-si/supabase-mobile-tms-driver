@@ -11,6 +11,9 @@ import { getUserFacingErrorMessage } from '@/api/supabase'
 import { usePageTheme } from '@/composables/usePageTheme'
 import { useAuthStore } from '@/stores/auth'
 import { useProfileStore } from '@/stores/profile'
+// #ifdef APP-HARMONY
+import { openDriverPrivacyPolicy } from '@/utils/driver-privacy'
+// #endif
 
 let brandBase = '/static/brand/'
 // #ifdef H5
@@ -83,6 +86,11 @@ function explainError(error: unknown, channel?: 'phone') {
           <MobileAction variant="link" @click="accountHelpVisible = true">
             <text class="driver-login-links__label">如何开通账号？</text>
           </MobileAction>
+          <!-- #ifdef APP-HARMONY -->
+          <MobileAction variant="link" @click="openDriverPrivacyPolicy">
+            <text class="driver-login-links__label">隐私政策</text>
+          </MobileAction>
+          <!-- #endif -->
         </view>
         <MobileConfirmDialog v-model="accountHelpVisible" title="开通司机账号"
           message="请联系车队管理员开通账号，再用登记的手机号或邮箱登录。"

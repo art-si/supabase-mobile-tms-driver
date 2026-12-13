@@ -163,14 +163,17 @@ async function submit() {
               <view class="appointment-facts">
                 <template v-if="choices.length === 1">
                   <view class="appointment-facts__row">
-                  <text class="driver-copy">运单号</text><text class="appointment-facts__value" translate="no">{{ selected.waybillNo }}</text>
-                </view>
+                    <text class="driver-copy appointment-facts__label">运单号</text>
+                    <text class="appointment-facts__value" translate="no">{{ selected.waybillNo }}</text>
+                  </view>
                 </template>
                 <view class="appointment-facts__row">
-                  <text class="driver-copy">车牌号</text><text class="appointment-facts__value" translate="no">{{ selected.plateNo }}</text>
+                  <text class="driver-copy appointment-facts__label">车牌号</text>
+                  <text class="appointment-facts__value" translate="no">{{ selected.plateNo }}</text>
                 </view>
                 <view class="appointment-facts__row">
-                  <text class="driver-copy">入场区域</text><text class="appointment-facts__value">{{ selected.station || '以调度安排为准' }}</text>
+                  <text class="driver-copy appointment-facts__label">入场区域</text>
+                  <text class="appointment-facts__value">{{ selected.station || '以调度安排为准' }}</text>
                 </view>
               </view>
             </template>
@@ -197,7 +200,7 @@ async function submit() {
       <view v-if="eligible?.length" class="mobile-dock mobile-dock--sticky" aria-label="预约申请操作">
         <text v-if="saveError" class="mobile-dock__note mobile-dock__note--error" role="alert">{{ saveError }}</text>
         <MobileAction class="tms-primary-action mobile-dock__action" :aria-busy="saving" :disabled="saving" @click="submit">
-          {{ saving ? '正在提交…' : '提交入场申请' }}
+          <text class="mobile-action__label">{{ saving ? '正在提交…' : '提交入场申请' }}</text>
         </MobileAction>
       </view>
       <MobileCalendarDate
@@ -225,7 +228,8 @@ async function submit() {
 .appointment-facts__value { min-width: 0; color: var(--mobile-workspace-ink); font-weight: 650; overflow-wrap: anywhere; }
 
 /* #ifdef APP-HARMONY */
-.appointment-facts__row { display: flex; flex-direction: row; align-items: center; margin-bottom: 8px; }
+.appointment-facts__row { display: flex; flex-direction: row; align-items: flex-start; margin-bottom: 8px; }
+.appointment-facts__label { width: 56px; flex-shrink: 0; }
 .appointment-facts__value { flex: 1; margin-left: 12px; }
 /* #endif */
 </style>

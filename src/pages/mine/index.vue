@@ -22,6 +22,9 @@ import { useProfileStore } from '@/stores/profile'
 import { maskIdCard, maskPhone } from '@/utils/format'
 import { usePageTheme } from '@/composables/usePageTheme'
 import { THEME_PRESETS } from '@mobile-core/theme'
+// #ifdef APP-HARMONY
+import { openDriverPrivacyPolicy } from '@/utils/driver-privacy'
+// #endif
 
 const { theme, themeName } = usePageTheme()
 const selectedTheme = computed(() => THEME_PRESETS.find(item => item.id === theme.preset) ?? THEME_PRESETS[0])
@@ -157,12 +160,12 @@ async function confirmLogout() {
                       @click="service.open"
                     >
                       <view class="mobile-row__icon" aria-hidden="true">
-                        <MobileIcon :name="service.icon" size="17px" />
+                        <MobileIcon :name="service.icon" size="17px" tone="accent" />
                       </view>
                       <view class="mobile-row__body">
                         <text class="mobile-row__label">{{ service.label }}</text>
                       </view>
-                      <MobileIcon class="mobile-row__chevron" name="chevron" size="14px" aria-hidden="true" />
+                      <MobileIcon class="mobile-row__chevron" name="chevron" size="14px" tone="muted" aria-hidden="true" />
                     </MobileAction>
                   </view>
                 </view>
@@ -193,6 +196,13 @@ async function confirmLogout() {
             </template>
             <template #settings>
               <MobileWechatPhoneBinding v-if="isWechatPhoneLoginEnabled && auth.isLoggedIn" :key="auth.user?.id" :bind-phone="auth.bindWechatPhone" />
+              <!-- #ifdef APP-HARMONY -->
+              <MobileAction class="mobile-row" @click="openDriverPrivacyPolicy">
+                <view class="mobile-row__icon" aria-hidden="true"><MobileIcon name="document" size="17px" /></view>
+                <view class="mobile-row__body"><text class="mobile-row__label">隐私政策</text></view>
+                <MobileIcon class="mobile-row__chevron" name="chevron" size="14px" aria-hidden="true" />
+              </MobileAction>
+              <!-- #endif -->
             </template>
           </MobileAccountOverview>
         </view>
@@ -211,7 +221,9 @@ async function confirmLogout() {
           </view>
         </view>
         <template #footer>
-          <MobileAction class="tms-primary-action mine-modal-action mine-help__done" @click="helpVisible = false">我知道了</MobileAction>
+          <MobileAction class="tms-primary-action mine-modal-action mine-help__done" @click="helpVisible = false">
+            <text class="mobile-action__label">我知道了</text>
+          </MobileAction>
         </template>
       </MobileBottomSheet>
 

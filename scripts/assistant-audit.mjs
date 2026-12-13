@@ -286,9 +286,11 @@ try {
   assert.equal(await page.locator('.conversation__answer b').count(), 0, 'Assistant content must render as text')
   assert.equal(requests[5].body.conversationId, undefined)
   assert.deepEqual(requests[5].body.messages, [{ role: 'user', content: laterDraft }])
+  await page.getByText('AI 生成', { exact: true }).waitFor()
   await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(base).origin })
   await page.getByRole('button', { name: '复制这条回复', exact: true }).click()
-  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), newAnswer)
+  const copiedReply = await page.evaluate(() => navigator.clipboard.readText())
+  assert.equal(copiedReply.replace(/\r\n/g, '\n'), `AI 生成\n${newAnswer}`)
 
   const savedQuestion = '到货签收有没有要核对的信息？'
   await editor.fill('')

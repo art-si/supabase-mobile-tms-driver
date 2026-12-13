@@ -166,6 +166,7 @@ function openWaybill(item: Waybill) {
           <TmsRouteCard
             v-for="item in rows"
             :key="item.id"
+            class="waybill-list-card"
             :waybill="item"
             variant="list"
             @open="openWaybill(item)"
@@ -192,4 +193,8 @@ function openWaybill(item: Waybill) {
 .waybill-filters { min-width: 0; }
 
 .waybill-count { margin-inline: 2px; }
+/* #ifdef APP-HARMONY */
+.waybill-count { margin-top: 8px; margin-left: 2px; }
+.waybill-list-card { margin-top: 10px; }
+/* #endif */
 </style>

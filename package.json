@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev:h5": "mobile-pro uni -p h5",
+    "dev:h5": "mobile-pro uni -p h5 --host",
     "dev:mp-weixin": "mobile-pro uni -p mp-weixin",
     "prepare:x:app-harmony": "mobile-pro x prepare app-harmony",
     "build:x:app-harmony": "mobile-pro x build app-harmony",

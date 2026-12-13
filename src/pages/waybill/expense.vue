@@ -196,7 +196,7 @@ async function handleSuccess(costId: string) {
                 <view class="mobile-inline-pair__icon" aria-hidden="true">
                   <MobileIcon :name="record.auditStatus === 'rejected' ? 'warning' : 'info'" size="16px" />
                 </view>
-                <text>{{ record.reviewRemark }}</text>
+                <text class="expense-record__review-copy" :class="{ 'expense-record__review-copy--rejected': record.auditStatus === 'rejected' }">{{ record.reviewRemark }}</text>
               </view>
               <MobileAction
                 v-if="record.auditStatus === 'rejected'"
@@ -267,9 +267,9 @@ letter-spacing: -0.6px;
   border-top: 1px solid var(--mobile-workspace-line);
 }
 .expense-totals__cell, .expense-record__name { min-width: 0; @include native-layout.grid-flow; gap: 3px; }
-.expense-totals__value { font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.expense-totals__value { color: var(--mobile-workspace-ink, #172033); font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .expense-record__amount-row { flex-wrap: wrap; }
-.expense-record__amount { min-width: 0; font-size: var(--mobile-type-title); font-weight: 750; line-height: 1.15; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.expense-record__amount { min-width: 0; color: var(--mobile-workspace-ink, #172033); font-size: var(--mobile-type-title); font-weight: 750; line-height: 1.15; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .expense-record__number { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .expense-record__review {
   --mobile-inline-pair-gap: 8px;
@@ -282,6 +282,8 @@ letter-spacing: -0.6px;
   overflow-wrap: anywhere;
 }
 .expense-record__review--rejected { color: var(--tms-red-strong); background: var(--tms-red-soft); }
+.expense-record__review-copy { color: var(--tms-info, #315ea8); }
+.expense-record__review-copy--rejected { color: var(--tms-red-strong, #c52228); }
 .expense-record__retry { justify-self: start; }
 
 /* #ifdef APP-HARMONY */

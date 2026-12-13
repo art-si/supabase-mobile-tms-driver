@@ -102,7 +102,9 @@ function openApplication() {
                 <text class="driver-copy">{{ eligible ? '提交预计入场时间，由调度确认。' : info.scope }}</text>
               </view>
             </view>
-            <MobileAction v-if="eligible" class="tms-primary-action" :disabled="loading || loadingMore || !!error" @click="openApplication">申请入场</MobileAction>
+            <MobileAction v-if="eligible" class="tms-primary-action" :disabled="loading || loadingMore || !!error" @click="openApplication">
+              <text class="mobile-action__label">申请入场</text>
+            </MobileAction>
             <text v-else class="driver-copy appointment-action__notice">暂无符合条件的运单，也可联系调度确认安排。</text>
           </view>
 

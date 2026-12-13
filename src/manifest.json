@@ -1,9 +1,9 @@
 {
   "name": "TMS司机端",
-  "appid": "__UNI__TMSDRIVER",
+  "appid": "__UNI__D0AEA60",
   "description": "TMS driver mobile app",
-  "versionName": "0.1.0",
-  "versionCode": "100",
+  "versionName": "0.1.5",
+  "versionCode": "105",
   "transformPx": false,
   "h5": {
     "title": "TMS 司机端",

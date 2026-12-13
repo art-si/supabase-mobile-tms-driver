@@ -663,7 +663,7 @@ function showError(error: unknown, fallback: string) {
             >{{ ocrActionLabel }}</MobileAction>
           </view>
           <view v-if="ocrResult" class="expense-ocr__result">
-            <text class="expense-field__help">可信度 {{ ocrConfidencePercent }}%{{ appliedOcrResult ? " · 已应用" : "" }}</text>
+            <text class="expense-field__help">AI 生成的票据识别结果 · 可信度 {{ ocrConfidencePercent }}%{{ appliedOcrResult ? " · 已应用" : "" }}</text>
             <text>{{ ocrResult.summary }}</text>
             <text v-if="ocrResult.warnings.length" class="expense-ocr__warning">{{ ocrResult.warnings.slice(0, 2).join("；") }}</text>
             <MobileAction class="expense-ocr__apply" variant="link" :disabled="busy" @click="applyOcrResult">

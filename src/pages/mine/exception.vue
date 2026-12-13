@@ -169,14 +169,18 @@ async function showRecords() {
           <text v-if="submitError" id="driver-exception-submit-error" class="driver-error" role="alert">{{ submitError }}</text>
           <view class="exception-actions">
             <MobileAction class="tms-secondary-action exception-actions__button" :disabled="submitting" @click="showRecords">返回列表</MobileAction>
-            <MobileAction class="tms-primary-action exception-actions__button" :disabled="submitting" :aria-busy="submitting" @click="submit">{{ submitting ? '正在提交…' : '提交报备' }}</MobileAction>
+            <MobileAction class="tms-primary-action exception-actions__button" :disabled="submitting" :aria-busy="submitting" @click="submit">
+              <text class="mobile-action__label">{{ submitting ? '正在提交…' : '提交报备' }}</text>
+            </MobileAction>
           </view>
         </view>
         <template v-else>
           <view class="driver-heading exception-list-head">
             <text class="section-title" role="heading" aria-level="2">最近报备</text>
             <MobileLoadingStatus v-if="loading" label="正在刷新…" />
-            <MobileAction v-if="choices.length" class="tms-primary-action" :disabled="loading" @click="start">新增报备</MobileAction>
+            <MobileAction v-if="choices.length" class="tms-primary-action" :disabled="loading" @click="start">
+              <text class="mobile-action__label">新增报备</text>
+            </MobileAction>
           </view>
           <view v-if="reports.length" class="mobile-group">
             <view v-for="report in reports" :key="report.id" class="mobile-row mobile-row--static exception-row">

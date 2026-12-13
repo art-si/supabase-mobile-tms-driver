@@ -1,7 +1,7 @@
 # Project Instructions
 
 - 公共技能统一由 Pro 维护；`.agents/skills` 通过 `pnpm install` / `pnpm exec mobile-pro design --link` 链接到本仓锁定版本的 Pro，不在业务仓另装或复制。来源见 `node_modules/supabase-mobile-pro/skills-lock.json`。先读共享 `mobile-platform`，宿主业务与后端范围仍以本文件为准。
-- uni-app/Vapor 实现用 `uniapp`、`project-code-quality` 和 `ponytail`；UI 先用 Apple Design / UI UX Pro Max，再用 `break-ui` 检查真实数据边界、`mobile-native` 检查触控/键盘/安全区。按实际目标端适配，并区分 H5、模拟器与真机证据。
+- uni-app/Vapor 实现用 `uniapp`、`project-code-quality` 和 `ponytail`；UI 先用 Apple Design / Impeccable，再用 `break-ui` 检查真实数据边界、`mobile-native` 检查触控/键盘/安全区。按实际目标端适配，并区分 H5、模拟器与真机证据。
 
 - Make shared theme, font, button, and form style changes in the main repository under `supabase-mobile-pro/packages/mobile-core/src`. Use this app’s existing stylesheet and component directories for business-specific styles.
 - Before creating, modifying, refactoring, or reviewing source code, first read and apply the local `project-code-quality` skill.

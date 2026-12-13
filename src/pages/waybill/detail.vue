@@ -448,6 +448,7 @@ function viewReceipt() {
       <view class="driver-content" :class="{ 'mobile-content-with-dock': current && isPending }" role="main">
         <template v-if="current">
           <TmsRouteCard
+            class="detail-route-card"
             :waybill="current"
             :show-status="!nextAction"
             :clickable="false"
@@ -586,7 +587,7 @@ function viewReceipt() {
         >
           <view class="mobile-inline-pair">
             <wd-loading v-if="activeAction === 'accept'" type="circular" color="#fff" size="30rpx" aria-hidden="true" />
-            <text class="mobile-inline-pair__label">{{ activeAction === 'accept' ? '正在接受任务…' : '确认接受任务' }}</text>
+            <text class="mobile-inline-pair__label mobile-action__label">{{ activeAction === 'accept' ? '正在接受任务…' : '确认接受任务' }}</text>
           </view>
         </MobileAction>
       </view>
@@ -652,6 +653,12 @@ function viewReceipt() {
   line-height: 1.35;
 }
 .detail-actions__progress { margin-top: 4px; }
+/* #ifdef APP-HARMONY */
+.detail-route-card { margin-bottom: 14px; }
+.detail-actions { padding-top: 10px; padding-bottom: 8px; }
+.detail-actions__header { margin-bottom: 6px; }
+.detail-actions__progress { margin-top: 10px; }
+/* #endif */
 .detail-sync-warning { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .detail-sync-warning .driver-copy { min-width: 0; }
 .detail-cancel-error { color: var(--tms-red-strong); font-size: .875rem; line-height: 1.5; }

@@ -23,7 +23,7 @@ function handlePhotoLoad() {
 
 <template>
   <view class="vehicle-visual mobile-icon-box" :style="{ height: props.height || '94rpx' }">
-    <MobileIcon v-if="!photoReady" name="vehicle" size="52rpx" />
+    <MobileIcon v-if="!photoReady" name="vehicle" size="52rpx" tone="accent" />
     <image
       v-if="photoSrc"
       class="vehicle-visual__photo"

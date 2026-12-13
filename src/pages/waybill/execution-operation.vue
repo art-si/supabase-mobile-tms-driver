@@ -312,7 +312,7 @@ function showError(error: unknown, fallback: string) {
           :aria-busy="submission === 'saving'"
           @click="submit"
         >
-          {{ submission === 'saving' ? '正在提交…' : submission === 'saved' ? '已提交' : title }}
+          <text class="mobile-action__label">{{ submission === 'saving' ? '正在提交…' : submission === 'saved' ? '已提交' : title }}</text>
         </MobileAction>
       </view>
       <MobileCalendarDate
