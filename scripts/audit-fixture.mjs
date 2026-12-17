@@ -1,3 +1,5 @@
+import { isAbsolute, relative, resolve } from 'node:path'
+
 // Browser-only fixtures: production services are never used when this mode is on.
 export const fixtureMode = process.env.TMS_AUDIT_FIXTURE === '1'
 export const fixtureAccount = fixtureMode ? 'fixture-driver' : undefined
@@ -35,6 +37,17 @@ export async function useAuditFixture(context, base) {
   if (!fixtureMode) return
 
   const origin = new URL(base).origin
+  if (process.env.TMS_AUDIT_BUILD) {
+    const root = resolve(process.env.TMS_AUDIT_BUILD)
+    await context.route(url => url.origin === origin, async route => {
+      const path = decodeURIComponent(new URL(route.request().url()).pathname)
+      const asset = resolve(root, '.' + (path.endsWith('/') ? path + 'index.html' : path))
+      const name = relative(root, asset)
+      if (isAbsolute(name) || name.split(/[\\/]/)[0] === '..') return route.abort()
+      try { await route.fulfill({ path: asset }) }
+      catch { await route.fulfill({ status: 404 }) }
+    })
+  }
   const empty = process.env.TMS_AUDIT_STATE === 'empty'
   const dense = process.env.TMS_AUDIT_PHASE === 'dense' || process.env.TMS_AUDIT_STATE === 'dense'
   const lifecycle = process.env.TMS_AUDIT_PHASE === 'mutations'
@@ -94,7 +107,8 @@ export async function useAuditFixture(context, base) {
     if (url.href === 'https://cdn.dcloud.net.cn/img/shadow-grey.png') {
       return route.fulfill({ status: 200, contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg"/>' })
     }
-    if (url.origin === 'https://tongji-collector.dcloud.net.cn' && url.pathname === '/WebTrack.gif') {
+    if ((url.origin === 'https://tongji-collector.dcloud.net.cn' && url.pathname === '/WebTrack.gif') ||
+        (url.origin === 'https://tongji.dcloud.io' && url.pathname === '/uni/stat')) {
       return route.fulfill({ status: 204, body: '' })
     }
     if (!/^\/(rest|auth|functions|storage)\/v1\//.test(url.pathname)) return route.abort()
@@ -139,6 +153,12 @@ export async function useAuditFixture(context, base) {
 
     let data
     switch (operation) {
+      case 'tms_get_driver_mobile_exception_workspace':
+        data = { records: [], waybills: orders.map(({ id, waybillNo }) => ({ id, waybillNo })) }
+        break
+      case 'tms_get_driver_mobile_appointment_context':
+        data = { records: [], eligibleWaybills: orders.map(({ id, waybillNo }) => ({ id, waybillNo, plateNo: vehicle.plateNo, station: routeDetails.fromStationName })), hasMore: false }
+        break
       case 'driver-auth':
       case 'token':
         data = { access_token: 'fixture-token', refresh_token: 'fixture-refresh', expires_in: 3600, user }

@@ -156,9 +156,9 @@ try {
     await step('filters-ignore-old-response', async () => {
       const [slowRequest] = await Promise.all([
         page.waitForRequest(pendingRequest),
-        option('待处理').click(),
+        option('待接单').click(),
       ])
-      await option('待处理', true).waitFor()
+      await option('待接单', true).waitFor()
       const slowResponse = slowRequest.response()
       await option('进行中').click()
       await option('进行中', true).waitFor()
@@ -535,20 +535,34 @@ try {
   }
   await visit('/pages/home/index', '.home-page__content')
   await step('home-settings', async () => {
-    await page.locator('[aria-label="打开设置"]').click()
+    await page.getByRole('button', { name: '工作台操作', exact: true }).click()
+    await page.getByRole('button', { name: '外观设置', exact: true }).click()
     await page.waitForURL(/#\/pages\/settings\/index/)
   })
   await step('settings-theme-persistence', async () => {
     const group = page.getByRole('group', { name: '主题色' })
-    const selected = group.getByRole('button', { pressed: true })
-    const original = await selected.getAttribute('aria-label')
-    const alternative = group.getByRole('button', { pressed: false }).first()
-    const alternativeName = await alternative.getAttribute('aria-label')
-    await alternative.click()
-    const changed = group.getByRole('button', { name: alternativeName, exact: true, pressed: true })
-    await changed.waitFor()
-    await page.reload({ waitUntil: 'domcontentloaded' })
-    await changed.waitFor()
+    const original = await group.getByRole('button', { pressed: true }).getAttribute('aria-label')
+    const colors = new Set()
+    for (const [preset, name] of [['indigo', '经典靛蓝'], ['ocean', '海洋蓝'], ['forest', '青松绿']]) {
+      const choice = group.getByRole('button', { name: new RegExp(name) })
+      await choice.click()
+      await group.getByRole('button', { name: new RegExp(name), pressed: true }).waitFor()
+      await page.getByRole('button', { name: '返回上一页' }).click()
+      const action = page.locator('.mobile-workspace.tms-theme-' + preset + ' .task-card__button')
+      await action.waitFor()
+      const color = await action.evaluate(el => {
+        const style = getComputedStyle(el)
+        return style.backgroundColor + ' ' + style.backgroundImage
+      })
+      if (colors.has(color)) throw new Error(name + ' did not change the visible home action')
+      colors.add(color)
+      await page.screenshot({ path: join(output, 'home-theme-' + preset + '.png') })
+      await page.reload({ waitUntil: 'domcontentloaded' })
+      await action.waitFor()
+      await page.getByRole('button', { name: '工作台操作', exact: true }).click()
+      await page.getByRole('button', { name: '外观设置', exact: true }).click()
+      await group.getByRole('button', { name: new RegExp(name), pressed: true }).waitFor()
+    }
     await group.getByRole('button', { name: original, exact: true }).click()
   })
   await visit('/pages/home/index', '.home-page__content')
@@ -566,7 +580,7 @@ try {
   }
 
   await visit('/pages/waybill/index', listReady)
-  for (const group of ['待处理', '进行中', '已完成', '全部']) {
+  for (const group of ['待接单', '进行中', '已完成', '全部']) {
     await step(`waybill-filter-${group}`, async () => {
       await page.getByRole('group', { name: '运单状态筛选' }).getByRole('button', { name: group, exact: true }).click()
       await page.getByRole('group', { name: '运单状态筛选' }).getByRole('button', { name: group, exact: true, pressed: true }).waitFor()

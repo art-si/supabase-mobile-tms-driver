@@ -20,7 +20,7 @@ import { usePageTheme } from '@/composables/usePageTheme'
 import { useAuthStore } from '@/stores/auth'
 import { formatDateTime, formatMoney } from '@/utils/format'
 
-const { themeName } = usePageTheme()
+const { themeName, screenClass } = usePageTheme()
 const auth = useAuthStore()
 const types = [{ id: 'delay', name: '延误' }, { id: 'damage', name: '货损' }, { id: 'lost', name: '货物遗失' }, { id: 'detained', name: '滞留' }] as const
 const stages = [{ id: 'pickup', name: '提货' }, { id: 'transit', name: '在途' }, { id: 'delivery', name: '送货' }] as const
@@ -134,7 +134,7 @@ async function showRecords() {
 
 <template>
   <wd-config-provider :theme="themeName">
-    <MobileWorkspace container-class="page driver-page">
+    <MobileWorkspace :container-class="['page driver-page', screenClass]">
       <MobileTopBar capsule="always" title="异常报备" subtitle="记录运输异常，提交给调度处理" show-back back-fallback="/pages/mine/index" />
       <view class="driver-content" role="main">
         <MobileLoadError v-if="hasResult && loadError" inline title="报备记录刷新失败" message="当前显示上次查询结果。" @retry="load" />

@@ -18,7 +18,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useWaybillStore } from '@/stores/waybill'
 import { formatDateTime } from '@/utils/format'
 
-const { themeName } = usePageTheme()
+const { themeName, screenClass } = usePageTheme()
 const auth = useAuthStore()
 const waybillStore = useWaybillStore()
 const stops = [{ type: 'loading', name: '装货' }, { type: 'unloading', name: '卸货' }] as const
@@ -91,7 +91,7 @@ function measurements(record: CargoOperationRecord) {
 
 <template>
   <wd-config-provider :theme="themeName">
-    <MobileWorkspace container-class="page driver-page">
+    <MobileWorkspace :container-class="['page driver-page', screenClass]">
       <MobileTopBar title="过磅记录" show-back capsule="always" back-fallback="/pages/waybill/index?service=weighbridge" />
       <view class="driver-content" role="main">
         <TmsPageSkeleton v-if="!waybill" label="正在同步过磅记录…" :error="error" @retry="load" />

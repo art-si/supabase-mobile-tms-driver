@@ -18,7 +18,7 @@ const starters = [
   { icon: 'receipt', label: '装卸与回单', question: '接单后如何上传装卸凭证、磅单和电子回单？' }
 ] as const
 
-const { themeName } = usePageTheme()
+const { themeName, screenClass } = usePageTheme()
 const auth = useAuthStore()
 const questionField = 'assistant-question'
 const ready = ref(false)
@@ -87,7 +87,7 @@ async function requestReply() {
 
 <template>
   <wd-config-provider :theme="themeName">
-    <MobileWorkspace container-class="page driver-page">
+    <MobileWorkspace :container-class="['page driver-page', screenClass]">
       <MobileConversation
         v-model="draft"
         title="AI 助手"

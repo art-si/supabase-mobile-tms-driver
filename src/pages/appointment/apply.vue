@@ -21,7 +21,7 @@ import { useAuthStore } from '@/stores/auth'
 import { formatDateTime } from '@/utils/format'
 import { appointmentKind, appointmentTypes, watchAppointmentQuery } from './shared'
 
-const { themeName } = usePageTheme()
+const { themeName, screenClass } = usePageTheme()
 const auth = useAuthStore()
 const kind = ref<AppointmentKind>('pickup')
 const info = computed(() => appointmentTypes[kind.value])
@@ -139,7 +139,7 @@ async function submit() {
 
 <template>
   <wd-config-provider :theme="themeName">
-    <MobileWorkspace container-class="page driver-page mobile-workspace--sticky-dock">
+    <MobileWorkspace :container-class="['page driver-page mobile-workspace--sticky-dock', screenClass]">
       <MobileTopBar title="车辆入场申请" :eyebrow="info.title" show-back capsule="always" :back-fallback="listUrl" :confirm-back="async () => !saving" />
       <view class="driver-content" role="main">
         <TmsPageSkeleton v-if="!eligible" label="正在核对可申请的运单…" :error="error" @retry="load" />
@@ -216,18 +216,18 @@ async function submit() {
 
 .appointment-facts {
   @include native-layout.grid-flow;
-  /* #ifndef APP-HARMONY */
+  /* #ifndef APP && VUE3-VAPOR */
   grid-template-columns: auto minmax(0, 1fr);
   align-items: baseline;
   gap: 8px 12px;
   /* #endif */
 }
-/* #ifndef APP-HARMONY */
+/* #ifndef APP && VUE3-VAPOR */
 .appointment-facts__row { display: contents; }
 /* #endif */
 .appointment-facts__value { min-width: 0; color: var(--mobile-workspace-ink); font-weight: 650; overflow-wrap: anywhere; }
 
-/* #ifdef APP-HARMONY */
+/* #ifdef APP && VUE3-VAPOR */
 .appointment-facts__row { display: flex; flex-direction: row; align-items: flex-start; margin-bottom: 8px; }
 .appointment-facts__label { width: 56px; flex-shrink: 0; }
 .appointment-facts__value { flex: 1; margin-left: 12px; }

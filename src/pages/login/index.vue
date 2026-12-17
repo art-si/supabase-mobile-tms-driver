@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { brandAsset } from '@mobile-core/static-asset'
 import { ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
@@ -15,12 +16,9 @@ import { useProfileStore } from '@/stores/profile'
 import { openDriverPrivacyPolicy } from '@/utils/driver-privacy'
 // #endif
 
-let brandBase = '/static/brand/'
-// #ifdef H5
-brandBase = (import.meta.env.BASE_URL || '/').replace(/\/?$/, '/') + 'static/brand/'
-// #endif
+const brandBase = brandAsset('')
 
-const { theme, themeName } = usePageTheme()
+const { theme, themeName, screenClass } = usePageTheme()
 const accountHelpVisible = ref(false)
 const auth = useAuthStore()
 const profile = useProfileStore()
@@ -63,7 +61,7 @@ function explainError(error: unknown, channel?: 'phone') {
 </script>
 
 <template>
-  <MobileWorkspace :container-class="['mobile-page', 'driver-page', 'mobile-workbench-auth', themeName]" scroll-body-id="driver-login-body" protect-weixin-capsule>
+  <MobileWorkspace :container-class="['mobile-page', 'driver-page', 'mobile-workbench-auth', themeName, screenClass]" scroll-body-id="driver-login-body" protect-weixin-capsule>
     <MobileLogin
       :theme-name="themeName"
       :brand="brand"

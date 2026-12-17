@@ -437,7 +437,7 @@ const attachmentViewer = ref<InstanceType<typeof MobileImagePreview>>();
 .tracking-item__action { --mobile-action-link-padding: 0; }
 .tracking-item__details { @include native-layout.grid-flow; gap: 6px; padding: 8px 10px; border-radius: 9px; background: var(--tms-surface-soft); }
 
-/* #ifdef APP-HARMONY */
+/* #ifdef APP && VUE3-VAPOR */
 .tracking-item__rail { width: 10px; margin-right: 8px; }
 .tracking-item__content { flex: 1; }
 .tracking-item__line { left: 4px; top: 10px; bottom: -10px; }

@@ -52,7 +52,7 @@ import {
   getCurrentGcj02Location,
 } from "@/utils/location";
 
-const { themeName } = usePageTheme();
+const { themeName, screenClass } = usePageTheme();
 const waybill = useWaybillStore();
 const auth = useAuthStore();
 const dictionary = useDictionaryStore();
@@ -442,7 +442,7 @@ function viewReceipt() {
 
 <template>
   <wd-config-provider :theme="themeName">
-    <MobileWorkspace container-class="page driver-page">
+    <MobileWorkspace :container-class="['page driver-page', screenClass]">
       <MobileTopBar title="任务详情" show-back capsule="always" back-fallback="/pages/waybill/index" />
 
       <view class="driver-content" :class="{ 'mobile-content-with-dock': current && isPending }" role="main">
@@ -653,7 +653,7 @@ function viewReceipt() {
   line-height: 1.35;
 }
 .detail-actions__progress { margin-top: 4px; }
-/* #ifdef APP-HARMONY */
+/* #ifdef APP && VUE3-VAPOR */
 .detail-route-card { margin-bottom: 14px; }
 .detail-actions { padding-top: 10px; padding-bottom: 8px; }
 .detail-actions__header { margin-bottom: 6px; }
@@ -690,6 +690,7 @@ function viewReceipt() {
 .detail-station__kind { color: var(--mobile-workspace-accent); font-size: var(--mobile-type-label); font-weight: 700; }
 
 .pending-footer {
+  @include native-layout.grid-flow(row);
   grid-template-columns: minmax(0, auto) minmax(0, 1fr);
   align-items: center;
   gap: 14px;
@@ -697,7 +698,7 @@ function viewReceipt() {
 .pending-footer__charge { @include native-layout.grid-flow; gap: 2px; }
 .pending-footer__money { font-size: var(--mobile-type-subtitle); font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 
-/* #ifdef APP-HARMONY */
+/* #ifdef APP && VUE3-VAPOR */
 .detail-info-row__value { flex: 1; margin-left: 8px; }
 /* #endif */
 </style>

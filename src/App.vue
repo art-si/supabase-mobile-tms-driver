@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useAppBack } from '@mobile-core/app-back'
+useAppBack()
+
 import { useBusinessAppearance } from '@mobile-core/business-appearance'
 import { SUPABASE_URL, SUPABASE_KEY } from '@/api/supabase'
 // #ifdef APP && VUE3-VAPOR
@@ -8,13 +11,6 @@ useNativeIconFont()
 import { useStartupData } from '@mobile-core/startup'
 import { useAuthStore } from '@/stores/auth'
 import { useDictionaryStore } from '@/stores/dictionary'
-// #ifdef H5
-import { onLaunch } from '@dcloudio/uni-app'
-import { App as NativeApp } from '@capacitor/app'
-import { registerAndroidBackHandler } from '@mobile-core/android-back'
-
-onLaunch(() => registerAndroidBackHandler(NativeApp))
-// #endif
 
 useStartupData(useAuthStore, useDictionaryStore)
 
@@ -35,11 +31,11 @@ useBusinessAppearance(() => appearanceAuth.session, SUPABASE_URL, SUPABASE_KEY)
 @include grouped-list.styles();
 
 page {
-/* #ifndef APP-HARMONY */
+/* #ifndef APP && VUE3-VAPOR */
   min-height: 100%;
 /* #endif */
 
-/* #ifdef APP-HARMONY */
+/* #ifdef APP && VUE3-VAPOR */
   flex: 1;
 /* #endif */
 
@@ -52,11 +48,11 @@ page {
   font-variant-numeric: tabular-nums;
   font-optical-sizing: auto;
 
-/* #ifndef APP-HARMONY */
+/* #ifndef APP && VUE3-VAPOR */
   letter-spacing: 0.01em;
 /* #endif */
 
-/* #ifdef APP-HARMONY */
+/* #ifdef APP && VUE3-VAPOR */
   letter-spacing: 0.15px;
 /* #endif */
 

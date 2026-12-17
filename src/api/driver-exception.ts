@@ -18,8 +18,12 @@ export interface DriverExceptionWorkspace {
   waybills: { id: string; waybillNo: string }[]
 }
 
-export function getDriverExceptionWorkspace(token: string) {
-  return rpc<DriverExceptionWorkspace>(token, 'tms_get_driver_mobile_exception_workspace', {})
+export async function getDriverExceptionWorkspace(token: string) {
+  const result = await rpc<DriverExceptionWorkspace>(token, 'tms_get_driver_mobile_exception_workspace', {})
+  if (!Array.isArray(result?.records) || !Array.isArray(result?.waybills)) {
+    throw new Error('报备数据不完整，请刷新重试。')
+  }
+  return result
 }
 
 export function submitDriverException(token: string, input: {

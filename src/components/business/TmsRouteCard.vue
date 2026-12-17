@@ -68,7 +68,7 @@ const accessibilityLabel = computed(() => {
       :aria-label="accessibilityLabel"
       @click="emit('open', waybill)"
     >
-      <view class="route-card__summary">
+      <view class="route-card__summary" :class="{ 'route-card__summary--task': variant === 'task' }">
         <view class="route-card__content">
           <TmsRouteSummary :waybill="waybill" :variant="variant" :show-status="showStatus" :heading="heading" :navigation="navigation" />
         </view>
@@ -77,7 +77,7 @@ const accessibilityLabel = computed(() => {
         </view>
       </view>
     </MobileAction>
-    <view v-else class="route-card__summary">
+    <view v-else class="route-card__summary" :class="{ 'route-card__summary--task': variant === 'task' }">
       <view class="route-card__content">
         <TmsRouteSummary :waybill="waybill" :variant="variant" :show-status="showStatus" :heading="heading" :navigation="navigation">
           <template v-if="variant === 'detail' && $slots.operations" #operations>
@@ -87,7 +87,7 @@ const accessibilityLabel = computed(() => {
       </view>
     </view>
 
-    <view v-if="showProgress" class="route-card__progress">
+    <view v-if="showProgress" class="route-card__progress" :class="{ 'route-card__progress--task': variant === 'task' }">
       <TmsProgress :status="waybill.status" />
     </view>
 
@@ -95,9 +95,9 @@ const accessibilityLabel = computed(() => {
       <slot name="operations" />
     </view>
 
-    <view v-if="$slots.default || navigation" class="route-card__actions">
+    <view v-if="$slots.default || navigation" class="route-card__actions" :class="{ 'route-card__actions--task': variant === 'task', 'route-card__actions--detail': variant === 'detail' }">
       <slot />
-      <view v-if="navigation" class="route-card__nav">
+      <view v-if="navigation" class="route-card__nav" :class="{ 'route-card__nav--detail': variant === 'detail' }">
         <MobileAction variant="link" :aria-label="`导航到${navigation.stop}`" @click="navigate">
           <MobileInlineLabel icon="nav" :label="`${navigation.stop}导航`" />
         </MobileAction>
@@ -129,7 +129,7 @@ const accessibilityLabel = computed(() => {
   padding: var(--route-card-padding);
 }
 
-/* #ifndef APP-HARMONY */
+/* #ifndef APP && VUE3-VAPOR */
 .route-card__open { display: block; border-radius: inherit; }
 /* #endif */
 
@@ -152,9 +152,9 @@ const accessibilityLabel = computed(() => {
   border-top: 1px solid var(--mobile-workspace-line, var(--tms-line-subtle));
 }
 
-.route-card--task .route-card__summary { padding-bottom: 12px; }
+.route-card__summary--task { padding-bottom: 12px; }
 
-.route-card--task .route-card__progress {
+.route-card__progress--task {
   margin-bottom: 12px;
   padding: 10px 6px 6px;
   border-radius: var(--mobile-control-radius);
@@ -163,9 +163,9 @@ const accessibilityLabel = computed(() => {
 
 .route-card__operations { margin: 0 var(--route-card-padding) 12px; }
 
-.route-card--task .route-card__actions { padding-block: 9px; }
+.route-card__actions--task { padding-block: 9px; }
 
-.route-card--detail .route-card__actions {
+.route-card__actions--detail {
   --mobile-action-link-padding: 0 4px;
   column-gap: 4px;
 }
@@ -180,18 +180,20 @@ const accessibilityLabel = computed(() => {
 
 .route-card__nav { margin-inline-start: auto; }
 
-.route-card--detail .route-card__nav {
+.route-card__nav--detail {
   display: flex;
   min-width: 0;
 }
 
+/* #ifndef APP && VUE3-VAPOR */
 .route-card__actions:empty { display: none; }
+/* #endif */
 
 @media (hover: hover) {
   .route-card__open:hover { background: var(--tms-surface-soft); }
 }
 
-/* #ifdef APP-HARMONY */
+/* #ifdef APP && VUE3-VAPOR */
 .route-card__open {
   display: flex;
   flex-direction: column;
@@ -203,10 +205,12 @@ const accessibilityLabel = computed(() => {
   align-self: stretch;
   padding: 14px 16px;
 }
+.route-card__summary--task { padding-bottom: 12px; }
 .route-card__chevron { flex-shrink: 0; width: 18px; margin-left: 6px; }
 .route-card__progress { margin: 0 16px 12px; }
 .route-card__operations { margin: 0 16px 12px; }
 .route-card__actions { margin: 0 16px; padding: 4px 0; }
+.route-card__actions--task { padding: 9px 0; }
 .route-card__nav { margin-left: auto; }
 /* #endif */
 </style>

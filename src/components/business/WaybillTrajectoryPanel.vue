@@ -143,13 +143,13 @@ const traceDescription = computed(() => {
       <TmsRouteMap :waybill="waybill" :points-override="mapPoints" route-mode="nodes" embedded />
     </view>
     <view v-if="mapRouteAvailable" class="trajectory-panel__legend" aria-label="地图图例">
-      <text class="trajectory-panel__legend-item trajectory-panel__legend-item--route">车行路线</text>
-      <text class="trajectory-panel__legend-item trajectory-panel__legend-item--node">业务节点</text>
+      <view class="trajectory-panel__legend-item"><view class="trajectory-panel__legend-route" aria-hidden="true" /><text>车行路线</text></view>
+      <view class="trajectory-panel__legend-item"><view class="trajectory-panel__legend-node" aria-hidden="true" /><text>业务节点</text></view>
     </view>
     <text class="driver-copy">{{ traceDescription }}</text>
 
     <view v-if="traceNodes.length" class="trace-list">
-      <view v-for="node in traceNodes" :key="node.id" class="trace-list__item">
+      <view v-for="(node, index) in traceNodes" :key="node.id" class="trace-list__item" :class="{ 'trace-list__item--last': index === traceNodes.length - 1 }">
         <view class="driver-heading trace-list__top">
           <text class="trace-list__title">{{ node.title }}</text>
           <MobileStatusTag
@@ -189,14 +189,16 @@ const traceDescription = computed(() => {
   font-size: var(--mobile-type-caption);
 }
 .trajectory-panel__legend-item { display: flex; align-items: center; gap: 5px; }
+/* #ifndef APP && VUE3-VAPOR */
 .trajectory-panel__legend-item::before { content: ''; display: inline-block; }
-.trajectory-panel__legend-item--route::before {
+/* #endif */
+.trajectory-panel__legend-route {
   width: 12px;
   height: 3px;
   border-radius: 8px;
   background: var(--mobile-workspace-accent);
 }
-.trajectory-panel__legend-item--node::before {
+.trajectory-panel__legend-node {
   width: 7px;
   height: 7px;
   border: 2px solid var(--mobile-workspace-accent);
@@ -211,7 +213,7 @@ const traceDescription = computed(() => {
   border-top: 1px solid var(--mobile-workspace-line);
   overflow-wrap: anywhere;
 }
-.trace-list__item:last-child { padding-bottom: 0; }
+.trace-list__item--last { padding-bottom: 0; }
 .trace-list__top { flex-wrap: wrap; }
 .trace-list__title { color: var(--mobile-workspace-ink); font-size: var(--mobile-type-name); font-weight: 700; }
 .trace-list__meta { display: flex; flex-wrap: wrap; gap: 2px 9px; color: var(--mobile-workspace-muted); font-size: var(--mobile-type-caption); font-variant-numeric: tabular-nums; }

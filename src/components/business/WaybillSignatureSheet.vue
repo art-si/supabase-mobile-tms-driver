@@ -270,17 +270,17 @@ function showError(error: unknown, fallback: string) {
 .signature-sheet__copy { color: var(--tms-text-secondary); font-size: var(--mobile-type-label); line-height: 1.4; overflow-wrap: anywhere; }
 .signature-sheet__footer { @include native-layout.grid-flow; }
 .signature-sheet__controls { @include native-layout.grid-flow(row); }
-/* #ifndef APP-HARMONY */
+/* #ifndef APP && VUE3-VAPOR */
 .signature-sheet__footer, .signature-sheet__controls { gap: 8px; }
 .signature-sheet__controls { grid-template-columns: repeat(2,minmax(0,1fr)); }
 /* #endif */
-/* #ifdef APP-HARMONY */
+/* #ifdef APP && VUE3-VAPOR */
 .signature-sheet__footer-note { margin-bottom: 8px; }
 .signature-sheet__submit { margin-left: 8px; }
 /* #endif */
 .signature-sheet__action { display: flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; }
 
-/* #ifdef APP-HARMONY */
+/* #ifdef APP && VUE3-VAPOR */
 .signature-sheet__action { flex: 1; }
 /* #endif */
 </style>

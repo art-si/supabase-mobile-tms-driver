@@ -37,6 +37,7 @@ const shipmentMeta = computed(() => [
   originStation.value,
   cargoNo.value && props.variant !== 'task' && props.variant !== 'compact' ? `货号 ${cargoNo.value}` : undefined,
   props.waybill.cargoName,
+  Number(props.waybill.cargoQuantity) > 0 ? `数量 ${props.waybill.cargoQuantity}` : undefined,
   props.waybill.cargoWeightTon ? formatTon(props.waybill.cargoWeightTon) : undefined,
   duration.value !== undefined ? `预计 ${formatDuration(duration.value)}` : undefined,
   distance.value !== undefined ? `${distanceLabel.value} ${formatKm(distance.value)}` : undefined
@@ -49,17 +50,16 @@ const scheduleMeta = computed(() => [
 
 <template>
   <view class="route-summary" :class="`route-summary--${variant}`">
+    <view v-if="variant === 'detail'" class="route-summary__detail-route">
+      <MobileRoute :origin="origin" :destination="destination" />
+    </view>
     <view class="route-summary__head mobile-card-identity">
-      <view v-if="variant === 'detail'" class="route-summary__detail-route mobile-card-identity__main">
-        <MobileRoute :origin="origin" :destination="destination" />
-      </view>
-      <text v-else-if="heading" class="route-summary__label mobile-card-identity__main">{{ heading }}</text>
+      <text v-if="heading" class="route-summary__label mobile-card-identity__main">{{ heading }}</text>
       <text v-else class="route-summary__label route-summary__number mobile-card-identity__main" translate="no">{{ waybill.waybillNo || '暂无运单号' }}</text>
       <TmsStatusTag v-if="showStatus" :status="waybill.status" />
     </view>
 
-    <text v-if="variant === 'detail'" class="route-summary__label route-summary__number" translate="no">{{ waybill.waybillNo || '暂无运单号' }}</text>
-    <MobileRoute v-else class="route-summary__route" :class="{ 'route-summary__route--task': variant === 'task' }"
+    <MobileRoute v-if="variant !== 'detail'" class="route-summary__route" :class="{ 'route-summary__route--task': variant === 'task' }"
       :origin="origin" :destination="destination" />
 
     <view v-if="nextStop" class="route-summary__next-stop mobile-inline-pair mobile-inline-pair--start">
@@ -101,10 +101,11 @@ const scheduleMeta = computed(() => [
 .route-summary__number { font-variant-numeric: tabular-nums; }
 .route-summary__route { --mobile-route-size: var(--mobile-type-subtitle); }
 .route-summary__route--task { --mobile-route-size: var(--mobile-type-value); }
+/* #ifndef APP && VUE3-VAPOR */
 .route-summary--task .route-summary__label { color: var(--mobile-workspace-ink, var(--tms-text-strong)); }
+/* #endif */
 .route-summary__detail-route {
   --mobile-route-size: var(--mobile-type-value);
-  flex: 1 1 10.5rem;
   min-width: 0;
 }
 .route-summary__stops { @include native-layout.grid-flow; gap: 4px; }
@@ -131,12 +132,12 @@ const scheduleMeta = computed(() => [
 }
 .route-summary__stop-label--end { color: var(--tms-text-secondary); background: var(--tms-surface-muted); }
 
-/* #ifdef APP-HARMONY */
+/* #ifdef APP && VUE3-VAPOR */
 .route-summary__head { margin-bottom: 6px; }
 .route-summary__label { font-size: 13px; color: var(--mobile-workspace-ink, #172033); }
 .route-summary__route { --mobile-route-size: 19px; margin-bottom: 6px; }
 .route-summary__route--task, .route-summary__detail-route { --mobile-route-size: 24px; }
-.route-summary__detail-route { flex: 1; }
+.route-summary__detail-route { margin-bottom: 6px; }
 .route-summary__next-stop, .route-summary__stops { margin-bottom: 6px; }
 .route-summary__stop { margin-bottom: 4px; }
 .route-summary__address, .route-summary__next-address {

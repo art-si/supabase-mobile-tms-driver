@@ -16,7 +16,7 @@ import { usePageTheme } from '@/composables/usePageTheme'
 import { useAuthStore } from '@/stores/auth'
 import { formatDateTime } from '@/utils/format'
 
-const { themeName } = usePageTheme()
+const { themeName, screenClass } = usePageTheme()
 const auth = useAuthStore()
 const certification = ref<DriverCertification>()
 const loading = ref(false)
@@ -57,7 +57,7 @@ async function load() {
 
 <template>
   <wd-config-provider :theme="themeName">
-    <MobileWorkspace container-class="page driver-page">
+    <MobileWorkspace :container-class="['page driver-page', screenClass]">
       <MobileTopBar title="司机认证" capsule="always" show-back back-fallback="/pages/mine/index" />
       <view class="driver-content" role="main">
         <TmsPageSkeleton v-if="!certification" label="正在同步认证状态…" :error="loading ? '' : error" @retry="load" />
@@ -131,7 +131,7 @@ async function load() {
 .certification-sync__action { min-width: 44px; min-height: 44px; }
 .certification-note { display: block; margin-top: 8px; }
 
-/* #ifdef APP-HARMONY */
+/* #ifdef APP && VUE3-VAPOR */
 .certification-sync__copy { flex: 1; margin-right: 8px; }
 /* #endif */
 </style>

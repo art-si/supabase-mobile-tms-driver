@@ -833,11 +833,11 @@ onBeforeUnmount(() => {
 
 .route-map__planning--error {
 
-/* #ifndef APP-HARMONY */
+/* #ifndef APP && VUE3-VAPOR */
 width: max-content;
 /* #endif */
 
-/* #ifdef APP-HARMONY */
+/* #ifdef APP && VUE3-VAPOR */
 align-self: center;
 /* #endif */
 

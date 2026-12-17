@@ -10,6 +10,10 @@ import MobileInlineLabel from '@mobile-core/components/MobileInlineLabel.vue'
 import MobileLoadError from '@mobile-core/components/MobileLoadError.vue'
 import MobileSectionHeading from '@mobile-core/components/MobileSectionHeading.vue'
 import MobileTopBar from '@mobile-core/components/MobileTopBar.vue'
+import MobileUsageGuide from '@mobile-core/components/MobileUsageGuide.vue'
+import { driverGuide } from '../../usage-guide'
+import MobileBottomSheet from '@mobile-core/components/MobileBottomSheet.vue'
+import MobileWorkspaceReturn from '@mobile-core/components/MobileWorkspaceReturn.vue'
 import TmsPageSkeleton from '@mobile-core/components/TmsPageSkeleton.vue'
 import TmsRouteCard from '@/components/business/TmsRouteCard.vue'
 import { useProfileStore } from '@/stores/profile'
@@ -20,10 +24,19 @@ import type { Waybill } from '@/api/types'
 import { getUserFacingErrorMessage } from '@/api/supabase'
 import { usePageTheme } from '@/composables/usePageTheme'
 
-const { themeName } = usePageTheme()
+const { themeName, screenClass } = usePageTheme()
 const profile = useProfileStore()
 const waybill = useWaybillStore()
 const dictionary = useDictionaryStore()
+const workspaceOrigin = import.meta.env.VITE_MOBILE_WORKSPACE_ORIGIN || ''
+const workspaceReturnUrl = import.meta.env.VITE_MOBILE_WORKSPACE_RETURN_URL || undefined
+const actionsOpen = ref(false)
+const guideOpen = ref(false)
+const guide = driverGuide
+function openGuide() {
+  actionsOpen.value = false
+  guideOpen.value = true
+}
 const refreshing = ref(false)
 const initialized = ref(false)
 const loadedTask = ref(false)
@@ -102,6 +115,7 @@ function openWaybillList() {
 }
 
 function openSettings() {
+  actionsOpen.value = false
   uni.navigateTo({ url: '/pages/settings/index' })
 }
 
@@ -116,11 +130,15 @@ function handleTaskAction() {
 
 <template>
   <wd-config-provider :theme="themeName">
-    <MobileWorkspace container-class="page driver-page">
+    <MobileWorkspace :container-class="['page driver-page', screenClass]" scroll-body-id="driver-home-body"
+      reserve-bottom-nav protect-weixin-capsule refreshable :refreshing="refreshing"
+      :refresh-disabled="actionsOpen || guideOpen" @refresh="refresh">
+      <template #header>
       <MobileTopBar
         capsule="always" title="工作台" :eyebrow="driver?.driverName" :subtitle="carrier?.companyName"
-        show-menu menu-icon="settings" menu-label="打开设置" @menu="openSettings"
+        show-menu menu-label="工作台操作" @menu="actionsOpen = true"
       />
+      </template>
 
       <view class="driver-content driver-content--tabbed home-page__content" role="main">
         <TmsPageSkeleton
@@ -150,7 +168,7 @@ function handleTaskAction() {
           <view v-if="todoList.length" class="mobile-group-section">
             <MobileSectionHeading title="其他任务" action-label="全部运单" @action="openWaybillList" />
             <view class="mobile-group">
-              <view v-for="item in todoList" :key="item.id" class="home-task-row">
+              <view v-for="(item, index) in todoList" :key="item.id" class="home-task-row" :class="{ 'home-task-row--divided': index > 0 }">
                 <TmsRouteCard :waybill="item" variant="compact" @open="openDetail(item.id)" />
               </view>
             </view>
@@ -173,13 +191,27 @@ function handleTaskAction() {
         </template>
       </view>
 
+      <template #overlay>
       <TmsBottomNav active="home" />
+      <MobileBottomSheet v-model="actionsOpen" title="工作台操作" close-label="关闭工作台操作" compact-title material="glass">
+        <view class="mobile-action-menu">
+          <MobileWorkspaceReturn :workspace-origin="workspaceOrigin" :return-url="workspaceReturnUrl" />
+          <MobileAction class="mobile-action-menu__row" @click="openSettings">
+            <MobileInlineLabel icon="settings" label="外观设置" icon-size="20px" />
+          </MobileAction>
+          <MobileAction class="mobile-action-menu__row" @click="openGuide">
+            <MobileInlineLabel icon="message" label="AI 使用指南" icon-size="20px" />
+          </MobileAction>
+        </view>
+      </MobileBottomSheet>
+      <MobileUsageGuide v-model="guideOpen" :guide="guide" />
+      </template>
     </MobileWorkspace>
   </wd-config-provider>
 </template>
 
 <style scoped lang="scss">
-.home-task-row + .home-task-row { border-top: 1px solid var(--mobile-workspace-line); }
+.home-task-row--divided { border-top: 1px solid var(--mobile-workspace-line); }
 .task-card__button {
   flex: 1 1 144px;
   min-width: 0;

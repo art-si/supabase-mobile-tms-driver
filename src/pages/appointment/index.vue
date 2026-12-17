@@ -19,7 +19,7 @@ import { useAuthStore } from '@/stores/auth'
 import { formatDateTime } from '@/utils/format'
 import { appointmentKind, appointmentStates, appointmentTypes, watchAppointmentQuery } from './shared'
 
-const { themeName } = usePageTheme()
+const { themeName, screenClass } = usePageTheme()
 const auth = useAuthStore()
 const kind = ref<AppointmentKind>('pickup')
 const info = computed(() => appointmentTypes[kind.value])
@@ -89,7 +89,7 @@ function openApplication() {
 
 <template>
   <wd-config-provider :theme="themeName">
-    <MobileWorkspace container-class="page driver-page">
+    <MobileWorkspace :container-class="['page driver-page', screenClass]">
       <MobileTopBar :title="info.title" show-back capsule="always" back-fallback="/pages/mine/index" />
       <view class="driver-content" role="main">
         <TmsPageSkeleton v-if="!records" label="正在同步预约记录…" :error="error" @retry="load()" />

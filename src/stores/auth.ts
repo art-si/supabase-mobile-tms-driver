@@ -1,3 +1,4 @@
+import { normalizeSession } from '@mobile-core/supabase-rest'
 import { defineStore } from 'pinia'
 import { redirectToLogin } from '@mobile-core/login-navigation'
 import { ApiRequestError, bindDriverWechatPhone, driverPasswordLogin, driverWechatPhoneLogin, refreshToken, signOut } from '@/api/supabase'
@@ -14,14 +15,6 @@ let pendingRefresh: { revision: number; promise: Promise<void> } | null = null
 interface AuthState {
   session: Session | null
   booted: boolean
-}
-
-function normalizeSession(session: Session | null) {
-  if (!session) return null
-  if (!session.expires_at && session.expires_in) {
-    session.expires_at = Math.floor(Date.now() / 1000) + session.expires_in
-  }
-  return session
 }
 
 export const useAuthStore = defineStore('auth', {

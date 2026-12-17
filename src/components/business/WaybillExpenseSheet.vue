@@ -854,11 +854,11 @@ function showError(error: unknown, fallback: string) {
 .expense-sheet__reject-copy { @include native-layout.grid-flow; min-width: 0; gap: 4px; overflow-wrap: anywhere; }
 .expense-sheet__footer {
   @include native-layout.grid-flow;
-  /* #ifndef APP-HARMONY */
+  /* #ifndef APP && VUE3-VAPOR */
   gap: 6px;
   /* #endif */
 }
-/* #ifdef APP-HARMONY */
+/* #ifdef APP && VUE3-VAPOR */
 .expense-sheet__footer-note { margin-bottom: 6px; }
 /* #endif */
 </style>

@@ -2,7 +2,7 @@ import { formatCnyAmount } from '@mobile-core/money'
 import type { WaybillStatus } from '@/api/types'
 
 export const STATUS_LABEL: Record<WaybillStatus, string> = {
-  pending: '待处理',
+  pending: '待接单',
   accepted: '待提货',
   loading: '待发车',
   transporting: '运输中',
@@ -53,8 +53,8 @@ export function formatKm(value?: number) {
   return `${Number(value).toFixed(1)}km`
 }
 
-export function formatMoney(value?: number) {
-  return formatCnyAmount(value ?? 0)
+export function formatMoney(value?: number | null) {
+  return formatCnyAmount(value)
 }
 
 export function formatTon(value?: number) {

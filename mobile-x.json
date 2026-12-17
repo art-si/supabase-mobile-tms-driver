@@ -1,9 +1,13 @@
 {
   "platforms": [
+    "web",
+    "mp-weixin",
+    "app-android",
+    "app-ios",
     "app-harmony"
   ],
   "harmonyLocation": true,
-  "nativeLinks": true,
+  "nativeLinks": ["app-harmony"],
   "manifest": {
     "name": "TMS 司机端",
     "uni-app-x": {

@@ -14,13 +14,17 @@
     "audit:visual": "node scripts/visual-audit.mjs",
     "audit:interactions": "node scripts/interaction-audit.mjs",
     "audit:expense-layout": "node scripts/expense-layout-audit.mjs",
-    "postinstall": "mobile-pro design --link"
+    "postinstall": "mobile-pro design --link",
+    "build:x:web": "mobile-pro x build web",
+    "build:x:mp-weixin": "mobile-pro x build mp-weixin",
+    "build:x:app-android": "mobile-pro x build app-android",
+    "build:x:app-ios": "mobile-pro x build app-ios"
   },
   "dependencies": {
-    "supabase-mobile-pro": "https://gitee.com/art-si/supabase-mobile-pro/repository/archive/f6bfd536b8f07bd2f3de738e04ac20ac5a2da597.tar.gz"
+    "supabase-mobile-pro": "https://gitee.com/art-si/supabase-mobile-pro/repository/archive/af78052178d70a7d4a99a427dc80a2c3cd07a5fe.tar.gz"
   },
-  "packageManager": "pnpm@11.9.0",
+  "packageManager": "pnpm@12.29.0",
   "engines": {
-    "node": ">=22.13.0"
+    "node": ">=24.0.0"
   }
 }

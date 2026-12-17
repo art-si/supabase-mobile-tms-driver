@@ -17,7 +17,7 @@ import { useProfileStore } from '@/stores/profile'
 import { formatMeters, normalizeVehicleLoadTon } from '@/utils/format'
 import { usePageTheme } from '@/composables/usePageTheme'
 
-const { themeName } = usePageTheme()
+const { themeName, screenClass } = usePageTheme()
 const profile = useProfileStore()
 const dictionary = useDictionaryStore()
 
@@ -84,7 +84,7 @@ const documentViewer = ref<InstanceType<typeof MobileImagePreview>>()
 
 <template>
   <wd-config-provider :theme="themeName">
-    <MobileWorkspace container-class="page driver-page">
+    <MobileWorkspace :container-class="['page driver-page', screenClass]">
       <MobileTopBar title="车辆" capsule="always" />
       <view class="driver-content driver-content--tabbed" role="main">
         <TmsPageSkeleton
@@ -169,7 +169,7 @@ const documentViewer = ref<InstanceType<typeof MobileImagePreview>>()
 }
 
 
-/* #ifdef APP-HARMONY */
+/* #ifdef APP && VUE3-VAPOR */
 .vehicle-card__image { width: 88px; margin-right: 12px; }
 /* #endif */
 </style>

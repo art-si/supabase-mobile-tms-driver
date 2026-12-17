@@ -26,7 +26,7 @@ import { THEME_PRESETS } from '@mobile-core/theme'
 import { openDriverPrivacyPolicy } from '@/utils/driver-privacy'
 // #endif
 
-const { theme, themeName } = usePageTheme()
+const { theme, themeName, screenClass } = usePageTheme()
 const selectedTheme = computed(() => THEME_PRESETS.find(item => item.id === theme.preset) ?? THEME_PRESETS[0])
 const auth = useAuthStore()
 const profile = useProfileStore()
@@ -131,7 +131,7 @@ async function confirmLogout() {
 
 <template>
   <wd-config-provider :theme="themeName">
-    <MobileWorkspace container-class="page driver-page mobile-page mobile-business-account">
+    <MobileWorkspace :container-class="['page driver-page mobile-page mobile-business-account', screenClass]">
       <MobileTopBar title="我的" capsule="always" :show-menu="!showSkeleton" menu-icon="refresh"
         :menu-label="syncing ? '正在刷新司机档案' : '刷新司机档案'" @menu="refreshProfile" />
 
@@ -281,7 +281,7 @@ async function confirmLogout() {
   place-items: center;
 }
 
-/* #ifdef APP-HARMONY */
+/* #ifdef APP && VUE3-VAPOR */
 .mine-help__number { width: 24px; }
 .mine-help__copy { flex: 1; }
 .mine-help__step { margin-bottom: 12px; }

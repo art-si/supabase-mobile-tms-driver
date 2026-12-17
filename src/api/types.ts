@@ -114,7 +114,7 @@ export interface Waybill {
   cargoWeightTon?: number;
   cargoVolumeM3?: number;
   cargoQuantity?: string;
-  freightAmount: number;
+  freightAmount?: number | null;
   estimatedDurationMin?: number;
   remainingDistanceKm?: number;
   routePoints?: Array<{

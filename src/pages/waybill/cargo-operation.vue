@@ -51,7 +51,7 @@ interface OperationForm {
   remark: string;
 }
 
-const { themeName } = usePageTheme();
+const { themeName, screenClass } = usePageTheme();
 const waybillStore = useWaybillStore();
 const auth = useAuthStore();
 const profile = useProfileStore();
@@ -465,7 +465,7 @@ function showError(error: unknown, fallback: string) {
 
 <template>
   <wd-config-provider :theme="themeName">
-    <MobileWorkspace :container-class="['page driver-page operation-page', themeName]">
+    <MobileWorkspace :container-class="['page driver-page operation-page', themeName, screenClass]">
       <MobileTopBar :title="pageTitle" capsule="always" show-back />
       <TmsPageSkeleton
         v-if="state.loading || state.error"
@@ -732,7 +732,7 @@ function showError(error: unknown, fallback: string) {
   overflow-wrap: anywhere;
 }
 
-/* #ifdef APP-HARMONY */
+/* #ifdef APP && VUE3-VAPOR */
 .cargo-checkin__fact { margin-right: 16px; margin-bottom: 6px; }
 /* #endif */
 </style>

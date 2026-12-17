@@ -25,7 +25,7 @@ import { useWaybillStore } from "@/stores/waybill";
 import { chooseImages } from "@mobile-core/files";
 import { formatDateTime } from "@/utils/format";
 
-const { themeName } = usePageTheme();
+const { themeName, screenClass } = usePageTheme();
 const auth = useAuthStore();
 const profile = useProfileStore();
 const waybill = useWaybillStore();
@@ -231,7 +231,7 @@ function showError(error: unknown, fallback: string) {
 
 <template>
   <wd-config-provider :theme="themeName">
-    <MobileWorkspace :container-class="['page driver-page execution-page mobile-workspace--sticky-dock', themeName]">
+    <MobileWorkspace :container-class="['page driver-page execution-page mobile-workspace--sticky-dock', themeName, screenClass]">
       <MobileTopBar :title="title" :subtitle="current?.waybillNo" capsule="always" show-back />
       <TmsPageSkeleton
         v-if="state.loading || state.error"

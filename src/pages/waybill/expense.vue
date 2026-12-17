@@ -25,7 +25,7 @@ import { useAuthStore } from "@/stores/auth";
 import { formatDateTime, formatMoney } from "@/utils/format";
 import { getExpenseAuditStatus } from "@/utils/expense-status";
 
-const { themeName } = usePageTheme();
+const { themeName, screenClass } = usePageTheme();
 const auth = useAuthStore();
 const id = ref("");
 const context = ref<DriverExpenseContext>();
@@ -124,7 +124,7 @@ async function handleSuccess(costId: string) {
 
 <template>
   <wd-config-provider :theme="themeName">
-    <MobileWorkspace :container-class="['page driver-page expense-page', themeName]">
+    <MobileWorkspace :container-class="['page driver-page expense-page', themeName, screenClass]">
       <MobileTopBar title="费用上报" capsule="always" show-back />
       <view v-if="submitted && !loading" class="driver-content" role="main">
         <MobileLoadError
@@ -248,11 +248,11 @@ async function handleSuccess(costId: string) {
   font-weight: 750;
   line-height: 1.15;
 
-/* #ifndef APP-HARMONY */
+/* #ifndef APP && VUE3-VAPOR */
 letter-spacing: -.025em;
 /* #endif */
 
-/* #ifdef APP-HARMONY */
+/* #ifdef APP && VUE3-VAPOR */
 letter-spacing: -0.6px;
 /* #endif */
 
@@ -286,7 +286,7 @@ letter-spacing: -0.6px;
 .expense-record__review-copy--rejected { color: var(--tms-red-strong, #c52228); }
 .expense-record__retry { justify-self: start; }
 
-/* #ifdef APP-HARMONY */
+/* #ifdef APP && VUE3-VAPOR */
 .expense-totals__cell { flex: 1; }
 .expense-totals__value { margin-top: 3px; }
 /* #endif */

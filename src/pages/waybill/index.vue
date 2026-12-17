@@ -20,8 +20,9 @@ import { getUserFacingErrorMessage } from '@/api/supabase'
 import { useWaybillStore } from '@/stores/waybill'
 import { usePageTheme } from '@/composables/usePageTheme'
 import { canReportWaybillExpense } from '@/utils/expense-status'
+import { STATUS_LABEL } from '@/utils/format'
 
-const { themeName } = usePageTheme()
+const { themeName, screenClass } = usePageTheme()
 const waybill = useWaybillStore()
 const active = ref<WaybillStatusGroup>('all')
 const service = ref<'weighbridge' | 'expense'>()
@@ -38,7 +39,7 @@ let scrollTop = 0
 let returnScroll: number | undefined
 const tabs: Array<{ label: string; value: WaybillStatusGroup }> = [
   { label: '全部', value: 'all' },
-  { label: '待处理', value: 'pending' },
+  { label: STATUS_LABEL.pending, value: 'pending' },
   { label: '进行中', value: 'active' },
   { label: '已完成', value: 'completed' }
 ]
@@ -138,7 +139,7 @@ function openWaybill(item: Waybill) {
 
 <template>
   <wd-config-provider :theme="themeName">
-    <MobileWorkspace container-class="page driver-page">
+    <MobileWorkspace :container-class="['page driver-page', screenClass]">
       <MobileTopBar :title="title" :show-back="Boolean(service)" capsule="always" back-fallback="/pages/mine/index" />
 
       <view class="driver-content" :class="{ 'driver-content--tabbed': !service }" role="main">
@@ -193,7 +194,7 @@ function openWaybill(item: Waybill) {
 .waybill-filters { min-width: 0; }
 
 .waybill-count { margin-inline: 2px; }
-/* #ifdef APP-HARMONY */
+/* #ifdef APP && VUE3-VAPOR */
 .waybill-count { margin-top: 8px; margin-left: 2px; }
 .waybill-list-card { margin-top: 10px; }
 /* #endif */

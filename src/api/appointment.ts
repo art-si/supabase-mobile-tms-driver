@@ -28,10 +28,14 @@ export interface DriverAppointmentContext {
   eligibleWaybills: EligibleAppointmentWaybill[]
 }
 
-export function getDriverAppointmentContext(token: string, kind: AppointmentKind, offset = 0) {
-  return rpc<DriverAppointmentContext>(token, 'tms_get_driver_mobile_appointment_context', {
+export async function getDriverAppointmentContext(token: string, kind: AppointmentKind, offset = 0) {
+  const result = await rpc<DriverAppointmentContext>(token, 'tms_get_driver_mobile_appointment_context', {
     p_kind: kind, p_offset: offset
   })
+  if (!Array.isArray(result?.records) || !Array.isArray(result?.eligibleWaybills)) {
+    throw new Error('预约数据不完整，请刷新重试。')
+  }
+  return result
 }
 
 export function submitDriverAppointment(

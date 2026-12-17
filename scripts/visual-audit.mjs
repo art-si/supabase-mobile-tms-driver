@@ -31,6 +31,7 @@ const context = await browser.newContext({
   colorScheme: process.env.TMS_AUDIT_SCHEME === 'dark' ? 'dark' : 'light',
   reducedMotion: 'reduce',
 })
+
 await useAuditFixture(context, base)
 const page = await context.newPage()
 const errors = []
@@ -54,6 +55,10 @@ const readySelectors = {
   vehicle: '.vehicle-card, .mobile-empty',
   mine: '.mine-page__content',
   settings: '.settings-page__content',
+  assistant: '.mobile-conversation, textarea',
+  exception: '.exception-actions, .driver-content .driver-card, .mobile-empty, .mobile-load-error',
+  appointments: '.appointment-action__heading, .mobile-load-error',
+  'appointment-apply': '.appointment-facts, .mobile-empty, .driver-content .driver-card, .mobile-load-error',
 }
 
 page.on('pageerror', error => errors.push({ type: 'pageerror', message: error.message }))
@@ -256,6 +261,10 @@ try {
     ['vehicle', '/pages/vehicle/index'],
     ['mine', '/pages/mine/index'],
     ['settings', '/pages/settings/index'],
+    ['assistant', '/pages/mine/assistant'],
+    ['exception', '/pages/mine/exception'],
+    ['appointments', '/pages/appointment/index?kind=pickup'],
+    ['appointment-apply', '/pages/appointment/apply?kind=pickup'],
   ]
 
   for (const [name, path] of routes) {
