@@ -1,4 +1,5 @@
 import { normalizeSession } from '@mobile-core/supabase-rest'
+import { leaveWorkspace, requestWorkspaceSession, workspaceAccount } from '@mobile-core/workspace-account'
 import { defineStore } from 'pinia'
 import { redirectToLogin } from '@mobile-core/login-navigation'
 import { ApiRequestError, bindDriverWechatPhone, driverPasswordLogin, driverWechatPhoneLogin, refreshToken, signOut } from '@/api/supabase'
@@ -36,6 +37,7 @@ export const useAuthStore = defineStore('auth', {
   actions: {
     hydrate() {
       if (this.booted) return
+      if (workspaceAccount()) { this.booted = true; return }
       const cached = uni.getStorageSync(STORAGE_KEY)
       if (cached) {
         try {
@@ -47,6 +49,7 @@ export const useAuthStore = defineStore('auth', {
       this.booted = true
     },
     persist() {
+      if (workspaceAccount()) return
       if (this.session) {
         uni.setStorageSync(STORAGE_KEY, JSON.stringify(this.session))
       } else {
@@ -63,6 +66,8 @@ export const useAuthStore = defineStore('auth', {
     },
     async ensureValidSession(redirect = true) {
       this.hydrate()
+      // The launch page is already requesting access. Do not open it a second time.
+      if (workspaceAccount() && !this.token) return false
       if (!this.token) {
         this.clearSession(redirect)
         return false
@@ -95,6 +100,15 @@ export const useAuthStore = defineStore('auth', {
       if (revision !== sessionRevision) throw new Error('登录已过期，请重新登录')
       return result
     },
+    async enterFromWorkspace() {
+      this.hydrate()
+      const session = await requestWorkspaceSession('tms-driver')
+      if (this.session && this.session.user.id !== session.user.id) throw new Error('账号已切换，请重新进入。')
+      const summary = await getProfileSummary(session.access_token)
+      useProfileStore().$patch({ summary })
+      this.session = session
+      await useDictionaryStore().load(session.access_token, true)
+    },
     async login(account: string, password: string) {
       const session = await driverPasswordLogin(account.trim(), password)
       return this.completeSignIn(session)
@@ -126,6 +140,7 @@ export const useAuthStore = defineStore('auth', {
       await bindDriverWechatPhone(phoneCode, this.token)
     },
     async refreshSession(redirect = true) {
+      if (workspaceAccount()) return this.enterFromWorkspace()
       const revision = sessionRevision
       if (pendingRefresh?.revision === revision) return pendingRefresh.promise
 
@@ -154,6 +169,7 @@ export const useAuthStore = defineStore('auth', {
       return promise
     },
     async logout() {
+      if (leaveWorkspace()) return
       if (this.session?.access_token) {
         try {
           await signOut(this.session.access_token)

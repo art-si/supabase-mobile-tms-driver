@@ -6,6 +6,8 @@ import MobileAction from '@mobile-core/components/MobileAction.vue'
 import MobileAuthMark from '@mobile-core/components/MobileAuthMark.vue'
 import MobileConfirmDialog from '@mobile-core/components/MobileConfirmDialog.vue'
 import MobileLogin from '@mobile-core/components/MobileLogin.vue'
+import MobileWorkspaceLogin from '@mobile-core/components/MobileWorkspaceLogin.vue'
+import { workspaceAccount } from '@mobile-core/workspace-account'
 import MobileWorkspace from '@mobile-core/components/MobileWorkspace.vue'
 import { isWechatPhoneLoginEnabled, wechatPhoneLoginError } from '@mobile-core/wechat-phone-login'
 import { getUserFacingErrorMessage } from '@/api/supabase'
@@ -21,6 +23,7 @@ const brandBase = brandAsset('')
 const { theme, themeName, screenClass } = usePageTheme()
 const accountHelpVisible = ref(false)
 const auth = useAuthStore()
+const fromWorkspace = workspaceAccount()
 const profile = useProfileStore()
 
 const brand = {
@@ -35,6 +38,7 @@ function openHome() {
 }
 
 onLoad(async () => {
+  if (fromWorkspace) return
   auth.hydrate()
   if (!auth.isLoggedIn) return
   try {
@@ -62,7 +66,8 @@ function explainError(error: unknown, channel?: 'phone') {
 
 <template>
   <MobileWorkspace :container-class="['mobile-page', 'driver-page', 'mobile-workbench-auth', themeName, screenClass]" scroll-body-id="driver-login-body" protect-weixin-capsule>
-    <MobileLogin
+    <MobileWorkspaceLogin v-if="fromWorkspace" name="司机端" :mark="brandBase + 'driver-mark.png'" :enter="auth.enterFromWorkspace" @success="openHome" />
+    <MobileLogin v-else
       :theme-name="themeName"
       :brand="brand"
       presentation="workbench"
