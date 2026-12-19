@@ -1,8 +1,27 @@
-// #ifdef APP-HARMONY
-import { openHarmonyHostedPrivacyPolicy } from '@/uni_modules/mobile-pro-links'
-
-export async function openDriverPrivacyPolicy() {
-  if (await openHarmonyHostedPrivacyPolicy()) return
-  uni.showToast({ title: '暂时无法打开隐私政策，请稍后重试', icon: 'none' })
-}
-// #endif
+// Shared by the signed-out and signed-in entry points. Keep this readable offline.
+export const driverPrivacySections = [
+  {
+    heading: '登录与账号安全',
+    body: '登录时，系统使用你填写的手机号或邮箱和密码核验身份。设备会保存登录会话，退出登录后清除本机会话。勾选“记住账号”后，设备还会保留登录账号。使用共用设备时，请取消勾选并在使用后退出。'
+  },
+  {
+    heading: '司机、车辆与运输任务',
+    body: '为匹配派车任务、核对运输资质，系统从所属企业读取司机姓名、联系方式、身份及驾驶资质、车辆和证件信息。接单、预约、装卸、过磅、签收与报销时，提交的时间、里程、货物、费用、签名和凭证会关联到相应运单，供有权限的业务人员处理。'
+  },
+  {
+    heading: '位置与地图',
+    body: '在到场打卡、记录费用位置等操作中，应用会请求位置权限，用于核对作业地点。打开地图预览时，高德地图会收到目的地周边的地图分块编号。选择外部地图后，地点名称和坐标会交给地图应用，由该应用提供路线服务。'
+  },
+  {
+    heading: '拍照、相册与单据',
+    body: '拍照或选取凭证时，应用会按需使用相机或相册，并将选中的文件上传至业务系统。企业启用票据识别时，系统会处理票据图像以提取费用信息。请检查上传内容，避免包含无关人员或其他隐私信息。'
+  },
+  {
+    heading: '存储与权限管理',
+    body: '运单及凭证存放在所属企业使用的业务系统中，具体保存期限可向企业确认。退出登录不会删除已提交的业务记录。你可在系统设置中管理本应用的位置、相机、照片权限。关闭权限可能影响对应的现场操作。'
+  },
+  {
+    heading: '查询、更正与删除',
+    body: '你可在“我的”查看账号和车辆资料。需要更正资料、申请删除信息或注销账号时，请通过“我的”中的“联系车队”联系所属企业。尚未登录或车队未配置电话时，请联系开通账号的管理员。'
+  }
+]

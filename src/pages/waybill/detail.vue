@@ -19,7 +19,6 @@ import type {
 import MobileIcon from "@mobile-core/components/MobileIcon.vue";
 import TmsProgress from "@/components/business/TmsProgress.vue";
 import TmsRouteCard from "@/components/business/TmsRouteCard.vue";
-import TmsStatusTag from "@/components/business/TmsStatusTag.vue";
 import MobileAction from "@mobile-core/components/MobileAction.vue";
 import MobileInlineLabel from "@mobile-core/components/MobileInlineLabel.vue";
 import MobileConfirmDialog from "@mobile-core/components/MobileConfirmDialog.vue";
@@ -52,7 +51,7 @@ import {
   getCurrentGcj02Location,
 } from "@/utils/location";
 
-const { themeName, screenClass } = usePageTheme();
+const { theme, themeName, screenClass } = usePageTheme();
 const waybill = useWaybillStore();
 const auth = useAuthStore();
 const dictionary = useDictionaryStore();
@@ -66,6 +65,8 @@ const detailTabOptions: Array<{ value: DetailTab; label: string }> = [
   { value: "trajectory", label: "轨迹定位" },
 ];
 const detailLoading = ref(true);
+// 同一运单再次进入时，先等本页请求返回，避免用上次缓存的节点挂载操作区。
+const detailReady = ref(false);
 const detailError = ref("");
 const executionContext = ref<WaybillExecutionContext>();
 const signatureVisible = ref(false);
@@ -95,6 +96,7 @@ function hasReadBack(item?: Waybill | null) {
 }
 
 const current = computed(() => {
+  if (!detailReady.value) return null;
   const item = waybill.current;
   return item?.id === id.value && hasReadBack(item) ? item : null;
 });
@@ -123,7 +125,8 @@ const nextAction = computed<{ label: string; icon: MobileIconName; run: () => vo
   if (isLoading.value) return { label: "录入发车信息", icon: "vehicle", run: () => openExecutionOperation("departure") };
   if (isTransporting.value) return { label: "到达打卡", icon: "location", run: () => openCargoOperation("unloading", "arrival") };
   if (isUnloading.value) {
-    return executionContext.value?.unloadingStatus === "completed"
+    if (!executionContext.value) return null;
+    return executionContext.value.unloadingStatus === "completed"
       ? { label: "办理签收", icon: "success", run: () => { signatureVisible.value = true; } }
       : { label: "填写卸货信息", icon: "box", run: () => openCargoOperation("unloading") };
   }
@@ -137,6 +140,11 @@ const nextAction = computed<{ label: string; icon: MobileIconName; run: () => vo
   return null;
 });
 
+function runNextAction() {
+  if (actionBusy.value) return;
+  nextAction.value?.run();
+}
+
 const statusHint = computed(() => {
   const item = current.value;
   if (!item) return "";
@@ -145,6 +153,8 @@ const statusHint = computed(() => {
   }
   if (item.status === "loading") return "提货凭证已上传，请确认发车";
   if (item.status === "transporting") return "到达目的地后请确认到达";
+  if (item.status === "unloading" && !executionContext.value)
+    return detailLoading.value ? "正在核对卸货进度…" : "";
   if (item.status === "unloading")
     return executionContext.value?.unloadingStatus === "completed"
       ? "卸货资料已完成，请办理签收"
@@ -161,27 +171,20 @@ const statusHint = computed(() => {
 const proofUrls = computed(() =>
   waybill.proofs.map((item) => item.fileUrl).filter(Boolean),
 );
-const cargoTypeLabel = computed(() => {
-  const item = current.value;
-  if (!item) return "--";
-  return dictionary.labelAny(
-    ["tmsCustomerPriceCargoType", "tmsCargoUnit"],
-    item.cargoType,
-    item.cargoName || "--",
-  );
-});
 const cargoRows = computed(() => {
   const item = current.value;
   if (!item) return [];
+  const type = dictionary.labelAny(
+    ["tmsCustomerPriceCargoType", "tmsCargoUnit"], item.cargoType, "",
+  );
   return [
-    { label: "货物类型", value: cargoTypeLabel.value },
-    { label: "货物重量", value: formatTon(item.cargoWeightTon) },
-    {
-      label: "货物体积",
-      value: item.cargoVolumeM3 ? `${item.cargoVolumeM3}m³` : "--",
-    },
-    { label: "数量", value: item.cargoQuantity || "--" },
-  ];
+    { label: "货物名称", value: item.cargoName },
+    { label: "货号", value: item.cargoNo || item.goodsNo || item.orderNo },
+    { label: "货物类型", value: type !== item.cargoName ? type : undefined },
+    { label: "货物重量", value: item.cargoWeightTon != null ? formatTon(item.cargoWeightTon) : undefined },
+    { label: "货物体积", value: item.cargoVolumeM3 != null ? `${item.cargoVolumeM3} m³` : undefined },
+    { label: "数量", value: item.cargoQuantity },
+  ].filter(row => row.value != null && row.value !== "");
 });
 const stationRows = computed(() => {
   const item = current.value;
@@ -189,6 +192,7 @@ const stationRows = computed(() => {
   return [
     {
       label: "发货站",
+      schedule: item.plannedLoadTime,
       station: item.fromStationName || item.originCity,
       name: item.senderName || item.shipperName,
       phone: item.senderPhone || item.shipperPhone || "",
@@ -196,6 +200,7 @@ const stationRows = computed(() => {
     },
     {
       label: "到货站",
+      schedule: item.plannedUnloadTime,
       station: item.toStationName || item.destinationCity,
       name: item.receiverName,
       phone: item.receiverPhone || "",
@@ -231,12 +236,15 @@ async function load() {
     return;
   }
   const isCurrent = requests.start();
+  detailReady.value = false;
   detailLoading.value = true;
+  executionContext.value = undefined;
   detailError.value = "";
   try {
     trackingWarning.value = "";
     const loaded = await waybill.loadDetail(requestedId, isCurrent);
     if (!isCurrent()) return;
+    detailReady.value = true;
     if (readbackNotice.value && !hasReadBack(loaded)) {
       detailError.value = readbackNotice.value.message;
       return;
@@ -249,15 +257,7 @@ async function load() {
     if (executionResult.status === "fulfilled") {
       executionContext.value = executionResult.value;
     } else {
-      executionContext.value = undefined;
-      uni.showToast({
-        title: getUserFacingErrorMessage(
-          executionResult.reason,
-          "任务节点同步失败，请稍后重试",
-        ),
-        icon: "none",
-        duration: 3000,
-      });
+      detailError.value = getUserFacingErrorMessage(executionResult.reason, "任务节点同步失败，请重试。");
     }
     if (expenseResult.status === "fulfilled") {
       expenseRecords.value = expenseResult.value.records;
@@ -386,6 +386,10 @@ function actionErrorMessage(error: unknown, fallback: string) {
     : message;
 }
 
+function openException() {
+  uni.navigateTo({ url: `/pages/mine/exception?id=${encodeURIComponent(id.value)}` });
+}
+
 function openCancellation() {
   if (actionBusy.value || !isAccepted.value) return;
   cancellationReason.value = "";
@@ -430,73 +434,55 @@ async function handleSignatureSuccess() {
 }
 
 const proofEvidence = ref<InstanceType<typeof MobileEvidence>>();
-function viewReceipt() {
-  if (proofUrls.value.length === 0) {
-    uni.showToast({ title: "暂无回单文件", icon: "none" });
-    return;
-  }
-  proofEvidence.value?.preview();
-}
 </script>
 
 
 <template>
   <wd-config-provider :theme="themeName">
-    <MobileWorkspace :container-class="['page driver-page', screenClass]">
+    <MobileWorkspace :workbench-preset="theme.preset" :container-class="['page driver-page', screenClass, current && isPending ? 'mobile-workspace--sticky-dock' : '']">
       <MobileTopBar title="任务详情" show-back capsule="always" back-fallback="/pages/waybill/index" />
 
-      <view class="driver-content" :class="{ 'mobile-content-with-dock': current && isPending }" role="main">
+      <view class="driver-content" :class="{ 'driver-content--docked': current && isPending }" role="main">
         <template v-if="current">
           <TmsRouteCard
+            :key="current.id + ':' + current.status"
             class="detail-route-card"
             :waybill="current"
-            :show-status="!nextAction"
             :clickable="false"
             variant="detail"
           >
-            <template v-if="canReportExpense || isAccepted" #default>
-              <view class="detail-secondary-actions">
-                <MobileAction v-if="canReportExpense" variant="link" @click="openExpense">
-                  <MobileInlineLabel icon="expense" label="费用上报" />
-                </MobileAction>
-                <MobileAction
-                  v-if="isAccepted"
-                  class="detail-danger"
-                  variant="link"
-                  :disabled="actionBusy"
-                  @click="openCancellation"
-                >
-                  <MobileInlineLabel icon="close" :label="activeAction === 'cancel' ? '正在取消…' : '取消运单'" />
-                </MobileAction>
-              </view>
+            <template v-if="canReportExpense" #default>
+              <MobileAction variant="link" @click="openExpense">
+                <MobileInlineLabel icon="expense" label-tone="accent" label="费用上报" />
+              </MobileAction>
+              <MobileAction v-if="!isCompleted" variant="link" @click="openException">
+                <MobileInlineLabel icon="warning" label-tone="accent" label="异常报备" />
+              </MobileAction>
             </template>
 
-            <template v-if="detailError || nextAction || isCompleted" #operations>
+            <template v-if="detailError || nextAction || isUnloading || isCompleted" #operations>
               <view class="detail-actions">
                 <view v-if="detailError" class="detail-sync-warning" role="alert">
                   <text class="driver-copy">{{ detailError }}</text>
                   <MobileAction class="driver-inline" @click="load">重试</MobileAction>
                 </view>
-                <view v-if="nextAction" class="detail-actions__header">
-                  <text class="detail-actions__title" role="heading" aria-level="2">下一步</text>
-                  <TmsStatusTag :status="current.status" />
-                </view>
-                <text v-if="statusHint" class="driver-copy" role="status">{{ statusHint }}</text>
+                <text v-if="statusHint" class="detail-actions__hint" role="status">{{ statusHint }}</text>
                 <MobileAction
                   v-if="nextAction"
                   class="detail-operation tms-primary-action"
                   :disabled="actionBusy"
-                  @click="nextAction.run"
+                  @click="runNextAction"
                 >
-                  <MobileInlineLabel :icon="nextAction.icon" :label="nextAction.label" icon-size="16px" />
+                  <MobileInlineLabel :icon="nextAction.icon" label-tone="on-accent" :label="nextAction.label" icon-size="16px" />
                 </MobileAction>
                 <MobileAction
-                  v-else-if="isCompleted"
+                  v-else-if="isCompleted && proofUrls.length"
                   class="detail-operation tms-secondary-action"
-                  @click="viewReceipt()"
+                  @click="proofEvidence?.preview()"
                 >
-                  <MobileInlineLabel icon="document" label="查看运输单据" icon-size="16px" />
+                  <MobileInlineLabel icon="document" label-tone="accent" label="查看运输单据" icon-size="16px" />
                 </MobileAction>
+                <text v-else-if="isCompleted && !detailLoading && !detailError" class="driver-copy">暂无运输单据</text>
                 <TmsProgress v-if="!isPending && current.status !== 'cancelled'" class="detail-actions__progress" :status="current.status" />
               </view>
             </template>
@@ -505,11 +491,12 @@ function viewReceipt() {
           <view>
             <text class="mobile-group-title" role="heading" aria-level="2">站点与联系人</text>
             <view class="mobile-group">
-              <view v-for="row in stationRows" :key="row.label" class="mobile-row mobile-row--static detail-station">
+              <view v-for="(row, index) in stationRows" :class="{ 'mobile-row--divided': index > 0 }" :key="row.label" class="mobile-row mobile-row--static detail-station">
                 <view class="mobile-row__body">
                   <text class="detail-station__kind">{{ row.label }}</text>
                   <text v-if="row.station" class="mobile-row__label">{{ row.station }}</text>
                   <text class="mobile-row__detail">{{ row.address || '地址待补充' }}</text>
+                  <text v-if="row.schedule" class="mobile-row__detail">计划 {{ formatDateTime(row.schedule) }}</text>
                   <text v-if="row.name || row.phone" class="mobile-row__detail">{{ [row.name, row.phone ? maskPhone(row.phone) : ''].filter(Boolean).join(' · ') }}</text>
                 </view>
                 <MobileAction
@@ -517,22 +504,22 @@ function viewReceipt() {
                   class="detail-phone" variant="icon"
                   :aria-label="'拨打' + row.label + '电话'"
                   @click="callPhone(row.phone)"
-                ><MobileIcon name="phone" size="31rpx" aria-hidden="true" /></MobileAction>
+                ><MobileIcon name="phone" size="31rpx" tone="accent" aria-hidden="true" /></MobileAction>
               </view>
             </view>
           </view>
 
-          <view>
+          <view v-if="cargoRows.length" class="detail-section">
             <text class="mobile-group-title" role="heading" aria-level="2">货物信息</text>
             <view class="mobile-group">
-              <view v-for="row in cargoRows" :key="row.label" class="mobile-row mobile-row--static detail-info-row">
+              <view v-for="(row, index) in cargoRows" :class="{ 'mobile-row--divided': index > 0 }" :key="row.label" class="mobile-row mobile-row--static detail-info-row">
                 <text class="driver-copy detail-info-row__key">{{ row.label }}</text>
                 <text class="detail-info-row__value">{{ row.value }}</text>
               </view>
             </view>
           </view>
 
-          <view v-if="proofUrls.length">
+          <view v-if="proofUrls.length" class="detail-section">
             <view class="driver-heading">
               <text class="mobile-group-title" role="heading" aria-level="2">运输单据</text>
               <text class="driver-copy">{{ proofUrls.length }} 份</text>
@@ -558,6 +545,11 @@ function viewReceipt() {
             :sync-warning="trackingWarning"
           />
           <WaybillTrajectoryPanel v-else :waybill="current" :events="waybill.events" />
+
+          <MobileAction v-if="isAccepted" class="detail-danger" variant="link"
+            :disabled="actionBusy" :aria-busy="activeAction === 'cancel'" @click="openCancellation">
+            <text>{{ activeAction === 'cancel' ? '正在取消…' : '取消运单' }}</text>
+          </MobileAction>
         </template>
 
         <MobileLoadError
@@ -575,7 +567,7 @@ function viewReceipt() {
         />
       </view>
 
-      <view v-if="current && isPending" class="mobile-dock pending-footer" aria-label="接受运输任务">
+      <view v-if="current && isPending" class="mobile-dock mobile-dock--sticky pending-footer" aria-label="接受运输任务">
         <view class="pending-footer__charge">
           <text class="driver-copy">本单运费</text>
           <text class="pending-footer__money">{{ formatMoney(current.freightAmount) }}</text>
@@ -598,7 +590,7 @@ function viewReceipt() {
         title="取消运单"
         message="请填写取消原因，再确认取消本次运输任务。"
         cancel-text="保留运单"
-        :confirm-text="activeAction === 'cancel' ? '正在取消…' : '确认取消运单'"
+        confirm-text="确认取消运单" busy-text="正在取消…"
         keep-open-on-confirm
         :busy="activeAction === 'cancel'"
         @confirm="cancel"
@@ -635,39 +627,31 @@ function viewReceipt() {
 .detail-actions {
   @include native-layout.grid-flow;
   min-width: 0;
-  gap: 8px;
-  padding-block: 12px;
-  border-block: 1px solid var(--mobile-workspace-line);
+  @include native-layout.gap(8px);
+  padding-top: 2px;
 }
-.detail-actions__header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 4px 8px;
-}
-.detail-actions__title {
+.detail-actions__hint {
+  font-size: var(--mobile-type-name);
   color: var(--mobile-workspace-ink);
-  font-size: 1rem;
-  font-weight: 700;
-  line-height: 1.35;
+  line-height: 1.45;
 }
-.detail-actions__progress { margin-top: 4px; }
+.detail-actions__progress { margin-top: 6px; }
 /* #ifdef APP && VUE3-VAPOR */
 .detail-route-card { margin-bottom: 14px; }
 .detail-actions { padding-top: 10px; padding-bottom: 8px; }
-.detail-actions__header { margin-bottom: 6px; }
 .detail-actions__progress { margin-top: 10px; }
 /* #endif */
-.detail-sync-warning { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.detail-sync-warning { display: flex; align-items: center; justify-content: space-between; @include native-layout.gap(8px); }
 .detail-sync-warning .driver-copy { min-width: 0; }
 .detail-cancel-error { color: var(--tms-red-strong); font-size: .875rem; line-height: 1.5; }
 
 .detail-operation { width: 100%; }
-
-.detail-secondary-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+/* #ifdef APP && VUE3-VAPOR */
+.detail-actions__hint { margin-bottom: 8px; }
+/* #endif */
 
 .detail-danger {
+  justify-self: center;
   --mobile-action-link-color: var(--tms-red-strong);
   --mobile-action-link-active-background: var(--tms-red-soft);
 }
@@ -693,12 +677,24 @@ function viewReceipt() {
   @include native-layout.grid-flow(row);
   grid-template-columns: minmax(0, auto) minmax(0, 1fr);
   align-items: center;
-  gap: 14px;
+  @include native-layout.gap(12px);
+  /* #ifndef APP */
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8em), 1fr));
+  /* #endif */
 }
-.pending-footer__charge { @include native-layout.grid-flow; gap: 2px; }
+.pending-footer__charge { @include native-layout.grid-flow; min-width: 0; @include native-layout.gap(2px); }
 .pending-footer__money { font-size: var(--mobile-type-subtitle); font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 
 /* #ifdef APP && VUE3-VAPOR */
 .detail-info-row__value { flex: 1; margin-left: 8px; }
+/* #endif */
+
+/* #ifdef APP && VUE3-VAPOR */
+.detail-section { margin-top: 16px; }
+.pending-footer__charge { flex: 1 1 44px; margin-right: 12px; }
+.pending-footer__money { margin-top: 2px; }
+.detail-sync-warning { margin-bottom: 8px; }
+.detail-station__kind { margin-bottom: 4px; }
+.detail-station .mobile-row__detail { margin-top: 3px; }
 /* #endif */
 </style>

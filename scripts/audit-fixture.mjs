@@ -8,6 +8,7 @@ export const fixturePassword = fixtureMode ? 'fixture-password' : undefined
 const mainId = '9ca1a6d0-a3f9-45fb-adea-53ffbddf3715'
 const pendingId = '92a00000-0000-4000-8000-000000000002'
 const completedId = '92a00000-0000-4000-8000-000000000003'
+export const auditWaybills = { pending: pendingId, completed: completedId }
 const date = '2026-11-16T09:30:00+08:00'
 const routeDetails = {
   originCity: '武汉', destinationCity: '杭州',
@@ -26,10 +27,12 @@ const dictionaryRows = {
   sys_dict_type: [
     { id: 'fixture-type', code: 'auditOnly', name: '测试类型', status: '1', node_type: 'dictionary', sort: 1 },
     { id: 'payment-audit', code: 'tmsCashPaymentMethod', name: '支付方式', status: '1', node_type: 'dictionary', sort: 1 },
+    { id: 'vehicle-status', code: 'vehicleOperationStatus', name: '运营状态', status: '1', node_type: 'dictionary', sort: 2 },
   ],
   sys_dictionary: [
     { id: 'fixture-entry', type_id: 'fixture-type', value: 'cash', label: '其他类型', status: '1', sort: 1 },
     { id: 'payment-cash', type_id: 'payment-audit', value: 'cash', label: '现金', status: '1', sort: 1 },
+    { id: 'vehicle-operating', type_id: 'vehicle-status', value: 'active', label: '营运', status: '1', sort: 1 },
   ],
 }
 
@@ -66,7 +69,13 @@ export async function useAuditFixture(context, base) {
   const proof = `${origin}/__tms-audit__/image.svg`
   const driver = { id: 'driver-audit', driverName: '陈师傅', phone: '13100000003', idCardNo: '420100000000000012', licenseType: 'A1' }
   const carrier = { id: 'carrier-audit', companyName: '华中联运测试车队' }
-  const vehicle = { id: 'vehicle-audit', plateNo: '鄂 A·90836', brandModel: '东风天龙', approvedLoadMass: 33000, overallLength: 9600, operationStatus: 'active', auditStatus: 'approved', drivingLicenseFrontUrl: proof, operationLicenseUrl: proof }
+  const vehicle = { id: 'vehicle-audit', plateNo: '鄂 A·90836', brandModel: '东风天龙', approvedLoadMass: 33000, overallLength: 9600, operationStatus: 'active', auditStatus: 'approved', drivingLicenseFrontUrl: 'tenant/user/front.webp', drivingLicenseBackUrl: 'tenant/user/back.jpg', operationLicenseUrl: 'tenant/user/permit.png' }
+  const issued = new Set()
+  const vehicleState = process.env.TMS_AUDIT_STATE
+  if (vehicleState === 'legacy') Object.assign(vehicle, { drivingLicenseFrontUrl: proof, drivingLicenseBackUrl: null, operationLicenseUrl: proof })
+  if (vehicleState === 'minimal') Object.assign(vehicle, { brandModel: null, approvedLoadMass: null, overallLength: null, drivingLicenseFrontUrl: null, operationLicenseUrl: null })
+  let denyDocument = vehicleState === 'documents-retry'
+  let expiredDocument = denyDocument
   const orders = [
     { id: mainId, waybillNo: 'YD20261116001', status: lifecycle ? 'pending' : detailStatus },
     { id: pendingId, waybillNo: 'YD20261116002', status: 'pending' },
@@ -89,6 +98,26 @@ export async function useAuditFixture(context, base) {
     })
     for (let index = 1; index < 15; index += 1) {
       orders.push({ ...orders[0], id: `audit-long-list-${index}`, waybillNo: `YD202611169${String(index).padStart(2, '0')}` })
+    }
+  }
+  if (process.env.TMS_AUDIT_PHASE === 'road' || process.env.TMS_AUDIT_STATE === 'road') {
+    Object.assign(orders[0], {
+      status: 'unloading', waybillNo: 'YD2026110600000185', originCity: '平顶山', destinationCity: '六安',
+      fromStationName: '平顶山装货站', toStationName: '六安钢铁卸货区', shipperAddress: '平顶山市装货站一号门',
+      receiverAddress: '安徽省六安市霍邱县高塘镇发电南路六安钢铁控股集团有限公司',
+      cargoName: '3号主焦煤', cargoQuantity: 30, cargoWeightTon: 200, remainingDistanceKm: 340.4,
+      estimatedDurationMin: 340, plannedLoadTime: '2026-11-06T08:00:00+08:00', plannedUnloadTime: '2026-11-07T08:00:00+08:00',
+      routePoints: [],
+    })
+    Object.assign(orders[1], {
+      waybillNo: 'YD202612-002-01', originCity: '梁北矿', destinationCity: '六安', fromStationName: '梁北矿',
+      shipperAddress: '梁北矿装货区', receiverAddress: '六安钢铁卸货区', toStationName: '六安钢铁卸货区',
+      cargoName: '铝合金微孔板吊顶600×600×0.9mm', cargoQuantity: 1, cargoWeightTon: 0.01, estimatedDurationMin: 303,
+      routePoints: [],
+    })
+    for (let index = 1; index <= 24; index += 1) {
+      orders.push({ ...orders[1], id: `audit-road-${index}`, waybillNo: `YD202612-001-${String(index).padStart(2, '0')}`,
+        originCity: '平顶山', fromStationName: '平顶山', shipperAddress: '平顶山装货站', estimatedDurationMin: 340 })
     }
   }
   const cargoCompleted = new Set()
@@ -128,6 +157,29 @@ export async function useAuditFixture(context, base) {
       }
       return route.fulfill({ headers, json: user })
     }
+    const certificate = '/storage/v1/object/sign/vms-vehicle-private/tenant/user/'
+    if (url.pathname.startsWith(certificate)) {
+      const file = url.pathname.slice(certificate.length)
+      if (!['front.webp', 'back.jpg', 'permit.png'].includes(file)) return route.fulfill({ status: 404, headers })
+      if (method === 'POST') {
+        if (request.headers().authorization !== 'Bearer fixture-token' || request.postDataJSON()?.expiresIn !== 300)
+          return route.fulfill({ status: 401, headers })
+        if (denyDocument && file === 'permit.png') {
+          denyDocument = false
+          return route.fulfill({ status: 403, headers, json: { message: 'not permitted' } })
+        }
+        const signedURL = url.pathname.slice('/storage/v1'.length) + '?token=sample-' + issued.size
+        issued.add('/storage/v1' + signedURL)
+        return route.fulfill({ headers, json: { signedURL } })
+      }
+      if (!issued.has(url.pathname + url.search) || (expiredDocument && file === 'permit.png')) {
+        expiredDocument = false
+        return route.fulfill({ status: 403, headers })
+      }
+      const label = { 'front.webp': '行驶证正面', 'back.jpg': '行驶证背面', 'permit.png': '运输证' }[file]
+      const body = illustration.replace('</svg>', '<text x="180" y="180" text-anchor="middle" font-size="18" fill="#17463b">' + label + ' · 测试样例</text></svg>')
+      return route.fulfill({ headers, contentType: 'image/svg+xml', body })
+    }
     if (url.pathname.startsWith('/storage/v1/') && method === 'GET') {
       return route.fulfill({ headers, contentType: 'image/svg+xml', body: illustration })
     }
@@ -158,6 +210,9 @@ export async function useAuditFixture(context, base) {
         break
       case 'tms_get_driver_mobile_appointment_context':
         data = { records: [], eligibleWaybills: orders.map(({ id, waybillNo }) => ({ id, waybillNo, plateNo: vehicle.plateNo, station: routeDetails.fromStationName })), hasMore: false }
+        break
+      case 'check_user_status':
+        data = { allowed: true }
         break
       case 'driver-auth':
       case 'token':
@@ -246,7 +301,7 @@ export async function useAuditFixture(context, base) {
         )
         break
       case 'tms_list_driver_mobile_waybill_proofs':
-        data = [{ id: 'proof-1', waybillId: order.id, proofType: 'pickup_photo', fileUrl: proof }, { id: 'proof-2', waybillId: order.id, proofType: 'receipt', fileUrl: `${proof}?receipt` }]
+        data = vehicleState === 'no-proofs' ? [] : [{ id: 'proof-1', waybillId: order.id, proofType: 'pickup_photo', fileUrl: proof }, { id: 'proof-2', waybillId: order.id, proofType: 'receipt', fileUrl: `${proof}?receipt` }]
         break
       case 'tms_get_waybill_cargo_operation_context':
         if (failUnloadingWeight && input.p_operation_type === 'unloading') {

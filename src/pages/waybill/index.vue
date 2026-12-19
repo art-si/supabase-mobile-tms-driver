@@ -3,13 +3,15 @@ import MobileWorkspace from '@mobile-core/components/MobileWorkspace.vue'
 import MobileLoadError from '@mobile-core/components/MobileLoadError.vue'
 import MobileEmptyState from '@mobile-core/components/MobileEmptyState.vue'
 import { computed, nextTick, ref } from 'vue'
-import { onLoad, onPageScroll, onShow, onUnload } from '@dcloudio/uni-app'
+import { onLoad, onPageScroll, onReachBottom, onShow, onUnload } from '@dcloudio/uni-app'
 import { createLatestRequest } from '@mobile-core/latest-request'
 import { usePullDownRefresh } from '@mobile-core/pull-down-refresh'
 import { watchMobilePageQuery } from '@mobile-core/watchMobilePageQuery'
 import TmsBottomNav from '@/components/business/TmsBottomNav.vue'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
 import MobileInlineLabel from '@mobile-core/components/MobileInlineLabel.vue'
+import MobileSearch from '@mobile-core/components/MobileSearch.vue'
+import MobileListFooter from '@mobile-core/components/MobileListFooter.vue'
 import MobileSegmented from '@mobile-core/components/MobileSegmented.vue'
 import MobileTopBar from '@mobile-core/components/MobileTopBar.vue'
 import TmsPageSkeleton from '@mobile-core/components/TmsPageSkeleton.vue'
@@ -22,7 +24,7 @@ import { usePageTheme } from '@/composables/usePageTheme'
 import { canReportWaybillExpense } from '@/utils/expense-status'
 import { STATUS_LABEL } from '@/utils/format'
 
-const { themeName, screenClass } = usePageTheme()
+const { theme, themeName, screenClass } = usePageTheme()
 const waybill = useWaybillStore()
 const active = ref<WaybillStatusGroup>('all')
 const service = ref<'weighbridge' | 'expense'>()
@@ -30,9 +32,24 @@ const pending = ref(true)
 const result = ref<{ group: WaybillStatusGroup; items: Waybill[] }>()
 const loadError = ref('')
 const currentResult = computed(() => result.value?.group === active.value ? result.value : undefined)
-const rows = computed(() => service.value === 'expense'
+const search = ref('')
+const keyword = ref('')
+const batchSize = 20
+const visibleCount = ref(batchSize)
+const available = computed(() => service.value === 'expense'
   ? currentResult.value?.items.filter(item => canReportWaybillExpense(item.status)) ?? []
   : currentResult.value?.items ?? [])
+const rows = computed(() => {
+  const query = keyword.value.toLowerCase()
+  if (!query) return available.value
+  return available.value.filter(item => [
+    item.waybillNo, item.orderNo, item.cargoNo, item.goodsNo, item.cargoName,
+    item.originCity, item.destinationCity, item.fromStationName, item.toStationName,
+    item.senderAddress, item.shipperAddress, item.receiverAddress
+  ].some(value => value?.toLowerCase().includes(query)))
+})
+const visibleRows = computed(() => rows.value.slice(0, visibleCount.value))
+const hasMore = computed(() => visibleCount.value < rows.value.length)
 const title = computed(() => service.value === 'weighbridge' ? '过磅记录' : service.value === 'expense' ? '在途费用' : '运输任务')
 const requests = createLatestRequest()
 let scrollTop = 0
@@ -44,9 +61,23 @@ const tabs: Array<{ label: string; value: WaybillStatusGroup }> = [
   { label: '已完成', value: 'completed' }
 ]
 
+const filters = computed(() => service.value === 'expense' ? tabs.filter(tab => tab.value !== 'pending') : tabs)
+
+function applySearch(value: string) {
+  keyword.value = value
+  visibleCount.value = batchSize
+}
+
+function showMore() {
+  if (hasMore.value && !pending.value) visibleCount.value += batchSize
+}
+
+onReachBottom(showMore)
+
 function readQuery(query?: Record<string, unknown>) {
   return {
-    group: tabs.find(tab => tab.value === query?.group)?.value ?? 'all',
+    group: query?.service === 'expense' && query.group === 'pending' ? 'all'
+      : tabs.find(tab => tab.value === query?.group)?.value ?? 'all',
     service: query?.service === 'weighbridge' || query?.service === 'expense' ? query.service : undefined
   } as const
 }
@@ -60,7 +91,10 @@ watchMobilePageQuery('/pages/waybill/index', query => {
   const route = readQuery(query)
   if (active.value === route.group && service.value === route.service) return
   service.value = route.service
-  switchGroup(route.group)
+  search.value = ''
+  applySearch('')
+  if (active.value === route.group) scrollTo(0)
+  else switchGroup(route.group)
 })
 onUnload(requests.invalidate)
 
@@ -107,6 +141,7 @@ function refreshList() {
 function switchGroup(value: WaybillStatusGroup) {
   if (value === active.value) return
   active.value = value
+  visibleCount.value = batchSize
   scrollTo(0)
   void load(value)
 }
@@ -139,15 +174,18 @@ function openWaybill(item: Waybill) {
 
 <template>
   <wd-config-provider :theme="themeName">
-    <MobileWorkspace :container-class="['page driver-page', screenClass]">
+    <MobileWorkspace :workbench-preset="theme.preset" :container-class="['page driver-page', screenClass]">
       <MobileTopBar :title="title" :show-back="Boolean(service)" capsule="always" back-fallback="/pages/mine/index" />
 
       <view class="driver-content" :class="{ 'driver-content--tabbed': !service }" role="main">
-        <text v-if="service" class="driver-copy">{{ service === 'weighbridge' ? '选择运单，查看装卸货称重和磅单。' : '选择运单，查看费用和审核状态。' }}</text>
-        <view class="waybill-filters">
-          <MobileSegmented
+        <text v-if="service" class="driver-copy waybill-service-note">{{ service === 'weighbridge' ? '选择运单，查看装卸货称重和磅单。' : '选择运单，查看费用和审核状态。' }}</text>
+        <view class="waybill-filters driver-stack" :class="{ 'waybill-filters--primary': !service }">
+          <MobileSearch v-model="search" name="waybill-search" label="搜索当前列表"
+            placeholder="搜运单号、货物或地点…" :debounce="120" liquid dismiss-on-submit
+            @search="applySearch" @clear="applySearch('')" />
+          <MobileSegmented class="waybill-status-options"
             :model-value="active"
-            :options="tabs"
+            :options="filters"
             label="运单状态筛选"
             @update:model-value="switchGroup"
           />
@@ -163,25 +201,30 @@ function openWaybill(item: Waybill) {
           @retry="refreshList"
         />
         <view v-else-if="rows.length" class="driver-stack" :aria-busy="pending">
-          <text class="driver-copy waybill-count" role="status">{{ pending ? '正在更新任务…' : `共 ${rows.length} 项任务` }}</text>
+          <text class="driver-copy waybill-count" role="status">{{ pending ? '正在更新任务…' : keyword ? `找到 ${rows.length} 项任务` : `共 ${rows.length} 项任务` }}</text>
           <TmsRouteCard
-            v-for="item in rows"
+            v-for="item in visibleRows"
             :key="item.id"
             class="waybill-list-card"
             :waybill="item"
             variant="list"
+            :show-actions="!service && canReportWaybillExpense(item.status)"
             @open="openWaybill(item)"
           >
             <MobileAction
-              v-if="!service && canReportWaybillExpense(item.status)"
               class="route-expense-action" variant="link"
               :aria-label="'上报运单 ' + item.waybillNo + ' 的费用'"
               @click="openFromList(`/pages/waybill/expense?id=${encodeURIComponent(item.id)}&create=1`)"
             >
-              <MobileInlineLabel icon="expense" label="费用上报" />
+              <MobileInlineLabel icon="expense" label-tone="accent" label="费用上报" />
             </MobileAction>
           </TmsRouteCard>
+          <MobileListFooter v-if="rows.length > batchSize" auto-load
+            :auto-load-key="visibleRows.length" :count="visibleRows.length" :can-load-more="hasMore && !pending"
+            :finished="!hasMore" @more="showMore" />
         </view>
+        <MobileEmptyState v-else-if="keyword" class="driver-card" icon="waybill" title="没有匹配的运单"
+          description="试试运单号的一部分、货物名或站点名称。" action-label="清空搜索" @action="search = ''; applySearch('')" />
         <MobileEmptyState v-else class="driver-card" icon="waybill" title="当前筛选下暂无任务" description="可以切换状态，或下拉刷新查看新任务。" />
       </view>
 
@@ -191,11 +234,16 @@ function openWaybill(item: Waybill) {
 </template>
 
 <style scoped lang="scss">
-.waybill-filters { min-width: 0; }
+@use '@mobile-core/styles/native-layout.scss' as native-layout;
+
+.waybill-filters { min-width: 0; @include native-layout.gap(12px); }
 
 .waybill-count { margin-inline: 2px; }
 /* #ifdef APP && VUE3-VAPOR */
-.waybill-count { margin-top: 8px; margin-left: 2px; }
+.waybill-service-note { margin-bottom: 16px; }
+.waybill-filters--primary { margin-top: -8px; }
+.waybill-status-options { margin-top: 8px; }
+.waybill-count { margin-top: 12px; margin-left: 2px; }
 .waybill-list-card { margin-top: 10px; }
 /* #endif */
 </style>

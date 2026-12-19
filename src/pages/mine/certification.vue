@@ -16,7 +16,7 @@ import { usePageTheme } from '@/composables/usePageTheme'
 import { useAuthStore } from '@/stores/auth'
 import { formatDateTime } from '@/utils/format'
 
-const { themeName, screenClass } = usePageTheme()
+const { theme, themeName, screenClass } = usePageTheme()
 const auth = useAuthStore()
 const certification = ref<DriverCertification>()
 const loading = ref(false)
@@ -35,7 +35,7 @@ const documents = computed(() => {
     { label: '身份证', status: result.identityStatus },
     { label: '驾驶证', status: result.licenseStatus },
     { label: '从业资格证', status: result.qualificationStatus },
-  ].map(item => ({ name: item.label, meta: statuses[item.status] ?? { label: '状态待确认', tone: 'gray' as const } }))
+  ].map(item => ({ name: item.label, verified: item.status === 'verified', meta: statuses[item.status] ?? { label: '状态待确认', tone: 'gray' as const } }))
 })
 
 onShow(() => void load())
@@ -57,7 +57,7 @@ async function load() {
 
 <template>
   <wd-config-provider :theme="themeName">
-    <MobileWorkspace :container-class="['page driver-page', screenClass]">
+    <MobileWorkspace :workbench-preset="theme.preset" :container-class="['page driver-page', screenClass]">
       <MobileTopBar title="司机认证" capsule="always" show-back back-fallback="/pages/mine/index" />
       <view class="driver-content" role="main">
         <TmsPageSkeleton v-if="!certification" label="正在同步认证状态…" :error="loading ? '' : error" @retry="load" />
@@ -72,8 +72,8 @@ async function load() {
                   hide-dot
                 />
               </view>
-              <text class="driver-copy">{{ !certification.required ? '当前身份无需司机认证。' : certification.certified ? '系统已确认所需证件审核通过。' : (certification.reason || '证件资料尚未审核通过。') }}</text>
-              <text v-if="certification.reviewedAt" class="driver-copy">最近审核 {{ formatDateTime(certification.reviewedAt) }}</text>
+              <text class="driver-copy certification-reason">{{ !certification.required ? '当前身份无需司机认证。' : certification.certified ? '系统已确认所需证件审核通过。' : (certification.reason || '证件资料尚未审核通过。') }}</text>
+              <text v-if="certification.reviewedAt" class="driver-copy certification-reviewed">最近审核 {{ formatDateTime(certification.reviewedAt) }}</text>
             </view>
             <view class="certification-sync">
               <view class="certification-sync__copy">
@@ -88,16 +88,19 @@ async function load() {
                 :disabled="loading"
                 @click="load"
               >
-                <MobileInlineLabel icon="refresh" :icon-size="16" :label="error ? '重试' : '刷新'" />
+                <MobileInlineLabel icon="refresh" label-tone="accent" :icon-size="16" :label="error ? '重试' : '刷新'" />
               </MobileAction>
             </view>
           </view>
 
           <view v-if="certification.required" :aria-busy="loading || undefined">
-            <text class="mobile-group-title" role="heading" aria-level="2">证件审核</text>
+            <view class="driver-heading certification-head">
+              <text class="mobile-group-title" role="heading" aria-level="2">证件审核</text>
+              <text class="driver-copy">{{ documents.filter(item => item.verified).length }} / {{ documents.length }} 已通过</text>
+            </view>
             <view class="mobile-group">
-              <view v-for="item in documents" :key="item.name" class="mobile-row mobile-row--static">
-                <view class="mobile-row__icon"><MobileIcon name="document" size="17px" /></view>
+              <view v-for="(item, index) in documents" :class="{ 'mobile-row--divided': index > 0 }" :key="item.name" class="mobile-row mobile-row--static">
+                <view class="mobile-row__icon"><MobileIcon :name="item.verified ? 'success' : 'document'" size="17px" tone="accent" /></view>
                 <text class="mobile-row__body mobile-row__label">{{ item.name }}</text>
                 <MobileStatusTag :label="item.meta.label" :tone="item.meta.tone" hide-dot />
               </view>
@@ -118,13 +121,13 @@ async function load() {
   @include native-layout.grid-flow(row);
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 8px;
+  @include native-layout.gap(8px);
   border-top: 1px solid var(--mobile-workspace-line);
 }
 .certification-sync__copy {
   --mobile-loading-size: 16px;
   --mobile-loading-gap: 6px;
-  font-size: .875rem;
+  font-size: var(--mobile-type-name);
   line-height: 1.4;
   overflow-wrap: anywhere;
 }
@@ -132,6 +135,8 @@ async function load() {
 .certification-note { display: block; margin-top: 8px; }
 
 /* #ifdef APP && VUE3-VAPOR */
+.certification-reason { margin-top: 4px; }
+.certification-reviewed, .certification-sync { margin-top: 12px; }
 .certification-sync__copy { flex: 1; margin-right: 8px; }
 /* #endif */
 </style>

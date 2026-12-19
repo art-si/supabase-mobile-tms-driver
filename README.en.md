@@ -26,7 +26,7 @@ This uni-app application gives drivers a focused mobile workflow for receiving a
 - Signatures, proof of delivery, execution timeline, and final completion.
 - Expense reports with receipt upload, OCR draft, approval status, and synchronization with the web application.
 - Pickup and delivery appointment requests, exception reports, weighbridge records, transit expenses, and read-only certification status from the Mine page.
-- The business AI assistant uses the signed-in Supabase session and the existing `ai-assistant` endpoint. The app sends the conversation without attaching waybill or profile details.
+- The account page includes vehicle details and registration and transport permit previews. Private images use short-lived links requested with the signed-in account.
 
 See the [driver RPC review notes](supabase/review/README.md) for the database changes required for appointments, exception reports, and certification status.
 

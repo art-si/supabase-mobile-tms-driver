@@ -1,6 +1,21 @@
 import type { Waybill } from '@/api/types'
+// #ifdef H5
 import { isAndroidApp } from '@mobile-core/platform'
+// #endif
+// #ifdef APP-HARMONY
+import { openHarmonyMapDestination } from '@/uni_modules/mobile-pro-links'
+// #endif
 import { findWaybillEndpoint, type ValidRoutePoint } from './route'
+
+// 独立打开操作页时没有上一页，直接 navigateBack 会触发原生端的退出提示。
+export function returnFromWaybillOperation(id: string) {
+  if (getCurrentPages().length > 1) {
+    uni.navigateBack()
+    return
+  }
+  const url = id ? '/pages/waybill/detail?id=' + encodeURIComponent(id) : '/pages/waybill/index'
+  uni.reLaunch({ url })
+}
 
 export function getWaybillNavigationTarget(waybill: Waybill) {
   const pickup = waybill.status === 'pending' || waybill.status === 'accepted'
@@ -17,57 +32,70 @@ export function openWaybillNavigation(
   { point, address, name }: ReturnType<typeof getWaybillNavigationTarget>,
   showAddress?: (title: string, address: string) => void
 ) {
-  if (!point) {
-    openAddressFallback(name, address, showAddress)
+  if (!point && !address) {
+    uni.showToast({ title: '暂无导航地址', icon: 'none' })
     return
   }
   // #ifdef H5
-  openWebMapLocation(name, address, point)
+  const title = encodeURIComponent(name || address || '目的地')
+  const url = point
+    ? `https://apis.map.qq.com/uri/v1/routeplan?type=drive&to=${title}&tocoord=${point.latitude},${point.longitude}&policy=1&referer=tms-driver`
+    : `https://apis.map.qq.com/uri/v1/search?keyword=${encodeURIComponent(address)}&referer=tms-driver`
+  openWebMapUrl(url)
   // #endif
 
   // #ifndef H5
-  uni.openLocation({
-    latitude: point.latitude,
-    longitude: point.longitude,
-    name,
-    address,
-    scale: 15,
-    fail() {
-      uni.showToast({ title: '打开导航失败', icon: 'none' })
-    }
+  if (!point) {
+    copyMapAddress(name, address, showAddress)
+    return
+  }
+  void launchDeviceMap(point, name, address, true).then(opened => {
+    if (!opened) copyMapAddress(name, address, showAddress)
   })
   // #endif
 }
 
 export function openCoordinateOnMap(point: Pick<ValidRoutePoint, 'latitude' | 'longitude'>, address = '') {
   // #ifdef H5
-  const coordinates = encodeURIComponent(`${point.latitude},${point.longitude}`)
-  openWebMapUrl(`https://apis.map.qq.com/uri/v1/geocoder?coord=${coordinates}&referer=tms-driver`, true)
+  const coordinates = `${point.latitude},${point.longitude}`
+  const url = `https://apis.map.qq.com/uri/v1/geocoder?coord=${encodeURIComponent(coordinates)}&referer=tms-driver`
+  openWebMapUrl(url, true)
   // #endif
 
   // #ifndef H5
-  uni.openLocation({
-    latitude: point.latitude,
-    longitude: point.longitude,
-    name: '费用发生位置',
-    address,
-    scale: 16,
-    fail() { uni.showToast({ title: '地图暂不可用，请稍后重试', icon: 'none' }) }
+  void launchDeviceMap(point, '费用发生位置', address, false).then(opened => {
+    if (!opened) uni.showToast({ title: '地图暂不可用，请稍后重试', icon: 'none' })
   })
   // #endif
 }
 
-// #ifdef H5
-function openWebMapLocation(name: string, address: string, destination?: ValidRoutePoint) {
-  const title = encodeURIComponent(name || address || '目的地')
-  const keyword = encodeURIComponent(address || name || '目的地')
-  const url = destination
-    ? `https://apis.map.qq.com/uri/v1/routeplan?type=drive&to=${title}&tocoord=${destination.latitude},${destination.longitude}&policy=1&referer=tms-driver`
-    : `https://apis.map.qq.com/uri/v1/search?keyword=${keyword}&referer=tms-driver`
-
-  openWebMapUrl(url)
+// Keep the in-app destination visible when a map provider is missing or rejects the request.
+export async function launchDeviceMap(
+  point: Pick<ValidRoutePoint, 'latitude' | 'longitude'>, name: string, address: string, route: boolean
+): Promise<boolean> {
+  try {
+    // #ifdef APP-HARMONY
+    return await openHarmonyMapDestination(point.latitude, point.longitude, name, route)
+    // #endif
+    // #ifndef APP-HARMONY
+    return await new Promise<boolean>(resolve => {
+      uni.openLocation({
+        latitude: point.latitude,
+        longitude: point.longitude,
+        name,
+        address,
+        scale: route ? 15 : 16,
+        success() { resolve(true) },
+        fail() { resolve(false) }
+      })
+    })
+    // #endif
+  } catch {
+    return false
+  }
 }
 
+// #ifdef H5
 function openWebMapUrl(url: string, preserveDraft = false) {
   if (isAndroidApp()) {
     void openAndroidMap(url, preserveDraft)
@@ -89,23 +117,17 @@ async function openAndroidMap(url: string, preserveDraft = false) {
 }
 // #endif
 
-function openAddressFallback(name: string, address: string, showAddress?: (title: string, address: string) => void) {
-  if (!address) {
-    uni.showToast({ title: '暂无导航地址', icon: 'none' })
-    return
-  }
-
-  // #ifdef H5
-  openWebMapLocation(name, address)
-  // #endif
-
-  // #ifndef H5
+// #ifndef H5
+function copyMapAddress(name: string, address: string, showAddress?: (title: string, address: string) => void) {
   uni.setClipboardData({
     data: address,
     success() {
       uni.showToast({ title: '已复制目的地地址', icon: 'none' })
     },
-    fail() { showAddress?.(name, address) }
+    fail() {
+      if (showAddress) showAddress(name, address)
+      else uni.showToast({ title: '地图暂不可用，请稍后重试', icon: 'none' })
+    }
   })
-  // #endif
 }
+// #endif

@@ -50,8 +50,11 @@ try {
   const dateBefore = await dateValue.innerText()
   const amount = await page.locator('#expense-amount').boundingBox()
   const date = await dateTrigger.boundingBox()
-  const dateAndAmountAlign = amount && date && date.height >= 44 &&
-    Math.abs(date.height - amount.height) <= 1 && Math.abs(date.y - amount.y) <= 1
+  const sameRow = amount && date && Math.abs(date.y - amount.y) <= 1 && date.x >= amount.x + amount.width
+  const stacked = amount && date && date.y >= amount.y + amount.height &&
+    Math.abs(date.x - amount.x) <= 1 && Math.abs(date.width - amount.width) <= 1
+  const dateAndAmountAlign = amount && date && date.height >= 44 && amount.height >= 44 &&
+    Math.abs(date.height - amount.height) <= 1 && (sameRow || stacked)
   await dateTrigger.press('Space')
   const calendar = page.getByRole('dialog', { name: '选择费用发生日期', exact: true })
   const confirmDate = calendar.getByRole('button', { name: '确定', exact: true })
@@ -67,7 +70,7 @@ try {
     const popup = panel.closest('.wd-popup') ?? panel
     return { className: popup.className, rootClassName: panel.className, maxWidth: getComputedStyle(popup).maxWidth }
   })
-  const calendarTargets = await calendar.getByRole('button', { name: /^(关闭日期选择|上一年|上个月|下个月|下一年)$/ }).evaluateAll(elements =>
+  const calendarTargets = await calendar.getByRole('button', { name: /^(关闭日期选择|选择年份|上个月|下个月|选择月份)$/ }).evaluateAll(elements =>
     elements.map(element => {
       const { width, height } = element.getBoundingClientRect()
       return { name: element.getAttribute('aria-label'), width, height }
@@ -89,6 +92,9 @@ try {
   const [year, month, dayOfMonth] = expectedDate.split('-').map(Number)
   const dayName = `${year}年${month}月${dayOfMonth}日`
   await dateTrigger.press('Enter')
+  await calendar.getByRole('button', { name: '选择年份', exact: true }).click()
+  await calendar.getByRole('group', { name: '年份列表' }).getByRole('button', { name: year + '年', exact: true }).click()
+  await calendar.getByRole('group', { name: '月份列表' }).getByRole('button', { name: month + '月', exact: true }).click()
   await calendar.getByRole('button', { name: dayName, exact: true }).click()
   await calendar.getByRole('button', { name: dayName, exact: true, pressed: true }).waitFor()
   await confirmDate.click()
@@ -116,7 +122,7 @@ try {
   const formControlHeights = measurements.map(item => item.height)
   const heightDelta = Math.max(...formControlHeights) - Math.min(...formControlHeights)
   const arrowsRightAligned = selectorMeasurements.every(item => item.arrowRightInset !== null && item.arrowRightInset <= 18 && item.arrowCenterOffset !== null && item.arrowCenterOffset <= 2)
-  const report = { screenshot, topScreenshot, datePickerScreenshot, dateBefore, dateAfter, changedDate: expectedDate, heightDelta, arrowsRightAligned, dateAndAmountAlign, calendarFitsWorkspace, bounds, calendarWidth, calendarTargets, selectorMeasurements, measurements }
+  const report = { screenshot, topScreenshot, datePickerScreenshot, dateBefore, dateAfter, changedDate: expectedDate, heightDelta, arrowsRightAligned, dateAndAmountAlign, amount, date, calendarFitsWorkspace, bounds, calendarWidth, calendarTargets, selectorMeasurements, measurements }
   await writeFile(resolve(output, `${width}-expense-supplemental.json`), JSON.stringify(report, null, 2))
   console.log(JSON.stringify({ ...report, measurements: undefined }, null, 2))
   if (heightDelta > 1 || !arrowsRightAligned || !dateAndAmountAlign || !calendarFitsWorkspace || dateBefore !== dateAfter ||

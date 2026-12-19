@@ -101,18 +101,11 @@ uni-scroll-view .uni-scroll-view {
 /* #endif */
 
 @include appearance.apply('tms', '.driver-page');
+@include appearance.native-workbench('tms');
 
-/* #ifndef APP */
-// Override the uni-button disabled default without changing the send action.
-.driver-page.mobile-workspace .conversation__send.mobile-action {
-  color: var(--mobile-workspace-on-accent);
-  border-radius: var(--mobile-control-radius);
-}
-
-.driver-page.mobile-workspace .conversation__send.mobile-action.conversation__send--disabled {
-  color: var(--mobile-workbench-disabled-ink);
-  background-color: var(--mobile-workbench-disabled-surface);
-  opacity: 1;
-}
+/* #ifdef APP && VUE3-VAPOR */
+/* Match the H5 driver-content gap on Vapor, where grid gap is unavailable. */
+.driver-card { margin-bottom: 16px; }
+.section-title { margin-bottom: 8px; }
 /* #endif */
 </style>

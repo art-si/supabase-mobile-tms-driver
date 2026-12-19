@@ -10,6 +10,7 @@ import type {
   DriverExpenseContext,
   DriverExpenseRecord,
 } from "@/api/types";
+import MobileLoadingStatus from "@mobile-core/components/MobileLoadingStatus.vue";
 import MobileIcon from "@mobile-core/components/MobileIcon.vue";
 import TmsPageSkeleton from "@mobile-core/components/TmsPageSkeleton.vue";
 import MobileLoadError from "@mobile-core/components/MobileLoadError.vue";
@@ -25,7 +26,7 @@ import { useAuthStore } from "@/stores/auth";
 import { formatDateTime, formatMoney } from "@/utils/format";
 import { getExpenseAuditStatus } from "@/utils/expense-status";
 
-const { themeName, screenClass } = usePageTheme();
+const { theme, themeName, screenClass } = usePageTheme();
 const auth = useAuthStore();
 const id = ref("");
 const context = ref<DriverExpenseContext>();
@@ -124,7 +125,7 @@ async function handleSuccess(costId: string) {
 
 <template>
   <wd-config-provider :theme="themeName">
-    <MobileWorkspace :container-class="['page driver-page expense-page', themeName, screenClass]">
+    <MobileWorkspace :workbench-preset="theme.preset" :container-class="['page driver-page expense-page mobile-workspace--sticky-dock', themeName, screenClass]">
       <MobileTopBar title="费用上报" capsule="always" show-back />
       <view v-if="submitted && !loading" class="driver-content" role="main">
         <MobileLoadError
@@ -135,7 +136,7 @@ async function handleSuccess(costId: string) {
         />
       </view>
       <TmsPageSkeleton
-        v-else-if="loading || error"
+        v-else-if="submitted || !context"
         :label="submitted ? '费用已提交审批，正在同步记录…' : '正在同步费用项目与审批记录…'"
         :error="error"
         @retry="load"
@@ -143,20 +144,18 @@ async function handleSuccess(costId: string) {
 
       <view
         v-else-if="context"
-        class="driver-content expense-page__content"
-        :class="{ 'mobile-content-with-dock': context.canReport }"
+        class="driver-content driver-content--docked expense-page__content"
         role="main"
       >
-        <view class="driver-card driver-stack">
-          <view class="driver-heading">
+        <MobileLoadError v-if="error" inline title="费用记录刷新失败" message="当前显示上次同步的记录。" @retry="load" />
+        <MobileLoadingStatus v-else-if="loading" label="正在更新费用记录…" />
+        <view class="driver-card driver-stack" aria-labelledby="expense-total-title">
+          <view class="driver-heading expense-identity">
             <text class="expense-waybill-number" translate="no">{{ context.waybill.waybillNo }}</text>
             <MobileStatusTag :label="context.canReport ? '可上报' : '暂不可上报'" :tone="context.canReport ? 'green' : 'gray'" hide-dot />
           </view>
           <MobileRoute :origin="context.waybill.originCity || '—'" :destination="context.waybill.destinationCity || '—'" />
           <text v-if="!context.canReport" class="driver-copy">当前运单尚未接受或已经取消，暂不能上报费用。</text>
-        </view>
-
-        <view class="driver-card driver-stack" aria-labelledby="expense-total-title">
           <view class="driver-heading expense-total">
             <view class="expense-total__copy">
               <text id="expense-total-title" class="driver-copy" role="heading" aria-level="2">累计上报</text>
@@ -180,10 +179,10 @@ async function handleSuccess(costId: string) {
           <text class="mobile-group-title" role="heading" aria-level="2">费用上报记录</text>
           <view v-if="records.length" class="expense-records driver-stack">
             <view v-for="record in records" :key="record.id" class="expense-record driver-card driver-stack">
-              <view class="driver-heading">
+              <view class="driver-heading expense-identity">
                 <view class="expense-record__name">
                   <text v-if="record.expenseParentName" class="driver-copy">{{ record.expenseParentName }}</text>
-                  <text class="section-title" role="heading" aria-level="3">{{ record.expenseItemName }}</text>
+                  <text class="section-title expense-record__title" role="heading" aria-level="3">{{ record.expenseItemName }}</text>
                 </view>
                 <MobileStatusTag :label="getExpenseAuditStatus(record.auditStatus).label" :tone="getExpenseAuditStatus(record.auditStatus).tone" hide-dot />
               </view>
@@ -200,7 +199,7 @@ async function handleSuccess(costId: string) {
               </view>
               <MobileAction
                 v-if="record.auditStatus === 'rejected'"
-                class="driver-inline expense-record__retry"
+                class="driver-inline expense-record__retry" :disabled="loading || !!error"
                 @click="openEdit(record)"
               >修改并重新提交</MobileAction>
               <view v-if="record.attachments.length" class="expense-record__proofs">
@@ -217,9 +216,9 @@ async function handleSuccess(costId: string) {
         </view>
       </view>
 
-      <view v-if="context?.canReport && !submitted && !loading && !error" class="mobile-dock expense-footer" aria-label="费用上报操作">
-        <MobileAction class="mobile-dock__action tms-primary-action" @click="openCreate">
-          <MobileInlineLabel icon="add" label="新增费用" :icon-size="18" />
+      <view v-if="context?.canReport && !submitted" class="mobile-dock mobile-dock--sticky expense-footer" aria-label="费用上报操作">
+        <MobileAction class="mobile-dock__action tms-primary-action" :disabled="loading || !!error" @click="openCreate">
+          <MobileInlineLabel icon="add" label-tone="on-accent" label="新增费用" :icon-size="18" />
         </MobileAction>
       </view>
 
@@ -238,13 +237,14 @@ async function handleSuccess(costId: string) {
 @use '@mobile-core/styles/native-layout.scss' as native-layout;
 
 .expense-waybill-number { min-width: 0; overflow-wrap: anywhere; color: var(--mobile-workspace-muted); font-size: var(--mobile-type-name); font-weight: 650; }
-.expense-total { flex-wrap: wrap; }
+.expense-identity { flex-wrap: wrap; @include native-layout.gap(6px); }
+.expense-total { flex-wrap: wrap; padding-top: 12px; border-top: 1px solid var(--mobile-workspace-line); }
 .expense-total__copy { min-width: 0; }
 .expense-total__amount {
   display: block;
   margin-top: 4px;
   color: var(--mobile-workspace-ink);
-  font-size: var(--mobile-type-display);
+  font-size: var(--mobile-type-display, var(--mobile-type-value));
   font-weight: 750;
   line-height: 1.15;
 
@@ -261,12 +261,12 @@ letter-spacing: -0.6px;
 }
 .expense-totals {
   @include native-layout.grid-flow(row);
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7em), 1fr));
+  @include native-layout.gap(12px);
   padding-top: 12px;
   border-top: 1px solid var(--mobile-workspace-line);
 }
-.expense-totals__cell, .expense-record__name { min-width: 0; @include native-layout.grid-flow; gap: 3px; }
+.expense-totals__cell, .expense-record__name { min-width: 0; @include native-layout.grid-flow; @include native-layout.gap(3px); }
 .expense-totals__value { color: var(--mobile-workspace-ink, #172033); font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .expense-record__amount-row { flex-wrap: wrap; }
 .expense-record__amount { min-width: 0; color: var(--mobile-workspace-ink, #172033); font-size: var(--mobile-type-title); font-weight: 750; line-height: 1.15; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
@@ -289,5 +289,15 @@ letter-spacing: -0.6px;
 /* #ifdef APP && VUE3-VAPOR */
 .expense-totals__cell { flex: 1; }
 .expense-totals__value { margin-top: 3px; }
+/* #endif */
+
+/* #ifdef APP && VUE3-VAPOR */
+.expense-waybill-number { margin-right: 6px; }
+.expense-identity { margin-bottom: 12px; }
+.expense-record__title { margin-bottom: 0; }
+.expense-total, .expense-totals, .expense-record__number,
+.expense-record__proofs, .expense-record__review { margin-top: 12px; }
+.expense-total__amount { font-size: var(--mobile-type-display, 26px); }
+.expense-records { margin-top: 16px; }
 /* #endif */
 </style>

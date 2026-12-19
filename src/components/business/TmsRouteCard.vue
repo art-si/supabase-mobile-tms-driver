@@ -6,7 +6,9 @@ import MobileInlineLabel from '@mobile-core/components/MobileInlineLabel.vue'
 import type { Waybill } from '@/api/types'
 import { STATUS_LABEL } from '@/utils/format'
 import { getWaybillNavigationTarget, openWaybillNavigation } from '@/utils/navigation'
-import MobileIcon from '@mobile-core/components/MobileIcon.vue'
+// #ifdef APP-HARMONY || APP-ANDROID
+import TmsDestinationSheet from './TmsDestinationSheet.vue'
+// #endif
 import TmsProgress from './TmsProgress.vue'
 import TmsRouteSummary from './TmsRouteSummary.vue'
 
@@ -14,12 +16,14 @@ defineOptions({ options: { styleIsolation: 'apply-shared' } })
 
 const props = withDefaults(defineProps<{
   waybill: Waybill
+  showActions?: boolean
   showProgress?: boolean
   showStatus?: boolean
   clickable?: boolean
   variant?: 'default' | 'task' | 'compact' | 'list' | 'detail'
   title?: string
 }>(), {
+  showActions: true,
   showProgress: false,
   showStatus: true,
   clickable: true,
@@ -36,6 +40,7 @@ const navigation = computed(() => {
   const target = getWaybillNavigationTarget(props.waybill)
   return target.point || target.address ? target : null
 })
+const destinationVisible = ref(false)
 const addressNotice = ref({ title: '', message: '' })
 const addressNoticeVisible = ref(false)
 let navigationActive = true
@@ -43,11 +48,16 @@ onBeforeUnmount(() => { navigationActive = false })
 
 function navigate() {
   if (!navigation.value || addressNoticeVisible.value) return
+  // #ifdef APP-HARMONY || APP-ANDROID
+  destinationVisible.value = true
+  // #endif
+  // #ifndef APP-HARMONY || APP-ANDROID
   openWaybillNavigation(navigation.value, (title, message) => {
     if (!navigationActive || addressNoticeVisible.value) return
     addressNotice.value = { title, message }
     addressNoticeVisible.value = true
   })
+  // #endif
 }
 
 const accessibilityLabel = computed(() => {
@@ -55,7 +65,7 @@ const accessibilityLabel = computed(() => {
   const origin = item.originCity || item.fromStationName || '发货地待确认'
   const destination = item.destinationCity || item.toStationName || '收货地待确认'
   const status = props.showStatus ? STATUS_LABEL[item.status] : ''
-  return [`${origin}到${destination}`, `运单号 ${item.waybillNo || '待确认'}`, status].filter(Boolean).join('，')
+  return [`${origin}到${destination}`, `运单号 ${item.waybillNo || '待确认'}`, status, heading.value, item.cargoName].filter(Boolean).join('，')
 })
 </script>
 
@@ -71,9 +81,6 @@ const accessibilityLabel = computed(() => {
       <view class="route-card__summary" :class="{ 'route-card__summary--task': variant === 'task' }">
         <view class="route-card__content">
           <TmsRouteSummary :waybill="waybill" :variant="variant" :show-status="showStatus" :heading="heading" :navigation="navigation" />
-        </view>
-        <view class="route-card__chevron mobile-icon-box" aria-hidden="true">
-          <MobileIcon name="chevron" size="24rpx" tone="muted" />
         </view>
       </view>
     </MobileAction>
@@ -95,15 +102,21 @@ const accessibilityLabel = computed(() => {
       <slot name="operations" />
     </view>
 
-    <view v-if="$slots.default || navigation" class="route-card__actions" :class="{ 'route-card__actions--task': variant === 'task', 'route-card__actions--detail': variant === 'detail' }">
+    <view v-if="navigation || (showActions && $slots.default)" class="route-card__actions" :class="{ 'route-card__actions--task': variant === 'task', 'route-card__actions--detail': variant === 'detail' }">
       <slot />
-      <view v-if="navigation" class="route-card__nav" :class="{ 'route-card__nav--detail': variant === 'detail' }">
-        <MobileAction variant="link" :aria-label="`导航到${navigation.stop}`" @click="navigate">
-          <MobileInlineLabel icon="nav" :label="`${navigation.stop}导航`" />
+      <view v-if="navigation" class="route-card__nav" :class="{ 'route-card__nav--task': variant === 'task', 'route-card__nav--detail': variant === 'detail' }">
+        <MobileAction :variant="variant === 'task' ? 'plain' : 'link'"
+          :class="{ 'tms-secondary-action': variant === 'task' }" block
+          :aria-label="`导航到${navigation.stop}`" @click="navigate">
+          <MobileInlineLabel icon="nav" label-tone="accent" label="导航" icon-size="17px" />
         </MobileAction>
       </view>
     </view>
 
+    <!-- #ifdef APP-HARMONY || APP-ANDROID -->
+    <TmsDestinationSheet v-if="!!navigation" v-model="destinationVisible" :title="navigation.stop"
+      :name="navigation.name" :address="navigation.address" :point="navigation.point" route />
+    <!-- #endif -->
     <!-- #ifndef H5 -->
     <MobileConfirmDialog v-if="addressNotice.title" v-model="addressNoticeVisible"
       :title="addressNotice.title" :message="addressNotice.message"
@@ -113,6 +126,8 @@ const accessibilityLabel = computed(() => {
 </template>
 
 <style scoped lang="scss">
+@use '@mobile-core/styles/native-layout.scss' as native-layout;
+
 .route-card {
   --route-card-padding: var(--mobile-workspace-card-padding, 16px);
   min-width: 0;
@@ -125,7 +140,7 @@ const accessibilityLabel = computed(() => {
   display: flex;
   align-items: center;
   min-width: 0;
-  gap: 8px;
+  @include native-layout.gap(8px);
   padding: var(--route-card-padding);
 }
 
@@ -135,10 +150,6 @@ const accessibilityLabel = computed(() => {
 
 .route-card__content { flex: 1; min-width: 0; }
 
-.route-card__chevron {
-  min-height: 24px;
-  color: var(--mobile-workspace-muted, var(--tms-text-secondary));
-}
 .route-card__progress { margin: 0 var(--route-card-padding) 14px; }
 .route-card__actions {
   --mobile-action-link-color: var(--mobile-workspace-accent, var(--tms-primary));
@@ -146,7 +157,7 @@ const accessibilityLabel = computed(() => {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 4px 8px;
+  @include native-layout.gap(4px 8px);
   margin-inline: var(--route-card-padding);
   padding-block: 3px;
   border-top: 1px solid var(--mobile-workspace-line, var(--tms-line-subtle));
@@ -155,19 +166,31 @@ const accessibilityLabel = computed(() => {
 .route-card__summary--task { padding-bottom: 12px; }
 
 .route-card__progress--task {
-  margin-bottom: 12px;
-  padding: 10px 6px 6px;
-  border-radius: var(--mobile-control-radius);
-  background: var(--tms-surface-soft);
+  padding-top: 12px;
+  margin-bottom: 4px;
+  border-top: 1px solid var(--mobile-workspace-line);
 }
 
 .route-card__operations { margin: 0 var(--route-card-padding) 12px; }
 
-.route-card__actions--task { padding-block: 9px; }
+.route-card__actions--task {
+  padding-block: 10px var(--route-card-padding);
+  border-top: 0;
+  @include native-layout.gap(8px);
+}
+.route-card__nav--task {
+  flex: 1 1 88px;
+  min-width: 0;
+  margin-inline-start: auto;
+  /* #ifdef H5 */
+  flex-basis: max(88px, 5.25rem);
+  /* #endif */
+}
 
 .route-card__actions--detail {
   --mobile-action-link-padding: 0 4px;
-  column-gap: 4px;
+  justify-content: space-between;
+  @include native-layout.gap(4px, column);
 }
 
 .route-card--compact {
@@ -177,8 +200,6 @@ const accessibilityLabel = computed(() => {
 }
 
 .route-card--compact .route-card__open:focus-visible { outline-offset: -3px; }
-
-.route-card__nav { margin-inline-start: auto; }
 
 .route-card__nav--detail {
   display: flex;
@@ -206,11 +227,10 @@ const accessibilityLabel = computed(() => {
   padding: 14px 16px;
 }
 .route-card__summary--task { padding-bottom: 12px; }
-.route-card__chevron { flex-shrink: 0; width: 18px; margin-left: 6px; }
 .route-card__progress { margin: 0 16px 12px; }
 .route-card__operations { margin: 0 16px 12px; }
-.route-card__actions { margin: 0 16px; padding: 4px 0; }
-.route-card__actions--task { padding: 9px 0; }
-.route-card__nav { margin-left: auto; }
+.route-card__actions { margin: 0 16px; padding: 3px 0; }
+.route-card__actions--task { padding: 10px 0 14px; }
+.route-card__nav--task { margin-left: 8px; }
 /* #endif */
 </style>

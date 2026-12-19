@@ -84,11 +84,18 @@ const errors = []
 page.on('pageerror', error => errors.push(error.message))
 await mkdir('artifacts/appointment-audit', { recursive: true })
 async function setAppointmentTime() {
-  await button('选择预计入场时间').click()
+  const field = button('选择预计入场时间')
   const date = page.getByRole('dialog', { name: '选择预计入场时间', exact: true })
+  const before = await field.getAttribute('aria-description')
+  await field.click()
+  await date.getByText('取消', { exact: true }).click()
+  await date.waitFor({ state: 'hidden' })
+  assert.equal(await field.getAttribute('aria-description'), before)
+  // 直接确认默认时间也必须回填，避免必须先改选一次才能提交。
+  await field.click()
   await date.getByText('确定', { exact: true }).click()
   await date.waitFor({ state: 'hidden' })
-  assert.match(await button('选择预计入场时间').getAttribute('aria-description') ?? '', /^当前选中时间：\d{4}-/)
+  assert.match(await field.getAttribute('aria-description') ?? '', /^当前选中时间：\d{4}-/)
 }
 try {
   await page.goto(base)
@@ -97,14 +104,13 @@ try {
   await page.locator('.login-form__button').click()
   await page.waitForURL(/#\/pages\/home\/index/)
   await page.getByRole('link', { name: '我的', exact: true }).click()
+  let releaseAppend
+  holdFirstAppend = new Promise(resolve => { releaseAppend = resolve })
   await button('提货预约').click()
   await text('月台 东侧 B-17 月台').waitFor()
   const loadMore = button('加载更多')
-  assert.ok((await loadMore.boundingBox()).height >= 44)
+  // A short first page automatically requests the next offset once the footer is visible.
   await page.screenshot({ path: 'artifacts/appointment-audit/pickup-list-320.png' })
-  let releaseAppend
-  holdFirstAppend = new Promise(resolve => { releaseAppend = resolve })
-  await loadMore.click()
   await text('正在加载更多…').waitFor()
   await text('YY20261116001').waitFor()
   await page.screenshot({ path: 'artifacts/appointment-audit/pickup-loading-more-320.png' })

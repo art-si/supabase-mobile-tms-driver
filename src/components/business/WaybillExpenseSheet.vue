@@ -32,6 +32,9 @@ import { useAuthStore } from "@/stores/auth";
 import { useDictionaryStore } from "@/stores/dictionary";
 import { chooseImages } from "@mobile-core/files";
 import { getExpenseLocation } from "@/utils/expense-location";
+// #ifdef APP-HARMONY || APP-ANDROID
+import TmsDestinationSheet from "./TmsDestinationSheet.vue";
+// #endif
 import { openCoordinateOnMap } from "@/utils/navigation";
 
 defineOptions({ options: { styleIsolation: "shared" } });
@@ -107,6 +110,7 @@ const locationPoint = computed(() => {
     Math.abs(longitude) > 180 || Math.abs(latitude) > 90) return null;
   return { longitude, latitude };
 });
+const destinationVisible = ref(false);
 const mapPoint = computed(() => {
   const point = locationPoint.value;
   if (!point) return null;
@@ -145,11 +149,11 @@ const ocrActionLabel = computed(() => {
   if (state.analyzing) return "识别中";
   return ocrResult.value ? "重新识别" : "开始识别";
 });
+const amountInvalid = computed(() => !Number.isFinite(Number(form.amount)) || Number(form.amount) <= 0);
 const missingFields = computed(() => {
   const missing: string[] = [];
-  const amount = Number(form.amount);
   if (!form.expenseItemId) missing.push("费用项目");
-  if (!Number.isFinite(amount) || amount <= 0) missing.push("金额");
+  if (amountInvalid.value) missing.push("金额");
   if (!attachments.value.length) missing.push("费用凭证");
   return missing;
 });
@@ -172,6 +176,7 @@ watch(
       resetForm();
       void prepareSheet();
     } else if (previous) {
+      destinationVisible.value = false;
       datePickerVisible.value = false;
       void cleanupDraftUploads();
     }
@@ -408,7 +413,13 @@ function clearExpenseLocation() {
 }
 
 function viewExpenseLocation() {
-  if (mapPoint.value) openCoordinateOnMap(mapPoint.value, form.expenseLocation.trim());
+  if (!mapPoint.value) return;
+  // #ifdef APP-HARMONY || APP-ANDROID
+  destinationVisible.value = true;
+  // #endif
+  // #ifndef APP-HARMONY || APP-ANDROID
+  openCoordinateOnMap(mapPoint.value, form.expenseLocation.trim());
+  // #endif
 }
 
 function formatLocalDate(timestamp: number) {
@@ -612,6 +623,7 @@ function showError(error: unknown, fallback: string) {
             class="mobile-form-pair__cell"
             v-model="form.amount"
             field="expense-amount"
+            :error="form.amount.trim() && amountInvalid ? '请填写大于 0 的金额。' : ''"
             label="金额（元）"
             inputmode="decimal"
             placeholder="0.00"
@@ -732,7 +744,7 @@ function showError(error: unknown, fallback: string) {
           <MobileLocationFeedback v-if="locationError" :message="locationError" :permission-denied="locationPermissionDenied" @permission-granted="locateExpense" />
           <view v-if="locationPoint" class="expense-location__result">
             <view class="expense-location__result-header">
-              <MobileInlineLabel icon="location" label="位置已记录" icon-size="16px" />
+              <MobileInlineLabel icon="location" label-tone="accent" label="位置已记录" icon-size="16px" />
               <view class="expense-location__result-actions">
                 <MobileAction v-if="mapPoint" variant="link" :disabled="busy" @click="viewExpenseLocation">查看地图</MobileAction>
                 <MobileAction variant="link" :disabled="busy" @click="clearExpenseLocation">清除定位</MobileAction>
@@ -772,6 +784,10 @@ function showError(error: unknown, fallback: string) {
       </view>
     </template>
     <template #overlay>
+      <!-- #ifdef APP-HARMONY || APP-ANDROID -->
+      <TmsDestinationSheet v-if="!!mapPoint" v-model="destinationVisible" title="费用发生位置"
+        name="费用发生位置" :address="form.expenseLocation.trim()" :point="mapPoint" />
+      <!-- #endif -->
       <MobileCalendarDate
         v-model="form.occurredAt"
         v-model:visible="datePickerVisible"
@@ -788,21 +804,21 @@ function showError(error: unknown, fallback: string) {
 .expense-sheet__sections {
   @include native-layout.grid-flow;
   min-width: 0;
-  gap: 12px;
-  padding: 12px max(16px, var(--mobile-safe-right)) 16px max(16px, var(--mobile-safe-left));
+  @include native-layout.gap(12px);
+  @include native-layout.sheet-content-insets(12px, 16px);
   color: var(--tms-text-strong);
 }
 .expense-field {
   @include native-layout.grid-flow;
   min-width: 0;
-  gap: 12px;
+  @include native-layout.gap(12px);
   padding: 14px;
   border: 1px solid var(--tms-line-subtle);
   border-radius: 16px;
   background: var(--tms-surface);
 }
 .expense-field__title { color: var(--tms-text-strong); font-size: var(--mobile-type-body); font-weight: 720; line-height: 1.3; }
-.expense-field__heading { display: flex; align-items: center; justify-content: space-between; min-width: 0; gap: 8px; }
+.expense-field__heading { display: flex; align-items: center; justify-content: space-between; min-width: 0; @include native-layout.gap(8px); }
 .expense-field__help, .expense-sheet__completion {
   color: var(--tms-muted);
   font-size: var(--mobile-type-label);
@@ -813,27 +829,27 @@ function showError(error: unknown, fallback: string) {
   @include form.field-grid;
 }
 .expense-field__invoice { grid-column: 1 / -1; }
-.expense-location { @include native-layout.grid-flow; min-width: 0; gap: 8px; }
+.expense-location { @include native-layout.grid-flow; min-width: 0; @include native-layout.gap(8px); }
 .expense-location__locate.mobile-action { width: 44px; min-width: 44px; height: 44px; min-height: 44px; color: var(--tms-primary-strong); }
 .expense-location__result {
   @include native-layout.grid-flow;
   min-width: 0;
-  gap: 4px;
+  @include native-layout.gap(4px);
   padding: 8px 12px;
   border: 1px solid var(--tms-line);
   border-radius: var(--mobile-control-radius);
   background: var(--tms-surface-soft);
 }
-.expense-location__result-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 8px; color: var(--tms-primary-strong); font-size: var(--mobile-type-name); font-weight: 650; }
-.expense-location__result-actions { display: flex; align-items: center; gap: 4px; }
+.expense-location__result-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; @include native-layout.gap(0 8px); color: var(--tms-primary-strong); font-size: var(--mobile-type-name); font-weight: 650; }
+.expense-location__result-actions { display: flex; align-items: center; @include native-layout.gap(4px); }
 .expense-location__address, .expense-location__coordinates, .expense-location__note { color: var(--tms-muted); font-size: var(--mobile-type-label); line-height: 1.5; overflow-wrap: anywhere; }
 .expense-location__coordinates { font-variant-numeric: tabular-nums; }
-.expense-ocr { @include native-layout.grid-flow; min-width: 0; gap: 8px; padding-top: 8px; border-top: 1px solid var(--tms-line-subtle); }
-.expense-ocr__identity { min-width: 0; @include native-layout.grid-flow; gap: 3px; font-size: var(--mobile-type-name); font-weight: 650; }
+.expense-ocr { @include native-layout.grid-flow; min-width: 0; @include native-layout.gap(8px); padding-top: 8px; border-top: 1px solid var(--tms-line-subtle); }
+.expense-ocr__identity { min-width: 0; @include native-layout.grid-flow; @include native-layout.gap(3px); font-size: var(--mobile-type-name); font-weight: 650; }
 .expense-ocr__identity .expense-field__help { font-weight: 400; }
 .expense-ocr__result {
   @include native-layout.grid-flow;
-  gap: 6px;
+  @include native-layout.gap(6px);
   padding: 10px 12px;
   border-radius: 10px;
   background: var(--tms-surface-soft);
@@ -851,7 +867,7 @@ function showError(error: unknown, fallback: string) {
   background: var(--tms-red-soft);
   font-size: var(--mobile-type-label);
 }
-.expense-sheet__reject-copy { @include native-layout.grid-flow; min-width: 0; gap: 4px; overflow-wrap: anywhere; }
+.expense-sheet__reject-copy { @include native-layout.grid-flow; min-width: 0; @include native-layout.gap(4px); overflow-wrap: anywhere; }
 .expense-sheet__footer {
   @include native-layout.grid-flow;
   /* #ifndef APP && VUE3-VAPOR */
@@ -860,5 +876,15 @@ function showError(error: unknown, fallback: string) {
 }
 /* #ifdef APP && VUE3-VAPOR */
 .expense-sheet__footer-note { margin-bottom: 6px; }
+/* #endif */
+
+/* #ifdef APP && VUE3-VAPOR */
+.expense-field, .expense-sheet__reject-note { margin-bottom: 12px; }
+.expense-field__title { margin-bottom: 12px; }
+.expense-field__heading, .expense-location__result-header { flex-direction: row; }
+.expense-field--split, .expense-ocr, .expense-location, .expense-field__input-grid { margin-top: 12px; }
+.expense-field__help { margin-bottom: 8px; }
+.expense-location__result, .expense-ocr__result { margin-top: 8px; }
+.expense-location__address, .expense-location__coordinates, .expense-location__note { margin-top: 4px; }
 /* #endif */
 </style>

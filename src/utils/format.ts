@@ -1,5 +1,5 @@
 import { formatCnyAmount } from '@mobile-core/money'
-import type { WaybillStatus } from '@/api/types'
+import type { CargoOperationRecord, WaybillStatus } from '@/api/types'
 
 export const STATUS_LABEL: Record<WaybillStatus, string> = {
   pending: '待接单',
@@ -60,6 +60,14 @@ export function formatMoney(value?: number | null) {
 export function formatTon(value?: number) {
   if (value === undefined || value === null) return '--'
   return `${Number(value).toLocaleString('zh-CN')}吨`
+}
+
+export function cargoMeasurements(record: CargoOperationRecord) {
+  return [
+    { label: '毛重', value: record.grossWeightTon ?? '—', unit: record.grossWeightTon == null ? undefined : '吨' },
+    { label: '皮重', value: record.tareWeightTon ?? '—', unit: record.tareWeightTon == null ? undefined : '吨' },
+    { label: '净重', value: record.weightTon ?? '—', unit: record.weightTon == null ? undefined : '吨' },
+  ]
 }
 
 export function formatMeters(value?: number) {

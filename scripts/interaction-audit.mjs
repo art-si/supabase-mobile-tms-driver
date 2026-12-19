@@ -1,7 +1,7 @@
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { chromium } from 'playwright'
-import { fixtureAccount, fixtureMode, fixturePassword, useAuditFixture } from './audit-fixture.mjs'
+import { auditWaybills, fixtureAccount, fixtureMode, fixturePassword, useAuditFixture } from './audit-fixture.mjs'
 
 const account = fixtureAccount || process.env.TMS_AUDIT_ACCOUNT || process.argv[2]
 const password = fixturePassword || process.env.TMS_AUDIT_PASSWORD || process.argv[3]
@@ -18,7 +18,7 @@ const detailReady = '.route-card--detail'
 const detailProof = '[aria-label^="预览"][aria-label$="张运输单据"]'
 
 if (!account || !password) throw new Error('Provide the driver account and password for this local audit.')
-if (['mutations', 'filters', 'dense', 'services'].includes(phase) && !fixtureMode) throw new Error('Use TMS_AUDIT_FIXTURE=1 for simulated workflows.')
+if (['mutations', 'filters', 'dense', 'services', 'road', 'documents'].includes(phase) && !fixtureMode) throw new Error('Use TMS_AUDIT_FIXTURE=1 for simulated workflows.')
 await mkdir(output, { recursive: true })
 
 const browser = await chromium.launch({ channel: 'chrome', headless: true })
@@ -146,6 +146,213 @@ try {
     await page.waitForURL(/#\/pages\/home\/index/, { timeout: 25000 })
   })
 
+  if (phase === 'documents') {
+    const state = process.env.TMS_AUDIT_STATE
+    const button = name => page.getByRole('button', { name, exact: true })
+    const preview = page.locator('dialog.mobile-image-viewer[open]')
+    const expectImage = async key => {
+      const target = preview.locator('img.mobile-image-viewer__loaded')
+      await target.waitFor()
+      if (!(await target.evaluate(image => image.complete && image.naturalWidth > 0))) throw new Error('Image failed to decode')
+      if (key && !(await target.getAttribute('src')).includes(key)) throw new Error('Wrong document')
+    }
+    const close = async () => {
+      await button('关闭预览').tap()
+      await preview.waitFor({ state: 'hidden' })
+    }
+    await visit('/pages/mine/index', '.vehicle-documents')
+    await step('vehicle-in-account', async () => {
+      const tabs = await page.locator('.bottom-nav__item').evaluateAll(nodes => nodes.map(node => node.getAttribute('aria-label')))
+      if (tabs.join() !== '首页,运单,我的' || await button('AI 助手').count()) throw new Error('Unexpected account navigation')
+    })
+    if (state === 'slow') {
+      // Hold the signing responses while a second tap, a switch or a back action occurs.
+      const first = button('预览行驶证')
+      const second = button('预览运输证')
+      const progress = page.locator('.mobile-loading-status__indicator:visible')
+      const geometry = () => page.locator('.vehicle-documents, .mine-shortcuts, .mobile-row[aria-label^="预览"]').evaluateAll(rows =>
+        rows.filter(node => node.clientHeight).map(node => {
+          const { x, y, width, height } = node.getBoundingClientRect()
+          return [x, y, width, height]
+        }))
+      let requests = 0
+      let release
+      let pause
+      const hold = () => { pause = new Promise(done => { release = done }) }
+      hold()
+      await page.route('**/storage/v1/object/sign/**', async route => {
+        if (route.request().method() === 'POST') { requests++; await pause }
+        await route.fallback()
+      })
+      const waitForRing = async (action, start) => {
+        await action.tap()
+        await action.locator('.mobile-loading-status__indicator').waitFor()
+        if (await progress.count() !== 1 || await action.getAttribute('aria-busy') !== 'true') throw new Error('Incorrect progress control')
+        if (JSON.stringify(start) !== JSON.stringify(await geometry())) throw new Error('Content moved while opening')
+        const visibleStatus = await page.locator('.mobile-image-preview__status').evaluateAll(nodes => nodes.some(el =>
+          el.parentElement.offsetHeight > 1 && getComputedStyle(el.parentElement).opacity !== '0'))
+        if (visibleStatus) throw new Error('Loading caption visible below the buttons')
+      }
+      const card = await geometry()
+      await step('vehicle-slow', async () => {
+        await waitForRing(first, card)
+        await first.tap()
+        if (requests !== 2) throw new Error('Duplicated front/back requests')
+      })
+      await step('vehicle-switch', async () => {
+        await waitForRing(second, card)
+        if (requests !== 3) throw new Error('Switch did not sign just the selected file')
+      })
+      release()
+      await step('vehicle-latest', async () => {
+        await expectImage('permit.png')
+        if (await progress.count()) throw new Error('Spinner remained after preview')
+        await close()
+        if (JSON.stringify(card) !== JSON.stringify(await geometry())) throw new Error('Preview changed layout')
+      })
+      await page.getByRole('button', { name: /^查看车辆详情/ }).tap()
+      await page.locator('.vehicle-card').waitFor()
+      hold()
+      await step('vehicle-detail-slow', async () => {
+        await waitForRing(first, await geometry())
+      })
+      await step('vehicle-cancel', async () => {
+        await page.locator('.top-bar__icon--leading:visible').tap()
+        await page.waitForURL(/pages\/mine\/index/)
+        release()
+        await page.waitForTimeout(450)
+        if (await preview.count() || await progress.count()) throw new Error('Hidden page reopened the preview')
+      })
+    } else if (state === 'documents-retry') {
+      await step('vehicle-denied', async () => {
+        await button('预览运输证').tap()
+        await button('重试预览运输证').waitFor()
+      })
+      await step('vehicle-expired', async () => {
+        await button('重试预览运输证').tap()
+        await button('重试加载').waitFor()
+      })
+      await step('vehicle-renew', async () => {
+        await button('重试加载').tap()
+        await expectImage('permit.png')
+      })
+      await close()
+    } else {
+      await step('vehicle-register', async () => {
+        await button('预览行驶证').tap()
+        await expectImage(state === 'minimal' ? 'back.jpg' : state === 'legacy' ? 'image.svg' : 'front.webp')
+      })
+      if (!state) {
+        await step('vehicle-register-back', async () => {
+          await button('下一张').tap()
+          await expectImage('back.jpg')
+          await button('上一张').tap()
+          await expectImage('front.webp')
+          await button('下一张').tap()
+          await expectImage('back.jpg')
+        })
+      }
+      await close()
+      await step('vehicle-permit', async () => {
+        if (state === 'minimal') {
+          const disabled = button('运输证待上传')
+          if (await disabled.getAttribute('aria-disabled') !== 'true') throw new Error('Unavailable document is actionable')
+          return
+        }
+        await button('预览运输证').tap()
+        await expectImage(state === 'legacy' ? 'image.svg' : 'permit.png')
+      })
+      if (state !== 'minimal') await close()
+    }
+    for (const origin of ['mine', 'home']) {
+      if (origin === 'home') await visit('/pages/home/index', '.home-page__content')
+      await step(origin + '-vehicle', async () => {
+        await page.getByRole('button', { name: /^查看车辆详情/ }).tap()
+        await page.locator('.vehicle-card').waitFor()
+        if (await page.locator('.bottom-nav:visible').count()) throw new Error('Vehicle detail has a bottom tab')
+      })
+      await step(origin + '-vehicle-return', async () => {
+        await page.locator('.top-bar__icon--leading:visible').tap()
+        await page.waitForURL(url => url.hash.startsWith('#/pages/' + origin + '/index'))
+        await page.locator('.bottom-nav__item[aria-current="page"]:visible').waitFor()
+      })
+    }
+  }
+
+  if (phase === 'road') {
+    await visit('/pages/waybill/index', listReady)
+    const search = page.locator('.mobile-search input')
+    const cards = page.locator('.route-card--list')
+    const waitForCards = count => page.waitForFunction(n => document.querySelectorAll('.route-card--list').length === n, count)
+    await step('road-search-number', async () => {
+      await waitForCards(20)
+      await search.fill('  yd202612-001-24  ')
+      await waitForCards(1)
+      await cards.getByText('YD202612-001-24', { exact: true }).waitFor()
+    })
+    await step('road-search-address', async () => {
+      await search.fill('高塘镇')
+      await cards.getByText('YD2026110600000185', { exact: true }).waitFor()
+      await waitForCards(1)
+    })
+    await step('road-search-cargo', async () => {
+      await search.fill('微孔板')
+      await page.getByText('找到 25 项任务').waitFor()
+      await waitForCards(20)
+      await page.getByRole('button', { name: '清除搜索', exact: true }).tap()
+      await page.getByText('共 27 项任务').waitFor()
+    })
+    await step('road-empty', async () => {
+      await search.fill('查无这个货物')
+      await page.getByText('没有匹配的运单').waitFor()
+    })
+    await step('road-reset', async () => {
+      await page.getByRole('button', { name: '清空搜索', exact: true }).tap()
+      await waitForCards(20)
+      await page.waitForFunction(() => document.querySelector('.mobile-search input')?.value === '')
+    })
+    await step('road-report-link', async () => {
+      await cards.first().locator('.route-card__open').tap()
+      await page.getByRole('button', { name: '异常报备', exact: true }).tap()
+      await page.waitForURL(/mine\/exception\?id=/)
+      await page.getByText('YD2026110600000185', { exact: true }).first().waitFor()
+    })
+    await visit('/pages/waybill/index', listReady)
+    const swipeUp = async () => {
+      const session = await context.newCDPSession(page)
+      const touch = (type, y) => session.send('Input.dispatchTouchEvent', {
+        type, touchPoints: type === 'touchEnd' ? [] : [{ x: 150, y, id: 1 }]
+      })
+      try {
+        await touch('touchStart', 660)
+        for (let y = 620; y >= 140; y -= 60) await touch('touchMove', y)
+        await touch('touchEnd')
+      } finally { await session.detach() }
+    }
+    await step('road-scroll', async () => {
+      await swipeUp()
+      await page.waitForFunction(() => document.body.scrollTop > 100)
+    })
+    await step('road-scroll-end', async () => {
+      await page.evaluate(() => { document.body.scrollTop = document.body.scrollHeight })
+      await waitForCards(27)
+      await page.evaluate(() => { document.body.scrollTop = document.body.scrollHeight })
+      await page.waitForFunction(() => {
+        const last = Array.from(document.querySelectorAll('.route-card--list')).pop()?.getBoundingClientRect()
+        const nav = document.querySelector('.bottom-nav__item')?.getBoundingClientRect()
+        return last && nav && last.top > 0 && last.bottom < nav.top && nav.bottom <= innerHeight
+      })
+    })
+    await step('road-scroll-back', async () => {
+      const position = await page.evaluate(() => document.body.scrollTop)
+      await cards.last().locator('.route-card__open').tap()
+      await page.locator(detailReady).waitFor()
+      await page.goBack()
+      await waitForCards(27)
+      await page.waitForFunction(previous => Math.abs(document.body.scrollTop - previous) < 4, position)
+    })
+  }
+
   if (phase === 'filters') {
     await visit('/pages/waybill/index', listReady)
     const filters = page.getByRole('group', { name: '运单状态筛选' })
@@ -191,7 +398,7 @@ try {
       if (stepAlignments.length !== 6 || stepAlignments.some(offset => offset > 1)) throw new Error('Progress labels are misaligned')
       await page.getByRole('progressbar', { name: '运输进度' }).waitFor()
     })
-    await visit('/pages/waybill/detail?id=92a00000-0000-4000-8000-000000000003', detailReady)
+    await visit('/pages/waybill/detail?id=' + auditWaybills.completed, detailReady)
     await step('delivery-nav', async () => {
       await page.getByRole('button', { name: '导航到卸货地', exact: true }).click()
       const output = await page.evaluate(() => window.__auditNavigationUrl)
@@ -491,6 +698,16 @@ try {
     })
   }
 
+  if (phase === 'states' && process.env.TMS_AUDIT_STATE === 'no-proofs') {
+    const completed = fixtureMode ? auditWaybills.completed : waybillId
+    await visit('/pages/waybill/detail?id=' + encodeURIComponent(completed), detailReady)
+    await step('detail-empty-proofs', async () => {
+      await page.getByText('暂无运输单据', { exact: true }).waitFor()
+      if (await page.getByRole('button', { name: '查看运输单据', exact: true }).count()) throw new Error('No proofs to view')
+      if (await page.locator('.detail-info-row__value').getByText('--', { exact: true }).count()) throw new Error('Empty cargo field')
+    })
+  }
+
   if (phase === 'states' && process.env.TMS_AUDIT_STATE === 'retry') {
     await step('home-sync-error', () => page.getByRole('alert').filter({ hasText: '测试同步中断' }).waitFor())
     await step('home-sync-retry', async () => {
@@ -507,7 +724,7 @@ try {
       await page.getByText('当前筛选下暂无任务', { exact: true }).waitFor()
     })
     await step('vehicle-not-bound', async () => {
-      await page.locator('.bottom-nav__item[aria-label="车辆"]').click()
+      await page.locator('.bottom-nav__item[aria-label="我的"]').click()
       await page.getByText('暂无绑定车辆', { exact: true }).waitFor()
     })
     await step('expense-empty-history', async () => {
@@ -526,14 +743,18 @@ try {
     await page.waitForURL(/#\/pages\/waybill\/(detail|cargo-operation|execution-operation)/, { timeout: 10000 })
   })
   await visit('/pages/home/index', '.home-page__content')
-  if (await page.locator('.todo-card__stack .route-card__open').count()) {
-    await step('home-pending-task', () => page.locator('.todo-card__stack .route-card__open').first().click())
+  if (fixtureMode || await page.locator('.home-task-row').count()) {
+    await step('home-pending-task', async () => {
+      await page.locator('.home-task-row .route-card__open').first().click()
+      await page.locator(detailReady).waitFor()
+    })
+    await visit('/pages/home/index', '.home-task-row')
+    await step('home-all-tasks', async () => {
+      await page.getByRole('button', { name: '全部运单', exact: true }).click()
+      await page.waitForSelector(listReady)
+    })
+    await visit('/pages/home/index', '.home-page__content')
   }
-  await visit('/pages/home/index', '.home-page__content')
-  if (await page.locator('.todo-card__all-content').count()) {
-    await step('home-all-tasks', () => page.locator('.todo-card__all-content').click())
-  }
-  await visit('/pages/home/index', '.home-page__content')
   await step('home-settings', async () => {
     await page.getByRole('button', { name: '工作台操作', exact: true }).click()
     await page.getByRole('button', { name: '外观设置', exact: true }).click()
@@ -568,7 +789,6 @@ try {
   await visit('/pages/home/index', '.home-page__content')
   await step('home-navigation', () => page.locator('.route-card__nav').first().click())
   for (const [label, destination] of [
-    ['车辆', 'vehicle'],
     ['我的', 'mine'],
     ['运单', 'waybill'],
     ['首页', 'home'],
@@ -776,7 +996,10 @@ try {
 
   for (const document of ['行驶证', '运输证']) {
     await visit('/pages/vehicle/index', '.vehicle-card')
-    await step(`vehicle-preview-${document}`, () => page.locator(`uni-button[aria-label="预览${document}"]`).click(), { delay: 1800 })
+    await step(`vehicle-preview-${document}`, async () => {
+      await page.getByRole('button', { name: '预览' + document, exact: true }).click()
+      await page.locator('dialog[open] .mobile-image-viewer__loaded').waitFor()
+    })
   }
   }
 

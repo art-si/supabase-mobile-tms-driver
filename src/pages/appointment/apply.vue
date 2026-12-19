@@ -21,7 +21,7 @@ import { useAuthStore } from '@/stores/auth'
 import { formatDateTime } from '@/utils/format'
 import { appointmentKind, appointmentTypes, watchAppointmentQuery } from './shared'
 
-const { themeName, screenClass } = usePageTheme()
+const { theme, themeName, screenClass } = usePageTheme()
 const auth = useAuthStore()
 const kind = ref<AppointmentKind>('pickup')
 const info = computed(() => appointmentTypes[kind.value])
@@ -139,9 +139,9 @@ async function submit() {
 
 <template>
   <wd-config-provider :theme="themeName">
-    <MobileWorkspace :container-class="['page driver-page mobile-workspace--sticky-dock', screenClass]">
+    <MobileWorkspace :workbench-preset="theme.preset" :container-class="['page driver-page mobile-workspace--sticky-dock', screenClass]">
       <MobileTopBar title="车辆入场申请" :eyebrow="info.title" show-back capsule="always" :back-fallback="listUrl" :confirm-back="async () => !saving" />
-      <view class="driver-content" role="main">
+      <view class="driver-content driver-content--docked" role="main">
         <TmsPageSkeleton v-if="!eligible" label="正在核对可申请的运单…" :error="error" @retry="load" />
         <MobileEmptyState
           v-else-if="!eligible.length" icon="vehicle" title="当前没有可申请的运单"
@@ -151,7 +151,7 @@ async function submit() {
         </MobileEmptyState>
         <template v-else>
           <view class="driver-card driver-stack">
-            <text class="section-title" role="heading" aria-level="2">运单和车辆</text>
+            <text class="section-title" role="heading" aria-level="2">{{ kind === 'pickup' ? '提货' : '送货' }}运单和车辆</text>
             <MobileField v-if="choices.length > 1" field="appointment-waybill" label="预约运单" :error="waybillError" required>
               <MobileSelect
                 v-model="selectedId" field="appointment-waybill" label="预约运单" placeholder="选择运单…"
@@ -169,7 +169,7 @@ async function submit() {
                 </template>
                 <view class="appointment-facts__row">
                   <text class="driver-copy appointment-facts__label">车牌号</text>
-                  <text class="appointment-facts__value" translate="no">{{ selected.plateNo }}</text>
+                  <text class="appointment-facts__value" translate="no">{{ selected.plateNo || '车牌待确认' }}</text>
                 </view>
                 <view class="appointment-facts__row">
                   <text class="driver-copy appointment-facts__label">入场区域</text>
@@ -216,6 +216,9 @@ async function submit() {
 
 .appointment-facts {
   @include native-layout.grid-flow;
+  padding: 12px;
+  border-radius: var(--mobile-control-radius);
+  background: var(--tms-surface-muted);
   /* #ifndef APP && VUE3-VAPOR */
   grid-template-columns: auto minmax(0, 1fr);
   align-items: baseline;
@@ -225,7 +228,7 @@ async function submit() {
 /* #ifndef APP && VUE3-VAPOR */
 .appointment-facts__row { display: contents; }
 /* #endif */
-.appointment-facts__value { min-width: 0; color: var(--mobile-workspace-ink); font-weight: 650; overflow-wrap: anywhere; }
+.appointment-facts__value { min-width: 0; font-size: var(--mobile-type-name); line-height: 1.5; color: var(--mobile-workspace-ink); font-weight: 650; overflow-wrap: anywhere; }
 
 /* #ifdef APP && VUE3-VAPOR */
 .appointment-facts__row { display: flex; flex-direction: row; align-items: flex-start; margin-bottom: 8px; }

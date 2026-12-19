@@ -30,7 +30,7 @@ const emit = defineEmits<{
 
 const auth = useAuthStore()
 const profile = useProfileStore()
-const state = reactive({ loading: false, uploading: '', submitting: false, error: '' })
+const state = reactive({ loading: false, uploading: '', submitting: false, error: '', submitError: '' })
 const form = reactive({
   signedAt: Date.now(),
   signerName: '',
@@ -70,6 +70,7 @@ watch(
 
 async function load() {
   state.error = ''
+  state.submitError = ''
   const waybill = props.waybill
   if (!waybill) {
     state.error = '运单信息不可用，请关闭后重试'
@@ -128,6 +129,7 @@ function remove(kind: 'receipt' | 'signature', index: number) {
 async function submit() {
   if (!visible.value || !props.waybill || !canSubmit.value) return
 
+  state.submitError = ''
   state.submitting = true
   try {
     await signWaybill(
@@ -142,7 +144,7 @@ async function submit() {
     emit('success')
     visible.value = false
   } catch (error) {
-    showError(error, '签收失败')
+    state.submitError = getUserFacingErrorMessage(error, '签收失败，已保留回单和签字照片，请重试。')
   } finally {
     state.submitting = false
   }
@@ -163,7 +165,7 @@ function showError(error: unknown, fallback: string) {
     v-model="visible"
     title="签收确认"
     close-label="关闭签收确认"
-    :busy="state.submitting"
+    :busy="state.submitting || Boolean(state.uploading)"
     tall
   >
     <view class="signature-sheet__content">
@@ -183,7 +185,7 @@ function showError(error: unknown, fallback: string) {
           <TmsRecordTimeNotice subject="签收时间" />
           <MobileField
             v-model="form.signerName" field="signature-signer" label="签收人"
-            :maxlength="50" required placeholder="请输入实际签收人"
+            :maxlength="50" required :disabled="state.submitting" placeholder="填写实际签收人…"
           />
         </view>
 
@@ -215,7 +217,7 @@ function showError(error: unknown, fallback: string) {
         <view class="signature-sheet__fields">
           <MobileField
             v-model="form.remark" field="signature-remark" label="备注"
-            multiline :maxlength="300" placeholder="可填写货损、少货或现场说明"
+            multiline :maxlength="300" :disabled="state.submitting" placeholder="可填写货损、少货或现场说明…"
           />
         </view>
       </template>
@@ -223,11 +225,12 @@ function showError(error: unknown, fallback: string) {
 
     <template #footer>
       <view class="signature-sheet__footer">
-        <text v-if="!state.loading && !state.error" class="signature-sheet__copy signature-sheet__footer-note" role="status">
+        <text v-if="state.submitError" class="mobile-dock__note mobile-dock__note--error" role="alert">{{ state.submitError }}</text>
+        <text v-else-if="!state.loading && !state.error" class="signature-sheet__copy signature-sheet__footer-note" role="status">
           {{ submitMissing.length ? '还需 ' + submitMissing.join('、') : '签收后还需录入收车时间和里程。' }}
         </text>
         <view class="signature-sheet__controls">
-          <MobileAction class="signature-sheet__action tms-secondary-action" :disabled="state.submitting" @click="visible = false">取消</MobileAction>
+          <MobileAction class="signature-sheet__action tms-secondary-action" :disabled="state.submitting || Boolean(state.uploading)" @click="visible = false">取消</MobileAction>
           <MobileAction
             class="signature-sheet__action signature-sheet__submit tms-primary-action" :disabled="!canSubmit" :aria-busy="state.submitting"
             @click="submit"
@@ -251,16 +254,16 @@ function showError(error: unknown, fallback: string) {
 <style scoped lang="scss">
 @use '@mobile-core/styles/native-layout.scss' as native-layout;
 
-.signature-sheet__section { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.signature-sheet__section { display: flex; align-items: center; justify-content: space-between; @include native-layout.gap(8px); }
 .signature-sheet__content {
   @include native-layout.grid-flow;
-  gap: 12px;
-  padding: 12px max(16px, var(--mobile-safe-right)) 16px max(16px, var(--mobile-safe-left));
+  @include native-layout.gap(12px);
+  @include native-layout.sheet-content-insets(12px, 16px);
 }
 .signature-sheet__fields {
   @include native-layout.grid-flow;
   min-width: 0;
-  gap: 10px;
+  @include native-layout.gap(10px);
   padding: 14px;
   border: 1px solid var(--tms-line-subtle);
   border-radius: 16px;
@@ -278,9 +281,15 @@ function showError(error: unknown, fallback: string) {
 .signature-sheet__footer-note { margin-bottom: 8px; }
 .signature-sheet__submit { margin-left: 8px; }
 /* #endif */
-.signature-sheet__action { display: flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; }
+.signature-sheet__action { display: flex; align-items: center; justify-content: center; @include native-layout.gap(6px); white-space: nowrap; }
 
 /* #ifdef APP && VUE3-VAPOR */
 .signature-sheet__action { flex: 1; }
+/* #endif */
+
+/* #ifdef APP && VUE3-VAPOR */
+.signature-sheet__fields { margin-bottom: 12px; }
+.signature-sheet__section { flex-direction: row; margin-bottom: 10px; }
+.signature-sheet__action { flex-direction: row; }
 /* #endif */
 </style>

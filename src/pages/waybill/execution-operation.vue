@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import MobileWorkspace from '@mobile-core/components/MobileWorkspace.vue'
 import { computed, reactive, ref } from "vue";
-import { onLoad, onUnload } from "@dcloudio/uni-app";
+import { onHide, onLoad, onShow, onUnload } from "@dcloudio/uni-app";
 import { getUserFacingErrorMessage } from "@/api/supabase";
 import {
   completeWaybillExecution,
@@ -24,12 +24,14 @@ import { useProfileStore } from "@/stores/profile";
 import { useWaybillStore } from "@/stores/waybill";
 import { chooseImages } from "@mobile-core/files";
 import { formatDateTime } from "@/utils/format";
+import { returnFromWaybillOperation } from "@/utils/navigation";
 
-const { themeName, screenClass } = usePageTheme();
+const { theme, themeName, screenClass } = usePageTheme();
 const auth = useAuthStore();
 const profile = useProfileStore();
 const waybill = useWaybillStore();
 const id = ref("");
+const returnToWaybill = () => returnFromWaybillOperation(id.value);
 const action = ref<Exclude<ExecutionAction, "signature">>("departure");
 const state = reactive({
   loading: false,
@@ -82,6 +84,14 @@ const odometerError = computed(() => {
   }
   return "";
 });
+const mileageSummary = computed(() => {
+  const departure = executionContext.value?.record?.departureOdometerKm;
+  if (departure == null) return "出车里程未记录";
+  const start = `出车里程 ${departure} 公里`;
+  if (!form.odometerKm.trim() || odometerError.value) return start;
+  const distance = Number((Number(form.odometerKm) - departure).toFixed(3));
+  return `${start} · 本次行驶 ${distance} 公里`;
+});
 const submitMissing = computed(() => {
   const missing: string[] = [];
   if (!form.odometerKm.trim()) missing.push("里程");
@@ -102,10 +112,14 @@ onLoad((query) => {
   action.value = query?.action === "completion" ? "completion" : "departure";
   void load();
 });
-onUnload(() => {
+function stopAutoReturn() {
   pageActive = false;
   if (returnTimer !== undefined) clearTimeout(returnTimer);
-});
+  returnTimer = undefined;
+}
+onShow(() => { pageActive = true; });
+onHide(stopAutoReturn);
+onUnload(stopAutoReturn);
 
 async function load() {
   state.error = "";
@@ -183,7 +197,6 @@ function removePhoto(index: number) {
   form.photoUrls.splice(index, 1);
 }
 
-
 async function submit() {
   if (!canSubmit.value) return;
   const odometer = Number(form.odometerKm);
@@ -217,7 +230,7 @@ async function submit() {
   submission.value = "saved";
   if (!pageActive) return;
   uni.showToast({ title: `${title.value}成功`, icon: "success" });
-  returnTimer = setTimeout(() => uni.navigateBack(), 450);
+  returnTimer = setTimeout(returnToWaybill, 450);
 }
 
 function showError(error: unknown, fallback: string) {
@@ -231,21 +244,21 @@ function showError(error: unknown, fallback: string) {
 
 <template>
   <wd-config-provider :theme="themeName">
-    <MobileWorkspace :container-class="['page driver-page execution-page mobile-workspace--sticky-dock', themeName, screenClass]">
-      <MobileTopBar :title="title" :subtitle="current?.waybillNo" capsule="always" show-back />
+    <MobileWorkspace :workbench-preset="theme.preset" :container-class="['page driver-page execution-page mobile-workspace--sticky-dock', themeName, screenClass]">
+      <MobileTopBar :title="title" :subtitle="current?.waybillNo" capsule="always" show-back :back-action="returnToWaybill" />
       <TmsPageSkeleton
         v-if="state.loading || state.error"
         :label="isDeparture ? '正在加载发车记录…' : '正在加载收车记录…'"
         :error="state.error"
         @retry="load"
       />
-      <view v-else class="driver-content execution-page__content" role="main">
+      <view v-else class="driver-content driver-content--docked execution-page__content" role="main">
         <view v-if="isRepairingReturnArchive" class="driver-card execution-callout mobile-inline-pair mobile-inline-pair--start">
           <view class="mobile-inline-pair__icon" aria-hidden="true"><MobileIcon name="info" size="16px" /></view>
           <text class="execution-callout__copy">这张运单缺少回场档案。提交后将补齐回场记录和车辆里程台账。</text>
         </view>
         <view class="driver-card driver-stack" aria-labelledby="execution-vehicle-title">
-          <text id="execution-vehicle-title" class="section-title" role="heading" aria-level="2">车辆记录</text>
+          <text id="execution-vehicle-title" class="section-title execution-heading" role="heading" aria-level="2">车辆记录</text>
           <MobileField field="execution-time" :label="timeLabel" required>
             <MobilePickerTrigger
               id="execution-time"
@@ -256,7 +269,7 @@ function showError(error: unknown, fallback: string) {
               described-by="execution-time-hint"
               @click="datePickerVisible = true"
             />
-            <text id="execution-time-hint" class="driver-copy">支持补录，请按实际发生时间填写。</text>
+            <text id="execution-time-hint" class="driver-copy execution-hint">支持补录，请按实际发生时间填写。</text>
           </MobileField>
           <MobileField
             v-model="form.odometerKm"
@@ -268,8 +281,8 @@ function showError(error: unknown, fallback: string) {
             :disabled="submissionLocked"
             required
           />
-          <text class="driver-copy">
-            {{ isDeparture ? "回场时用收车里程减去出车里程，计算本次行驶距离。" : "出车里程：" + (executionContext?.record?.departureOdometerKm ?? 0) + " 公里" }}
+          <text class="driver-copy" role="status">
+            {{ isDeparture ? "请填写出发时仪表盘上的累计里程。" : mileageSummary }}
           </text>
         </view>
 
@@ -278,7 +291,7 @@ function showError(error: unknown, fallback: string) {
             <text id="execution-photo-title" class="section-title" role="heading" aria-level="2">{{ photoLabel }}</text>
             <text class="driver-copy">{{ form.photoUrls.length }}/5 张</text>
           </view>
-          <text class="driver-copy">拍摄车辆外观和仪表盘，确保车牌及里程清晰。</text>
+          <text class="driver-copy execution-photo-copy">拍摄车辆外观和仪表盘，确保车牌及里程清晰。</text>
           <MobileEvidence
             :images="form.photoUrls"
             :label="photoLabel"
@@ -305,7 +318,8 @@ function showError(error: unknown, fallback: string) {
 
       <view v-if="!state.loading && !state.error" class="mobile-dock mobile-dock--sticky execution-footer" aria-label="车辆记录提交操作">
         <text v-if="state.submitError" class="mobile-dock__note mobile-dock__note--error" role="alert">{{ state.submitError }}</text>
-        <text v-if="submitMissing.length" class="mobile-dock__note">还需补充：{{ submitMissing.join("、") }}</text>
+        <text v-if="odometerError" class="mobile-dock__note mobile-dock__note--error">请检查仪表盘里程</text>
+        <text v-else-if="submitMissing.length" class="mobile-dock__note">还需补充：{{ submitMissing.join("、") }}</text>
         <MobileAction
           class="mobile-dock__action tms-primary-action"
           :disabled="!canSubmit"
@@ -333,4 +347,10 @@ function showError(error: unknown, fallback: string) {
   font-size: var(--mobile-type-label);
 }
 .execution-callout__copy { min-width: 0; color: var(--tms-text-secondary); }
+
+/* #ifdef APP && VUE3-VAPOR */
+.execution-heading { margin-bottom: 12px; }
+.execution-hint { margin-top: 7px; }
+.execution-photo-copy { margin-top: 8px; margin-bottom: 12px; }
+/* #endif */
 </style>

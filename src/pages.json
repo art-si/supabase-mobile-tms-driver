@@ -75,12 +75,6 @@
       }
     },
     {
-      "path": "pages/mine/assistant",
-      "style": {
-        "navigationStyle": "custom"
-      }
-    },
-    {
       "path": "pages/mine/exception",
       "style": {
         "navigationStyle": "custom",

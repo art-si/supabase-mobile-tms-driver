@@ -8,6 +8,7 @@ import MobileConfirmDialog from '@mobile-core/components/MobileConfirmDialog.vue
 import MobileLogin from '@mobile-core/components/MobileLogin.vue'
 import MobileWorkspaceLogin from '@mobile-core/components/MobileWorkspaceLogin.vue'
 import { workspaceAccount } from '@mobile-core/workspace-account'
+import { driverWorkspaceReturn } from '@/utils/workspace-return'
 import MobileWorkspace from '@mobile-core/components/MobileWorkspace.vue'
 import { isWechatPhoneLoginEnabled, wechatPhoneLoginError } from '@mobile-core/wechat-phone-login'
 import { getUserFacingErrorMessage } from '@/api/supabase'
@@ -15,7 +16,8 @@ import { usePageTheme } from '@/composables/usePageTheme'
 import { useAuthStore } from '@/stores/auth'
 import { useProfileStore } from '@/stores/profile'
 // #ifdef APP-HARMONY
-import { openDriverPrivacyPolicy } from '@/utils/driver-privacy'
+import TmsDriverPrivacy from '@/components/business/TmsDriverPrivacy.vue'
+const privacyVisible = ref(false)
 // #endif
 
 const brandBase = brandAsset('')
@@ -24,6 +26,7 @@ const { theme, themeName, screenClass } = usePageTheme()
 const accountHelpVisible = ref(false)
 const auth = useAuthStore()
 const fromWorkspace = workspaceAccount()
+const returnToWorkspace = driverWorkspaceReturn()
 const profile = useProfileStore()
 
 const brand = {
@@ -65,7 +68,7 @@ function explainError(error: unknown, channel?: 'phone') {
 </script>
 
 <template>
-  <MobileWorkspace :container-class="['mobile-page', 'driver-page', 'mobile-workbench-auth', themeName, screenClass]" scroll-body-id="driver-login-body" protect-weixin-capsule>
+  <MobileWorkspace :workbench-preset="theme.preset" :container-class="['mobile-page', 'driver-page', 'mobile-workbench-auth', themeName, screenClass]" scroll-body-id="driver-login-body" protect-weixin-capsule>
     <MobileWorkspaceLogin v-if="fromWorkspace" name="司机端" :mark="brandBase + 'driver-mark.png'" :enter="auth.enterFromWorkspace" @success="openHome" />
     <MobileLogin v-else
       :theme-name="themeName"
@@ -89,8 +92,11 @@ function explainError(error: unknown, channel?: 'phone') {
           <MobileAction variant="link" @click="accountHelpVisible = true">
             <text class="driver-login-links__label">如何开通账号？</text>
           </MobileAction>
+          <MobileAction v-if="returnToWorkspace" variant="link" @click="returnToWorkspace">
+            <text class="driver-login-links__label">返回工作台</text>
+          </MobileAction>
           <!-- #ifdef APP-HARMONY -->
-          <MobileAction variant="link" @click="openDriverPrivacyPolicy">
+          <MobileAction variant="link" @click="privacyVisible = true">
             <text class="driver-login-links__label">隐私政策</text>
           </MobileAction>
           <!-- #endif -->
@@ -100,6 +106,9 @@ function explainError(error: unknown, channel?: 'phone') {
           confirm-text="知道了" :show-cancel="false" :destructive="false" />
       </template>
     </MobileLogin>
+    <!-- #ifdef APP-HARMONY -->
+    <TmsDriverPrivacy v-model="privacyVisible" />
+    <!-- #endif -->
   </MobileWorkspace>
 </template>
 
@@ -114,3 +123,14 @@ function explainError(error: unknown, channel?: 'phone') {
 }
 .driver-login-links__label { font-size: var(--mobile-type-label); color: var(--mobile-workspace-accent); }
 </style>
+
+<!-- #ifdef MP-WEIXIN -->
+<style>
+/* Keep account help beside the form. Give the phone action only the space left above the safe area. */
+.login-page.login-page--workbench .login-page__phone-wrap {
+  order: 1;
+  margin-top: auto;
+  padding-top: var(--mobile-space-6);
+}
+</style>
+<!-- #endif -->

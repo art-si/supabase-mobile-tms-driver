@@ -4,6 +4,7 @@ import { computed, reactive, ref } from "vue";
 import { onHide, onLoad, onShow, onUnload } from "@dcloudio/uni-app";
 import { getUserFacingErrorMessage } from "@/api/supabase";
 import MobileAction from "@mobile-core/components/MobileAction.vue";
+import MobileMetricGrid from "@mobile-core/components/MobileMetricGrid.vue";
 import MobileInlineLabel from "@mobile-core/components/MobileInlineLabel.vue";
 import MobileLocationFeedback from "@mobile-core/components/MobileLocationFeedback.vue";
 import MobileEvidence from "@mobile-core/components/MobileEvidence.vue";
@@ -34,7 +35,8 @@ import { useProfileStore } from "@/stores/profile";
 import { useWaybillStore } from "@/stores/waybill";
 import { chooseImages } from "@mobile-core/files";
 import { LocationPermissionError } from "@mobile-core/location";
-import { formatDateTime } from "@/utils/format";
+import { cargoMeasurements, formatDateTime } from "@/utils/format";
+import { returnFromWaybillOperation } from "@/utils/navigation";
 import {
   calculateDistanceMeters,
   getCurrentGcj02Location,
@@ -51,11 +53,12 @@ interface OperationForm {
   remark: string;
 }
 
-const { themeName, screenClass } = usePageTheme();
+const { theme, themeName, screenClass } = usePageTheme();
 const waybillStore = useWaybillStore();
 const auth = useAuthStore();
 const profile = useProfileStore();
 const id = ref("");
+const returnToWaybill = () => returnFromWaybillOperation(id.value);
 const operationType = ref<CargoOperationType>("loading");
 const checkinOnly = ref(false);
 const context = ref<CargoOperationContext | null>(null);
@@ -68,6 +71,7 @@ const state = reactive({
   uploading: "",
   error: "",
   checkInError: "",
+  submitError: "",
   locationPermissionDenied: false,
 });
 const form = reactive<OperationForm>({
@@ -90,8 +94,8 @@ const pageTitle = computed(() =>
 const address = computed(() => {
   if (!current.value) return "--";
   return operationType.value === "loading"
-    ? current.value.shipperAddress
-    : current.value.receiverAddress;
+    ? current.value.senderAddress || current.value.shipperAddress || current.value.fromStationName || "装货地址待确认"
+    : current.value.receiverAddress || current.value.toStationName || "卸货地址待确认";
 });
 const isCompleted = computed(
   () => context.value?.operation?.operationStatus === "completed",
@@ -241,6 +245,7 @@ const outsideReasonError = ref("");
 let pendingOutsideReason: { resolve: (reason: string) => void; reject: (reason: Error) => void } | undefined;
 let checkInActive = true;
 let checkInRevision = 0;
+let returnTimer: ReturnType<typeof setTimeout> | undefined;
 
 function requestOutsideReason(distance: number): Promise<string> {
   if (!checkInActive || pendingOutsideReason) return Promise.reject(new Error("已取消打卡"));
@@ -274,6 +279,7 @@ function submitOutsideReason() {
 
 function leaveCheckIn() {
   checkInActive = false;
+  if (returnTimer !== undefined) clearTimeout(returnTimer);
   checkInRevision += 1;
   settleOutsideReason();
 }
@@ -294,8 +300,11 @@ async function resolveOutsideReason(location: CargoOperationLocation) {
 }
 
 async function tryAutomaticCheckIn() {
+  if (!checkInActive) return;
+  const revision = checkInRevision;
   try {
     const location = await getCurrentGcj02Location(address.value);
+    if (!checkInActive || revision !== checkInRevision) return;
     const distance = distanceMeters(location);
     if (distance === null || !context.value || distance > context.value.radiusM)
       return;
@@ -307,7 +316,7 @@ async function tryAutomaticCheckIn() {
       null,
       true,
     );
-    if (checkinOnly.value) {
+    if (checkinOnly.value && checkInActive && revision === checkInRevision) {
       uni.showToast({ title: `已自动${title.value}打卡`, icon: "success" });
     }
   } catch (error) {
@@ -344,9 +353,9 @@ async function handleCheckIn() {
       location,
       reason,
     );
-    if (checkinOnly.value) {
+    if (checkinOnly.value && checkInActive && revision === checkInRevision) {
       uni.showToast({ title: `${title.value}打卡成功`, icon: "success" });
-      setTimeout(() => uni.navigateBack(), 450);
+      returnTimer = setTimeout(returnToWaybill, 450);
     }
   } catch (error) {
     setCheckInError(error);
@@ -434,7 +443,9 @@ async function analyzeWeighbridgeTicket() {
 async function submit() {
   const weights = formValidation.value.weights;
   if (!canSubmit.value || !weights || isCompleted.value) return;
+  state.submitError = "";
   state.submitting = true;
+  const revision = checkInRevision;
   try {
     context.value = await completeCargoOperation(
       auth.token,
@@ -449,10 +460,11 @@ async function submit() {
         remark: form.remark.trim() || null,
       },
     );
+    if (!checkInActive || revision !== checkInRevision) return;
     uni.showToast({ title: `${title.value}信息已提交`, icon: "success" });
-    setTimeout(() => uni.navigateBack(), 650);
+    returnTimer = setTimeout(returnToWaybill, 650);
   } catch (error) {
-    showError(error, "提交失败");
+    state.submitError = getUserFacingErrorMessage(error, "提交失败，已保留填写内容，请重试。");
   } finally {
     state.submitting = false;
   }
@@ -465,8 +477,8 @@ function showError(error: unknown, fallback: string) {
 
 <template>
   <wd-config-provider :theme="themeName">
-    <MobileWorkspace :container-class="['page driver-page operation-page', themeName, screenClass]">
-      <MobileTopBar :title="pageTitle" capsule="always" show-back />
+    <MobileWorkspace :workbench-preset="theme.preset" :container-class="['page driver-page operation-page mobile-workspace--sticky-dock', themeName, screenClass]">
+      <MobileTopBar :title="pageTitle" capsule="always" show-back :back-action="returnToWaybill" />
       <TmsPageSkeleton
         v-if="state.loading || state.error"
         :label="'正在加载' + title + '规则与现场资料…'"
@@ -476,14 +488,13 @@ function showError(error: unknown, fallback: string) {
 
       <view
         v-else-if="context"
-        class="driver-content operation-page__content"
-        :class="{ 'mobile-content-with-dock': context.operation && !isCompleted && !checkinOnly }"
+        class="driver-content driver-content--docked operation-page__content"
         role="main"
       >
         <view class="driver-card driver-stack" aria-labelledby="cargo-checkin-title">
           <view class="cargo-checkin">
             <view class="cargo-checkin__icon mobile-icon-box" :class="{ 'cargo-checkin__icon--done': context.operation }">
-              <MobileIcon :name="context.operation ? 'check' : 'location'" size="21px" />
+              <MobileIcon :name="context.operation ? 'check' : 'location'" size="21px" tone="accent" />
             </view>
             <view class="cargo-checkin__heading">
               <text id="cargo-checkin-title" class="section-title" role="heading" aria-level="2">
@@ -548,49 +559,49 @@ function showError(error: unknown, fallback: string) {
         <template v-if="!checkinOnly && context.operation">
           <view class="driver-card driver-stack" aria-labelledby="cargo-weight-title">
             <text id="cargo-weight-title" class="section-title" role="heading" aria-level="2">{{ title }}重量</text>
-            <MobileField
-              v-model="form.weightTon"
-              field="cargo-net-weight"
-              :label="title + '净重（吨）'"
-              inputmode="decimal"
-              placeholder="例如 12.5…"
-              :error="isCompleted ? '' : formValidation.errors.net"
-              :readonly="isCompleted"
-              :disabled="state.submitting"
-              required
-            />
-            <view class="cargo-weight-grid">
+            <MobileMetricGrid v-if="isCompleted" :items="cargoMeasurements(context.operation)" />
+            <template v-else>
               <MobileField
-                class="mobile-form-pair__cell"
-                v-model="form.grossWeightTon"
-                field="cargo-gross-weight"
-                label="毛重（吨）"
+                v-model="form.weightTon"
+                field="cargo-net-weight"
+                :label="title + '净重（吨）'"
                 inputmode="decimal"
-                placeholder="选填"
-                :error="isCompleted ? '' : formValidation.errors.gross"
-                :readonly="isCompleted"
+                placeholder="例如 12.5…"
+                :error="formValidation.errors.net"
                 :disabled="state.submitting"
+                required
               />
-              <MobileField
-                class="mobile-form-pair__cell"
-                v-model="form.tareWeightTon"
-                field="cargo-tare-weight"
-                label="皮重（吨）"
-                inputmode="decimal"
-                placeholder="选填"
-                :error="isCompleted ? '' : formValidation.errors.tare"
-                :readonly="isCompleted"
-                :disabled="state.submitting"
-              />
-            </view>
-            <text v-if="calculatedNetWeight !== null" class="driver-copy">毛重减皮重：{{ calculatedNetWeight }} 吨</text>
+              <view class="cargo-weight-grid">
+                <MobileField
+                  class="mobile-form-pair__cell"
+                  v-model="form.grossWeightTon"
+                  field="cargo-gross-weight"
+                  label="毛重（吨）"
+                  inputmode="decimal"
+                  placeholder="选填"
+                  :error="formValidation.errors.gross"
+                  :disabled="state.submitting"
+                />
+                <MobileField
+                  class="mobile-form-pair__cell"
+                  v-model="form.tareWeightTon"
+                  field="cargo-tare-weight"
+                  label="皮重（吨）"
+                  inputmode="decimal"
+                  placeholder="选填"
+                  :error="formValidation.errors.tare"
+                  :disabled="state.submitting"
+                />
+              </view>
+              <text v-if="calculatedNetWeight !== null" class="driver-copy">毛重减皮重：{{ calculatedNetWeight }} 吨</text>
+            </template>
             <text v-if="weightDifferenceWarning" class="cargo-weight-warning" role="status">{{ weightDifferenceWarning }}</text>
           </view>
 
           <view class="driver-card driver-stack" aria-labelledby="cargo-photo-title">
             <view class="driver-heading">
               <text id="cargo-photo-title" class="section-title" role="heading" aria-level="2">{{ title }}照片</text>
-              <text class="driver-copy">{{ form.photoUrls.length }}/5 张</text>
+              <text class="driver-copy">{{ form.photoUrls.length }}{{ isCompleted ? '' : '/5' }} 张</text>
             </view>
             <text v-if="!isCompleted" class="driver-copy">拍摄车辆、货物与现场，确保车牌清晰。</text>
             <MobileEvidence
@@ -609,7 +620,7 @@ function showError(error: unknown, fallback: string) {
           <view class="driver-card driver-stack" aria-labelledby="cargo-ticket-title">
             <view class="driver-heading">
               <text id="cargo-ticket-title" class="section-title" role="heading" aria-level="2">{{ title }}磅单</text>
-              <text class="driver-copy">{{ form.weighbridgeTicketUrls.length }}/3 张</text>
+              <text class="driver-copy">{{ form.weighbridgeTicketUrls.length }}{{ isCompleted ? '' : '/3' }} 张</text>
             </view>
             <text v-if="!isCompleted" class="driver-copy">拍摄完整磅单，确保重量、日期和单号清晰。</text>
             <MobileEvidence
@@ -647,13 +658,16 @@ function showError(error: unknown, fallback: string) {
             </view>
           </view>
 
-          <view class="driver-card">
+          <view v-if="isCompleted && form.remark" class="driver-card driver-stack">
+            <text class="section-title" role="heading" aria-level="2">现场备注</text>
+            <text class="driver-copy">{{ form.remark }}</text>
+          </view>
+          <view v-else-if="!isCompleted" class="driver-card">
             <MobileField
               v-model="form.remark"
               field="cargo-remark"
               label="现场备注"
               :maxlength="300"
-              :readonly="isCompleted"
               :disabled="state.submitting"
               placeholder="选填，可注明货损或磅差…"
               multiline
@@ -664,9 +678,10 @@ function showError(error: unknown, fallback: string) {
 
       <view
         v-if="context?.operation && !isCompleted && !checkinOnly && !state.loading && !state.error"
-        class="mobile-dock operation-footer"
+        class="mobile-dock mobile-dock--sticky operation-footer"
         aria-label="装卸货提交操作"
       >
+        <text v-if="state.submitError" class="mobile-dock__note mobile-dock__note--error" role="alert">{{ state.submitError }}</text>
         <text v-if="formValidation.hint" class="mobile-dock__note">{{ formValidation.hint }}</text>
         <MobileAction
           class="mobile-dock__action tms-primary-action"
@@ -697,7 +712,7 @@ function showError(error: unknown, fallback: string) {
 @use '@mobile-core/styles/native-layout.scss' as native-layout;
 
 @use '@mobile-core/styles/form';
-.cargo-checkin { display: flex; flex-wrap: wrap; min-width: 0; align-items: center; gap: var(--mobile-space-2); }
+.cargo-checkin { display: flex; flex-wrap: wrap; min-width: 0; align-items: center; @include native-layout.gap(var(--mobile-space-2)); }
 .cargo-checkin__icon {
   width: 40px;
   height: 40px;
@@ -706,12 +721,12 @@ function showError(error: unknown, fallback: string) {
   background: var(--tms-primary-soft);
 }
 .cargo-checkin__icon--done { color: var(--tms-green-strong); background: var(--tms-green-soft); }
-.cargo-checkin__heading { flex: 1 1 auto; min-width: 0; @include native-layout.grid-flow; gap: 2px; }
+.cargo-checkin__heading { flex: 1 1 auto; min-width: 0; @include native-layout.grid-flow; @include native-layout.gap(2px); }
 .cargo-checkin__address { color: var(--mobile-workspace-ink); font-size: var(--mobile-type-body); line-height: 1.45; overflow-wrap: anywhere; }
 .cargo-checkin__detail,
-.cargo-policy { @include native-layout.grid-flow; gap: 8px; }
-.cargo-checkin__facts { display: flex; flex-wrap: wrap; gap: 10px 20px; font-size: var(--mobile-type-name); font-weight: 650; font-variant-numeric: tabular-nums; }
-.cargo-checkin__fact { @include native-layout.grid-flow; gap: 2px; }
+.cargo-policy { @include native-layout.grid-flow; @include native-layout.gap(8px); }
+.cargo-checkin__facts { display: flex; flex-wrap: wrap; @include native-layout.gap(10px 20px); font-size: var(--mobile-type-name); font-weight: 650; font-variant-numeric: tabular-nums; }
+.cargo-checkin__fact { @include native-layout.grid-flow; @include native-layout.gap(2px); }
 .cargo-checkin__fact-value { color: var(--mobile-workspace-ink, #172033); }
 .cargo-checkin__facts .driver-copy { font-weight: 400; }
 .cargo-policy, .cargo-ocr { padding-top: 10px; border-top: 1px solid var(--mobile-workspace-line); }
@@ -719,7 +734,7 @@ function showError(error: unknown, fallback: string) {
 .cargo-locked { --mobile-inline-pair-gap: 8px; --mobile-inline-pair-leading: 1.55; display: flex; }
 .cargo-weight-grid { @include form.field-grid; }
 .cargo-weight-warning { color: var(--tms-orange-strong); font-size: var(--mobile-type-label); line-height: 1.5; overflow-wrap: anywhere; }
-.cargo-ocr { @include native-layout.grid-flow; gap: 8px; }
+.cargo-ocr { @include native-layout.grid-flow; @include native-layout.gap(8px); }
 .cargo-ocr__raw {
   display: block;
   padding: 10px 12px;
@@ -734,5 +749,13 @@ function showError(error: unknown, fallback: string) {
 
 /* #ifdef APP && VUE3-VAPOR */
 .cargo-checkin__fact { margin-right: 16px; margin-bottom: 6px; }
+/* #endif */
+
+/* #ifdef APP && VUE3-VAPOR */
+.cargo-checkin__heading { flex: 1; margin-left: 8px; }
+.cargo-checkin__address, .cargo-checkin__detail { margin-top: 12px; }
+.cargo-checkin__facts { margin-top: 8px; }
+.cargo-checkin__fact-value { margin-top: 2px; }
+.cargo-ocr__title, .cargo-policy__title { margin-bottom: 8px; }
 /* #endif */
 </style>

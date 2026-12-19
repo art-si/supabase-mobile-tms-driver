@@ -16,9 +16,9 @@ import type { CargoOperationRecord, CargoOperationType, Waybill } from '@/api/ty
 import { usePageTheme } from '@/composables/usePageTheme'
 import { useAuthStore } from '@/stores/auth'
 import { useWaybillStore } from '@/stores/waybill'
-import { formatDateTime } from '@/utils/format'
+import { cargoMeasurements, formatDateTime } from '@/utils/format'
 
-const { themeName, screenClass } = usePageTheme()
+const { theme, themeName, screenClass } = usePageTheme()
 const auth = useAuthStore()
 const waybillStore = useWaybillStore()
 const stops = [{ type: 'loading', name: '装货' }, { type: 'unloading', name: '卸货' }] as const
@@ -35,6 +35,14 @@ const sections = computed(() => stops.map(stop => ({
   failure: failed.value[stop.type],
   pending: Boolean(pending.value[stop.type]),
 })))
+
+const netDifference = computed(() => {
+  const { loading, unloading } = records.value
+  if (loading?.operationStatus !== 'completed' || unloading?.operationStatus !== 'completed' ||
+      loading.weightTon == null || unloading.weightTon == null) return ''
+  const difference = Number((unloading.weightTon - loading.weightTon).toFixed(3))
+  return difference === 0 ? '装卸净重一致' : `卸货净重比装货${difference > 0 ? '多' : '少'} ${Math.abs(difference)} 吨`
+})
 
 onLoad(query => {
   id.value = String(query?.id || '')
@@ -79,26 +87,19 @@ function retrySection(type: CargoOperationType) {
   if (waybill.value && failed.value[type]) void loadSection(waybill.value.id, type)
 }
 
-function measurements(record: CargoOperationRecord) {
-  return [
-    { label: '毛重', value: record.grossWeightTon ?? '—', unit: record.grossWeightTon == null ? undefined : '吨' },
-    { label: '皮重', value: record.tareWeightTon ?? '—', unit: record.tareWeightTon == null ? undefined : '吨' },
-    { label: '净重', value: record.weightTon ?? '—', unit: record.weightTon == null ? undefined : '吨' },
-  ]
-}
-
 </script>
 
 <template>
   <wd-config-provider :theme="themeName">
-    <MobileWorkspace :container-class="['page driver-page', screenClass]">
+    <MobileWorkspace :workbench-preset="theme.preset" :container-class="['page driver-page', screenClass]">
       <MobileTopBar title="过磅记录" show-back capsule="always" back-fallback="/pages/waybill/index?service=weighbridge" />
       <view class="driver-content" role="main">
         <TmsPageSkeleton v-if="!waybill" label="正在同步过磅记录…" :error="error" @retry="load" />
         <template v-else>
           <view class="driver-card driver-stack">
-            <text class="driver-copy" translate="no">运单 {{ waybill.waybillNo || '待登记' }}</text>
+            <text class="driver-copy weighbridge-waybill" translate="no">运单 {{ waybill.waybillNo || '待登记' }}</text>
             <MobileRoute :origin="waybill.originCity || '装货地待确认'" :destination="waybill.destinationCity || '卸货地待确认'" />
+            <MobileInlineLabel v-if="netDifference" class="weighbridge-difference" icon="box" :label="netDifference" icon-size="16px" />
           </view>
 
           <view v-for="stop in sections" :key="stop.type" class="driver-card driver-stack" :aria-busy="stop.pending">
@@ -117,12 +118,12 @@ function measurements(record: CargoOperationRecord) {
                 :disabled="stop.pending"
                 @click="retrySection(stop.type)"
               >
-                <MobileInlineLabel icon="refresh" :icon-size="16" :label="stop.pending ? '重试中…' : '重试'" />
+                <MobileInlineLabel icon="refresh" label-tone="accent" :icon-size="16" :label="stop.pending ? '重试中…' : '重试'" />
               </MobileAction>
             </view>
             <template v-if="stop.record">
-              <MobileMetricGrid :items="measurements(stop.record)" />
-              <text v-if="stop.record.completedAt" class="driver-copy">资料提交于 {{ formatDateTime(stop.record.completedAt) }}</text>
+              <MobileMetricGrid :items="cargoMeasurements(stop.record)" />
+              <text v-if="stop.record.completedAt" class="driver-copy weighbridge-submitted">资料提交于 {{ formatDateTime(stop.record.completedAt) }}</text>
               <MobileEvidence v-if="stop.record.weighbridgeTicketUrls.length" :images="stop.record.weighbridgeTicketUrls" :label="`${stop.name}磅单`" readonly />
               <text v-else class="driver-copy">暂无{{ stop.name }}磅单，作业资料提交后会显示在这里。</text>
             </template>
@@ -136,13 +137,23 @@ function measurements(record: CargoOperationRecord) {
 </template>
 
 <style scoped lang="scss">
+@use '@mobile-core/styles/native-layout.scss' as native-layout;
+
 .weighbridge-section__head { flex-wrap: wrap; }
 .weighbridge-recovery {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 8px;
+  @include native-layout.gap(4px 8px);
 }
 .weighbridge-recovery__message { flex: 1 1 9rem; overflow-wrap: anywhere; }
 .weighbridge-recovery__action { flex: 0 0 auto; min-width: 44px; min-height: 44px; }
+
+/* #ifdef APP && VUE3-VAPOR */
+.weighbridge-waybill { margin-bottom: 12px; }
+.weighbridge-difference { margin-top: 12px; }
+.weighbridge-section__head { margin-bottom: 4px; }
+.weighbridge-submitted { margin-top: 12px; margin-bottom: 12px; }
+.weighbridge-recovery { margin-top: 4px; }
+/* #endif */
 </style>

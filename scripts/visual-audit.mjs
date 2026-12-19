@@ -1,7 +1,7 @@
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { chromium } from 'playwright'
-import { fixtureAccount, fixturePassword, useAuditFixture } from './audit-fixture.mjs'
+import { auditWaybills, fixtureMode, fixtureAccount, fixturePassword, useAuditFixture } from './audit-fixture.mjs'
 
 const account = fixtureAccount || process.env.TMS_AUDIT_ACCOUNT || process.argv[2]
 const password = fixturePassword || process.env.TMS_AUDIT_PASSWORD || process.argv[3]
@@ -11,6 +11,7 @@ const requestedWaybillId = process.env.TMS_AUDIT_WAYBILL_ID || ''
 const output = resolve(process.env.TMS_AUDIT_OUTPUT || 'artifacts/visual-audit')
 const base = process.env.TMS_AUDIT_BASE || 'http://127.0.0.1:5173/'
 const only = process.env.TMS_AUDIT_ONLY || process.argv[4]
+const auditParity = fixtureMode && process.env.TMS_AUDIT_PARITY === '1'
 const auditAlignment = process.env.TMS_AUDIT_ALIGNMENT === '1'
 const selectedPages = new Set(only?.split(',') || [])
 const wantsPage = name => !only || only === 'all' || selectedPages.has(name)
@@ -27,6 +28,7 @@ const context = await browser.newContext({
   viewport: { width, height },
   deviceScaleFactor: 1,
   isMobile: true,
+  timezoneId: 'Asia/Shanghai',
   hasTouch: true,
   colorScheme: process.env.TMS_AUDIT_SCHEME === 'dark' ? 'dark' : 'light',
   reducedMotion: 'reduce',
@@ -55,7 +57,6 @@ const readySelectors = {
   vehicle: '.vehicle-card, .mobile-empty',
   mine: '.mine-page__content',
   settings: '.settings-page__content',
-  assistant: '.mobile-conversation, textarea',
   exception: '.exception-actions, .driver-content .driver-card, .mobile-empty, .mobile-load-error',
   appointments: '.appointment-action__heading, .mobile-load-error',
   'appointment-apply': '.appointment-facts, .mobile-empty, .driver-content .driver-card, .mobile-load-error',
@@ -109,12 +110,22 @@ async function capture(name, path) {
     await page.getByRole('button', { name: '修改并重新提交', exact: true }).click()
     await page.getByRole('dialog', { name: '修改费用上报' }).waitFor()
   }
+  const rootSize = Number(process.env.TMS_AUDIT_ROOT_PX)
+  if (rootSize > 0) await page.addStyleTag({ content: `html { font-size: ${rootSize}px !important }` })
   await page.waitForTimeout(350)
   await page.evaluate(() => document.fonts?.ready)
 
   const topImage = join(output, `${width}-${name}-top.png`)
   await page.screenshot({ path: topImage })
 
+  // Native text nodes report their own bounds, not the outer button box.
+  const textBounds = auditParity ? await page.locator('uni-text').evaluateAll(nodes =>
+    nodes.flatMap(node => {
+      const text = node.textContent.trim()
+      if (!text || node.querySelector('uni-text') || getComputedStyle(node).visibility === 'hidden') return []
+      const { x, y, width, height } = node.getBoundingClientRect()
+      return width && height && y < innerHeight && y + height > 0 ? [[text, x, y, width, height]] : []
+    })) : undefined
   const layout = await page.evaluate(() => ({
     viewportWidth: window.innerWidth,
     documentWidth: document.documentElement.scrollWidth,
@@ -127,6 +138,27 @@ async function capture(name, path) {
         scrollHeight: element.scrollHeight,
         clientHeight: element.clientHeight,
       })),
+  }))
+  // Include icon-only actions, tabs, and fields. Keep geometry in CSS pixels
+  // so mobile emulators can be compared at their own logical viewport.
+  const controls = await page.locator([
+    '.mobile-action', '[role="button"]', '[role="tab"]', '[role="link"]',
+    '[role="radio"]', '[role="checkbox"]', 'input', 'textarea', '.top-bar__title',
+  ].join(',')).evaluateAll(elements => elements.flatMap(element => {
+    const rect = element.getBoundingClientRect()
+    const style = getComputedStyle(element)
+    if (!rect.width || !rect.height || style.visibility === 'hidden') return []
+    return [{
+      label: element.getAttribute('aria-label') || element.getAttribute('placeholder') ||
+        (element.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 70),
+      role: element.getAttribute('role') || element.tagName.toLowerCase(),
+      className: element.className,
+      x: rect.left, top: rect.top, width: rect.width, height: rect.height,
+      radius: style.borderTopLeftRadius, color: style.color, fill: style.backgroundColor,
+      size: style.fontSize, weight: style.fontWeight, lineHeight: style.lineHeight,
+      disabled: element.matches(':disabled,[aria-disabled="true"]'),
+      selected: element.matches('[aria-selected="true"],[aria-checked="true"],[aria-current="page"]'),
+    }]
   }))
   const buttons = await page.locator('uni-button, button, [role="button"]').evaluateAll(elements =>
     elements.map(element => ({
@@ -209,7 +241,10 @@ async function capture(name, path) {
   })) : undefined
 
   await page.mouse.move(Math.round(width / 2), Math.round(height * 0.65))
-  await page.mouse.wheel(0, 1800)
+  await page.mouse.wheel(0, 12000)
+  // An infinite list may have just appended its final batch.
+  await page.waitForTimeout(160)
+  await page.mouse.wheel(0, 12000)
   await page.waitForTimeout(300)
   const bottomImage = join(output, `${width}-${name}-bottom.png`)
   await page.screenshot({ path: bottomImage })
@@ -223,7 +258,7 @@ async function capture(name, path) {
     settledVehicleLabels = await page.locator('.vehicle-specs .mobile-row').allTextContents()
   }
 
-  results.push({ name, url: page.url(), layout, buttons, evidence, alignment, touchTargets, topImage, bottomImage, settledImage, settledVehicleLabels })
+  results.push({ name, url: page.url(), layout, controls, textBounds, buttons, evidence, alignment, touchTargets, topImage, bottomImage, settledImage, settledVehicleLabels })
   console.log(`${name}: ${layout.documentWidth}/${layout.viewportWidth}px, ${buttons.length} buttons`)
 }
 
@@ -261,11 +296,27 @@ try {
     ['vehicle', '/pages/vehicle/index'],
     ['mine', '/pages/mine/index'],
     ['settings', '/pages/settings/index'],
-    ['assistant', '/pages/mine/assistant'],
     ['exception', '/pages/mine/exception'],
     ['appointments', '/pages/appointment/index?kind=pickup'],
     ['appointment-apply', '/pages/appointment/apply?kind=pickup'],
   ]
+
+  if (auditParity) {
+    Object.assign(readySelectors, {
+      delivery: readySelectors.appointments,
+      applyDelivery: readySelectors['appointment-apply'],
+      pending: readySelectors.detail, completed: readySelectors.detail,
+      'expense-list': readySelectors.waybill, 'weighbridge-list': readySelectors.waybill,
+    })
+    routes.push(
+      ['delivery', '/pages/appointment/index?kind=delivery'],
+      ['applyDelivery', '/pages/appointment/apply?kind=delivery'],
+      ['pending', '/pages/waybill/detail?id=' + auditWaybills.pending],
+      ['completed', '/pages/waybill/detail?id=' + auditWaybills.completed],
+      ['expense-list', '/pages/waybill/index?service=expense'],
+      ['weighbridge-list', '/pages/waybill/index?service=weighbridge'],
+    )
+  }
 
   for (const [name, path] of routes) {
     if (name === 'expense-edit' && !selectedPages.has(name)) continue

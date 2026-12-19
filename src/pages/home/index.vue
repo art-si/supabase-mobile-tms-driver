@@ -4,39 +4,27 @@ import MobileEmptyState from '@mobile-core/components/MobileEmptyState.vue'
 import { computed, ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import TmsBottomNav from '@/components/business/TmsBottomNav.vue'
-import MobileIcon from '@mobile-core/components/MobileIcon.vue'
+import TmsVehicleSummary from '@/components/business/TmsVehicleSummary.vue'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
 import MobileInlineLabel from '@mobile-core/components/MobileInlineLabel.vue'
 import MobileLoadError from '@mobile-core/components/MobileLoadError.vue'
 import MobileSectionHeading from '@mobile-core/components/MobileSectionHeading.vue'
 import MobileTopBar from '@mobile-core/components/MobileTopBar.vue'
-import MobileUsageGuide from '@mobile-core/components/MobileUsageGuide.vue'
-import { driverGuide } from '../../usage-guide'
+import { driverWorkspaceReturn } from '@/utils/workspace-return'
 import MobileBottomSheet from '@mobile-core/components/MobileBottomSheet.vue'
-import MobileWorkspaceReturn from '@mobile-core/components/MobileWorkspaceReturn.vue'
 import TmsPageSkeleton from '@mobile-core/components/TmsPageSkeleton.vue'
 import TmsRouteCard from '@/components/business/TmsRouteCard.vue'
 import { useProfileStore } from '@/stores/profile'
 import { useWaybillStore } from '@/stores/waybill'
-import { useDictionaryStore } from '@/stores/dictionary'
-import { formatVehicleLoad } from '@/utils/format'
 import type { Waybill } from '@/api/types'
 import { getUserFacingErrorMessage } from '@/api/supabase'
 import { usePageTheme } from '@/composables/usePageTheme'
 
-const { themeName, screenClass } = usePageTheme()
+const { theme, themeName, screenClass } = usePageTheme()
 const profile = useProfileStore()
 const waybill = useWaybillStore()
-const dictionary = useDictionaryStore()
-const workspaceOrigin = import.meta.env.VITE_MOBILE_WORKSPACE_ORIGIN || ''
-const workspaceReturnUrl = import.meta.env.VITE_MOBILE_WORKSPACE_RETURN_URL || undefined
+const returnToWorkspace = driverWorkspaceReturn()
 const actionsOpen = ref(false)
-const guideOpen = ref(false)
-const guide = driverGuide
-function openGuide() {
-  actionsOpen.value = false
-  guideOpen.value = true
-}
 const refreshing = ref(false)
 const initialized = ref(false)
 const loadedTask = ref(false)
@@ -45,8 +33,7 @@ const task = ref<Waybill | null>(null)
 const list = ref<Waybill[]>([])
 
 const driver = computed(() => profile.driver)
-const vehicle = computed(() => profile.vehicle)
-const carrier = computed(() => profile.carrier)
+const driverIdentity = computed(() => [driver.value?.driverName, profile.carrier?.companyName].filter(Boolean).join(' · '))
 const todoList = computed(() => {
   const candidates = list.value.filter((item) => item.id !== task.value?.id)
   const pending = candidates.filter((item) => item.status === 'pending')
@@ -55,16 +42,6 @@ const todoList = computed(() => {
   )
   return [...pending, ...supplements].slice(0, 3)
 })
-const vehicleStatusLabel = computed(() =>
-  dictionary.findLabel('vehicleOperationStatus', vehicle.value?.operationStatus) || '状态待同步'
-)
-const vehicleModelSummary = computed(() => {
-  const model = dictionary.findLabel('vehicleType', vehicle.value?.vehicleType) || vehicle.value?.brandModel
-  const load = vehicle.value?.approvedLoadMass
-  const loadLabel = load === undefined || load === null ? '载重待同步' : `载重 ${formatVehicleLoad(load)}`
-  return [model, loadLabel].filter(Boolean).join(' · ')
-})
-
 const archived = computed(() => task.value?.status === 'completed' || task.value?.status === 'cancelled')
 const taskAction = computed(() => {
   if (!task.value) return null
@@ -119,10 +96,6 @@ function openSettings() {
   uni.navigateTo({ url: '/pages/settings/index' })
 }
 
-function openVehicle() {
-  uni.reLaunch({ url: '/pages/vehicle/index' })
-}
-
 function handleTaskAction() {
   if (taskAction.value) uni.navigateTo({ url: taskAction.value.url })
 }
@@ -130,12 +103,13 @@ function handleTaskAction() {
 
 <template>
   <wd-config-provider :theme="themeName">
-    <MobileWorkspace :container-class="['page driver-page', screenClass]" scroll-body-id="driver-home-body"
+    <MobileWorkspace :workbench-preset="theme.preset" :container-class="['page driver-page', screenClass]" scroll-body-id="driver-home-body"
       reserve-bottom-nav protect-weixin-capsule refreshable :refreshing="refreshing"
-      :refresh-disabled="actionsOpen || guideOpen" @refresh="refresh">
+      :refresh-disabled="actionsOpen" @refresh="refresh">
       <template #header>
       <MobileTopBar
-        capsule="always" title="工作台" :eyebrow="driver?.driverName" :subtitle="carrier?.companyName"
+        capsule="always" title="工作台" :subtitle="driverIdentity"
+        :show-back="!!returnToWorkspace" :back-action="returnToWorkspace" back-label="返回工作台"
         show-menu menu-label="工作台操作" @menu="actionsOpen = true"
       />
       </template>
@@ -157,7 +131,7 @@ function handleTaskAction() {
                 v-if="taskAction" class="task-card__button"
                 :class="archived ? 'tms-secondary-action' : 'tms-primary-action'" @click="handleTaskAction"
               >
-                <MobileInlineLabel :icon="taskAction.icon" :label="taskAction.label" :icon-size="18" />
+                <MobileInlineLabel :icon="taskAction.icon" :label-tone="archived ? 'accent' : 'on-accent'" :label="taskAction.label" :icon-size="18" />
               </MobileAction>
             </TmsRouteCard>
             <MobileEmptyState v-else class="driver-card" icon="waybill" title="当前没有运输任务">
@@ -174,20 +148,7 @@ function handleTaskAction() {
             </view>
           </view>
 
-          <view class="mobile-group-section">
-            <MobileSectionHeading title="车辆" />
-            <view class="mobile-group">
-              <MobileAction class="mobile-row" aria-label="查看车辆" @click="openVehicle">
-                <view class="mobile-row__icon"><MobileIcon name="vehicle" size="20px" /></view>
-                <view class="mobile-row__body">
-                  <text class="mobile-row__label">{{ vehicle?.plateNo || '暂无绑定车辆' }}</text>
-                  <text v-if="vehicle" class="mobile-row__detail">{{ vehicleModelSummary }}</text>
-                </view>
-                <text v-if="vehicle" class="mobile-row__detail mobile-row__trailing">{{ vehicleStatusLabel }}</text>
-                <MobileIcon class="mobile-row__chevron" name="chevron" size="14px" />
-              </MobileAction>
-            </view>
-          </view>
+          <TmsVehicleSummary v-if="profile.vehicle" :vehicle="profile.vehicle" />
         </template>
       </view>
 
@@ -195,16 +156,14 @@ function handleTaskAction() {
       <TmsBottomNav active="home" />
       <MobileBottomSheet v-model="actionsOpen" title="工作台操作" close-label="关闭工作台操作" compact-title material="glass">
         <view class="mobile-action-menu">
-          <MobileWorkspaceReturn :workspace-origin="workspaceOrigin" :return-url="workspaceReturnUrl" />
+          <MobileAction v-if="returnToWorkspace" class="mobile-action-menu__row" aria-label="返回工作台" @click="returnToWorkspace">
+            <MobileInlineLabel icon="back" label="返回工作台" icon-size="20px" />
+          </MobileAction>
           <MobileAction class="mobile-action-menu__row" @click="openSettings">
             <MobileInlineLabel icon="settings" label="外观设置" icon-size="20px" />
           </MobileAction>
-          <MobileAction class="mobile-action-menu__row" @click="openGuide">
-            <MobileInlineLabel icon="message" label="AI 使用指南" icon-size="20px" />
-          </MobileAction>
         </view>
       </MobileBottomSheet>
-      <MobileUsageGuide v-model="guideOpen" :guide="guide" />
       </template>
     </MobileWorkspace>
   </wd-config-provider>
@@ -213,7 +172,10 @@ function handleTaskAction() {
 <style scoped lang="scss">
 .home-task-row--divided { border-top: 1px solid var(--mobile-workspace-line); }
 .task-card__button {
-  flex: 1 1 144px;
+  flex: 2 1 154px;
   min-width: 0;
+  /* #ifdef H5 */
+  flex-basis: max(154px, 8rem);
+  /* #endif */
 }
 </style>

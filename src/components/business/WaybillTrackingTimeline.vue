@@ -356,7 +356,7 @@ const attachmentViewer = ref<InstanceType<typeof MobileImagePreview>>();
               :aria-expanded="expanded === item.id" @click="expanded = expanded === item.id ? undefined : item.id"
             >{{ expanded === item.id ? '收起明细' : '展开明细' }}</MobileAction>
             <MobileAction v-if="item.attachments.length" variant="link" class="tracking-item__action" @click="attachmentViewer?.open(item.attachments, '凭证')">
-              <MobileInlineLabel icon="document" :label="`查看 ${item.attachments.length} 张凭证`" />
+              <MobileInlineLabel icon="document" label-tone="accent" :label="`查看 ${item.attachments.length} 张凭证`" />
             </MobileAction>
           </view>
           <view v-if="expanded === item.id" class="tracking-item__details">
@@ -378,7 +378,7 @@ const attachmentViewer = ref<InstanceType<typeof MobileImagePreview>>();
 <style scoped lang="scss">
 @use '@mobile-core/styles/native-layout.scss' as native-layout;
 
-.tracking-card { @include native-layout.grid-flow; gap: 12px; }
+.tracking-card { @include native-layout.grid-flow; @include native-layout.gap(12px); }
 .tracking-card__head { flex-wrap: wrap; }
 .tracking-card__warning {
   --mobile-inline-pair-gap: 7px;
@@ -397,7 +397,7 @@ const attachmentViewer = ref<InstanceType<typeof MobileImagePreview>>();
   --tracking-dot-center: calc(var(--tracking-title-size) * var(--tracking-title-line-height) / 2);
   @include native-layout.grid-flow(row);
   grid-template-columns: 10px minmax(0, 1fr);
-  gap: 8px;
+  @include native-layout.gap(8px);
 }
 .tracking-item__rail { position: relative; display: flex; justify-content: center; }
 .tracking-item__line {
@@ -421,25 +421,31 @@ const attachmentViewer = ref<InstanceType<typeof MobileImagePreview>>();
 .tracking-dot--orange { background: var(--tms-orange-strong); }
 .tracking-dot--red { background: var(--tms-red-strong); }
 .tracking-dot--gray { background: var(--mobile-workspace-muted); }
-.tracking-item__content { @include native-layout.grid-flow; min-width: 0; gap: 4px; padding-bottom: 16px; overflow-wrap: anywhere; }
+.tracking-item__content { @include native-layout.grid-flow; min-width: 0; @include native-layout.gap(4px); padding-bottom: 16px; overflow-wrap: anywhere; }
 .tracking-item__content--last { padding-bottom: 0; }
 .tracking-item__title { color: var(--mobile-workspace-ink); font-size: var(--tracking-title-size); font-weight: 690; line-height: var(--tracking-title-line-height); }
 .tracking-item__meta {
   display: flex;
   flex-wrap: wrap;
-  gap: 2px 10px;
+  @include native-layout.gap(2px 10px);
   color: var(--mobile-workspace-muted);
   font-size: var(--mobile-type-caption);
   line-height: 1.4;
   font-variant-numeric: tabular-nums;
 }
-.tracking-item__actions { display: flex; flex-wrap: wrap; column-gap: 12px; }
+.tracking-item__actions { display: flex; flex-wrap: wrap; @include native-layout.gap(12px, column); }
 .tracking-item__action { --mobile-action-link-padding: 0; }
-.tracking-item__details { @include native-layout.grid-flow; gap: 6px; padding: 8px 10px; border-radius: 9px; background: var(--tms-surface-soft); }
+.tracking-item__details { @include native-layout.grid-flow; @include native-layout.gap(6px); padding: 8px 10px; border-radius: 9px; background: var(--tms-surface-soft); }
 
 /* #ifdef APP && VUE3-VAPOR */
 .tracking-item__rail { width: 10px; margin-right: 8px; }
 .tracking-item__content { flex: 1; }
 .tracking-item__line { left: 4px; top: 10px; bottom: -10px; }
+/* #endif */
+
+/* #ifdef APP && VUE3-VAPOR */
+.tracking-card__head, .tracking-card__warning { margin-bottom: 12px; }
+.tracking-item__meta, .tracking-item__details { margin-top: 4px; }
+.tracking-item__action { margin-right: 12px; }
 /* #endif */
 </style>

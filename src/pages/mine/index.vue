@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import MobileWorkspace from '@mobile-core/components/MobileWorkspace.vue'
 import { computed, ref } from 'vue'
-import { onShow } from '@dcloudio/uni-app'
+import TmsVehicleSummary from '@/components/business/TmsVehicleSummary.vue'
+import { useDriverProfile } from '@/composables/useDriverProfile'
 import TmsBottomNav from '@/components/business/TmsBottomNav.vue'
 import MobileIcon from '@mobile-core/components/MobileIcon.vue'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
@@ -16,41 +17,36 @@ import MobileTopBar from '@mobile-core/components/MobileTopBar.vue'
 import type { MobileIconName } from '@mobile-core/icons'
 import MobileMetricGrid from '@mobile-core/components/MobileMetricGrid.vue'
 import TmsPageSkeleton from '@mobile-core/components/TmsPageSkeleton.vue'
-import { getUserFacingErrorMessage } from '@/api/supabase'
 import { useAuthStore } from '@/stores/auth'
-import { useProfileStore } from '@/stores/profile'
 import { maskIdCard, maskPhone } from '@/utils/format'
 import { usePageTheme } from '@/composables/usePageTheme'
 import { THEME_PRESETS } from '@mobile-core/theme'
 // #ifdef APP-HARMONY
-import { openDriverPrivacyPolicy } from '@/utils/driver-privacy'
+import TmsDriverPrivacy from '@/components/business/TmsDriverPrivacy.vue'
+const privacyVisible = ref(false)
 // #endif
 
 const { theme, themeName, screenClass } = usePageTheme()
 const selectedTheme = computed(() => THEME_PRESETS.find(item => item.id === theme.preset) ?? THEME_PRESETS[0])
 const auth = useAuthStore()
-const profile = useProfileStore()
+const { profile, syncing, loadError, showSkeleton, load } = useDriverProfile('司机档案同步失败，请重试')
 
 const driver = computed(() => profile.driver)
 const user = computed(() => profile.user)
 const carrier = computed(() => profile.carrier)
-const initialLoading = ref(!profile.summary)
-const syncing = ref(false)
-const loadError = ref('')
 const helpVisible = ref(false)
 const contactNoticeVisible = ref(false)
 const logoutConfirmVisible = ref(false)
-const showSkeleton = computed(() => !profile.summary && (initialLoading.value || Boolean(loadError.value)))
 
 const metrics = computed(() => [
   { label: '运输次数', value: profile.summary?.completedCount ?? 0 },
-  { label: '运输里程', value: profile.summary?.totalMileageKm ?? 0, unit: 'km' },
-  { label: '服务评分', value: profile.summary?.rating || '--' }
+  { label: '运输里程', value: profile.summary?.totalMileageKm ?? '—', unit: profile.summary?.totalMileageKm == null ? undefined : 'km' },
+  { label: '服务评分', value: profile.summary?.rating ?? '—' }
 ])
 
-const serviceGroups: readonly { title: string; services: readonly { label: string; icon: MobileIconName; open: () => void }[] }[] = [
+const serviceGroups: readonly { title: string; shortcuts?: boolean; services: readonly { label: string; icon: MobileIconName; open: () => void }[] }[] = [
   {
-    title: '常用服务',
+    title: '常用服务', shortcuts: true,
     services: [
       { label: '提货预约', icon: 'schedule', open: () => openPage('/pages/appointment/index?kind=pickup') },
       { label: '送货预约', icon: 'location', open: () => openPage('/pages/appointment/index?kind=delivery') },
@@ -61,10 +57,9 @@ const serviceGroups: readonly { title: string; services: readonly { label: strin
     ],
   },
   {
-    title: '司机与帮助',
+    title: '司机服务',
     services: [
       { label: '司机认证', icon: 'user', open: () => openPage('/pages/mine/certification') },
-      { label: 'AI 助手', icon: 'message', open: () => openPage('/pages/mine/assistant') },
       { label: '联系车队', icon: 'phone', open: contactCarrier },
       { label: '使用说明', icon: 'help', open: () => { helpVisible.value = true } },
     ],
@@ -74,25 +69,6 @@ const serviceGroups: readonly { title: string; services: readonly { label: strin
 const displayName = computed(
   () => driver.value?.driverName || user.value?.nickName || user.value?.userName || '司机师傅'
 )
-
-onShow(() => {
-  void load()
-})
-
-async function load() {
-  if (syncing.value) return
-  syncing.value = true
-  if (!profile.summary) initialLoading.value = true
-  loadError.value = ''
-  try {
-    await profile.load(true)
-  } catch (error) {
-    loadError.value = getUserFacingErrorMessage(error, '司机档案同步失败，请重试')
-  } finally {
-    syncing.value = false
-    initialLoading.value = false
-  }
-}
 
 async function refreshProfile() {
   if (syncing.value) return
@@ -131,7 +107,7 @@ async function confirmLogout() {
 
 <template>
   <wd-config-provider :theme="themeName">
-    <MobileWorkspace :container-class="['page driver-page mobile-page mobile-business-account', screenClass]">
+    <MobileWorkspace :workbench-preset="theme.preset" :container-class="['page driver-page mobile-page mobile-business-account', screenClass]">
       <MobileTopBar title="我的" capsule="always" :show-menu="!showSkeleton" menu-icon="refresh"
         :menu-label="syncing ? '正在刷新司机档案' : '刷新司机档案'" @menu="refreshProfile" />
 
@@ -150,22 +126,21 @@ async function confirmLogout() {
           >
             <template #services>
               <view class="mine-services">
+                <TmsVehicleSummary :vehicle="profile.vehicle" documents />
                 <view v-for="group in serviceGroups" :key="group.title" class="mobile-group-section">
                   <MobileSectionHeading :title="group.title" />
-                  <view class="mobile-group">
-                    <MobileAction
-                      v-for="service in group.services"
-                      :key="service.label"
-                      class="mobile-row mobile-business-account__row"
-                      @click="service.open"
-                    >
-                      <view class="mobile-row__icon" aria-hidden="true">
-                        <MobileIcon :name="service.icon" size="17px" tone="accent" />
+                  <view class="mobile-group" :class="{ 'mine-shortcuts': group.shortcuts }">
+                    <MobileAction v-for="(service, index) in group.services" :key="service.label"
+                      :class="group.shortcuts ? 'mine-shortcut' : ['mobile-row mobile-business-account__row', { 'mobile-row--divided': index > 0 }]"
+                      :aria-label="service.label" @click="service.open">
+                      <view :class="group.shortcuts ? 'mobile-icon-box' : 'mobile-row__icon'" aria-hidden="true">
+                        <MobileIcon :name="service.icon" :size="group.shortcuts ? '23px' : '17px'" tone="accent" />
                       </view>
-                      <view class="mobile-row__body">
-                        <text class="mobile-row__label">{{ service.label }}</text>
-                      </view>
-                      <MobileIcon class="mobile-row__chevron" name="chevron" size="14px" tone="muted" aria-hidden="true" />
+                      <text v-if="group.shortcuts" class="mine-shortcut__name">{{ service.label }}</text>
+                      <template v-else>
+                        <view class="mobile-row__body"><text class="mobile-row__label">{{ service.label }}</text></view>
+                        <MobileIcon class="mobile-row__chevron" name="chevron" size="14px" tone="muted" aria-hidden="true" />
+                      </template>
                     </MobileAction>
                   </view>
                 </view>
@@ -182,11 +157,11 @@ async function confirmLogout() {
                       <view class="mobile-row__body"><text class="mobile-row__label">手机号</text></view>
                       <text class="mobile-row__trailing mobile-row__detail mobile-row__value">{{ maskPhone(driver?.phone || user?.userPhone) }}</text>
                     </view>
-                    <view class="mobile-row mobile-row--static">
+                    <view class="mobile-row mobile-row--static mobile-row--divided">
                       <view class="mobile-row__body"><text class="mobile-row__label">身份证号</text></view>
                       <text class="mobile-row__trailing mobile-row__detail mobile-row__value">{{ maskIdCard(driver?.idCardNo) }}</text>
                     </view>
-                    <view class="mobile-row mobile-row--static">
+                    <view class="mobile-row mobile-row--static mobile-row--divided">
                       <view class="mobile-row__body"><text class="mobile-row__label">准驾车型</text></view>
                       <text class="mobile-row__trailing mobile-row__detail mobile-row__value">{{ driver?.licenseType || '--' }}</text>
                     </view>
@@ -197,7 +172,7 @@ async function confirmLogout() {
             <template #settings>
               <MobileWechatPhoneBinding v-if="isWechatPhoneLoginEnabled && auth.isLoggedIn" :key="auth.user?.id" :bind-phone="auth.bindWechatPhone" />
               <!-- #ifdef APP-HARMONY -->
-              <MobileAction class="mobile-row" @click="openDriverPrivacyPolicy">
+              <MobileAction class="mobile-row" @click="privacyVisible = true">
                 <view class="mobile-row__icon" aria-hidden="true"><MobileIcon name="document" size="17px" /></view>
                 <view class="mobile-row__body"><text class="mobile-row__label">隐私政策</text></view>
                 <MobileIcon class="mobile-row__chevron" name="chevron" size="14px" aria-hidden="true" />
@@ -209,9 +184,11 @@ async function confirmLogout() {
       </view>
 
       <TmsBottomNav active="mine" />
+      <!-- #ifdef APP-HARMONY -->
+      <TmsDriverPrivacy v-model="privacyVisible" />
+      <!-- #endif -->
 
-      <MobileBottomSheet v-model="helpVisible" title="使用说明" close-label="关闭使用说明" :z-index="60"
-      >
+      <MobileBottomSheet v-model="helpVisible" title="使用说明" close-label="关闭使用说明" :z-index="60" material="glass">
         <view class="mine-help__panel">
           <view class="mine-help__steps">
             <view class="mine-help__step"><text class="mine-help__number">1</text><text class="mine-help__copy">在运单列表核对站点与货物信息，接受任务。</text></view>
@@ -248,16 +225,52 @@ async function confirmLogout() {
   @include native-layout.grid-flow;
   min-width: 0;
   margin-top: var(--mobile-business-account-stack);
-  gap: var(--mobile-business-account-stack);
+  @include native-layout.gap(var(--mobile-business-account-stack));
 }
 
+.mine-shortcuts {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  padding: 6px;
+}
+.mine-shortcut.mobile-action {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex: 1 0 33.333%;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 80px;
+  color: var(--mobile-workspace-accent);
+  padding: 12px 4px;
+  border-radius: var(--mobile-control-radius);
+  /* #ifndef APP */
+  min-width: min(100%, 5em);
+  font-size: var(--mobile-type-name);
+  /* #endif */
+}
+.mine-shortcut__name {
+  margin-top: 8px;
+  color: var(--mobile-workspace-ink);
+  font-size: var(--mobile-type-name);
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: center;
+}
+.mine-shortcut.mobile-action:active { background: var(--mobile-workspace-accent-surface); }
+/* #ifdef H5 */
+.mine-shortcut.mobile-action:focus-visible { outline-offset: -3px; }
+/* #endif */
+
 .mine-help__panel {
-  padding: 16px max(16px, var(--mobile-safe-right)) 20px max(16px, var(--mobile-safe-left));
+  @include native-layout.sheet-content-insets(16px, 20px);
 }
 
 .mine-help__steps {
   @include native-layout.grid-flow;
-  gap: 12px;
+  @include native-layout.gap(12px);
   margin: 0;
   color: var(--mobile-workspace-muted);
   font-size: var(--mobile-type-name);
@@ -267,7 +280,7 @@ async function confirmLogout() {
 .mine-help__step {
   @include native-layout.grid-flow(row);
   grid-template-columns: 24px minmax(0, 1fr);
-  gap: 8px;
+  @include native-layout.gap(8px);
 }
 
 .mine-help__number {

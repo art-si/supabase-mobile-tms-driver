@@ -20,7 +20,7 @@ import { usePageTheme } from '@/composables/usePageTheme'
 import { useAuthStore } from '@/stores/auth'
 import { formatDateTime, formatMoney } from '@/utils/format'
 
-const { themeName, screenClass } = usePageTheme()
+const { theme, themeName, screenClass } = usePageTheme()
 const auth = useAuthStore()
 const types = [{ id: 'delay', name: '延误' }, { id: 'damage', name: '货损' }, { id: 'lost', name: '货物遗失' }, { id: 'detained', name: '滞留' }] as const
 const stages = [{ id: 'pickup', name: '提货' }, { id: 'transit', name: '在途' }, { id: 'delivery', name: '送货' }] as const
@@ -46,6 +46,7 @@ const dateOpen = ref(false)
 const submitting = ref(false)
 const receipt = ref('')
 const linkedWaybill = ref('')
+const linkUnavailable = ref(false)
 let lastPayload = ''
 let requestKey = ''
 
@@ -65,9 +66,12 @@ async function load() {
     if (!(await auth.ensureValidSession())) return
     workspace.value = await auth.withFreshAccess(getDriverExceptionWorkspace)
     hasResult.value = true
-    if (linkedWaybill.value && choices.value.some(item => item.id === linkedWaybill.value)) {
-      form.waybill = linkedWaybill.value
-      formOpen.value = true
+    if (linkedWaybill.value) {
+      linkUnavailable.value = !choices.value.some(item => item.id === linkedWaybill.value)
+      if (!linkUnavailable.value) {
+        form.waybill = linkedWaybill.value
+        formOpen.value = true
+      }
       linkedWaybill.value = ''
     }
   } catch (error) {
@@ -76,9 +80,10 @@ async function load() {
 }
 
 function start() {
+  linkUnavailable.value = false
   receipt.value = ''
   formOpen.value = true
-  form.time = Date.now()
+  if (!form.type && !form.stage && !form.description && !form.freight) form.time = Date.now()
 }
 
 function clearError(field: FormField) {
@@ -134,9 +139,9 @@ async function showRecords() {
 
 <template>
   <wd-config-provider :theme="themeName">
-    <MobileWorkspace :container-class="['page driver-page', screenClass]">
-      <MobileTopBar capsule="always" title="异常报备" subtitle="记录运输异常，提交给调度处理" show-back back-fallback="/pages/mine/index" />
-      <view class="driver-content" role="main">
+    <MobileWorkspace :workbench-preset="theme.preset" :container-class="['page driver-page', screenClass, formOpen ? 'mobile-workspace--sticky-dock' : '']">
+      <MobileTopBar capsule="always" title="异常报备" :subtitle="formOpen ? '填写后提交给调度处理' : undefined" :confirm-back="async () => !submitting" show-back back-fallback="/pages/mine/index" />
+      <view class="driver-content" :class="{ 'driver-content--docked': formOpen }" role="main">
         <MobileLoadError v-if="hasResult && loadError" inline title="报备记录刷新失败" message="当前显示上次查询结果。" @retry="load" />
         <TmsPageSkeleton v-if="!hasResult" compact label="正在加载异常报备…" :error="loadError" @retry="load" />
         <view v-else-if="receipt" id="driver-exception-receipt" class="driver-card">
@@ -144,37 +149,36 @@ async function showRecords() {
             <MobileAction variant="link" @click="showRecords">查看报备记录</MobileAction>
           </MobileEmptyState>
         </view>
-        <view v-else-if="formOpen" class="driver-card driver-stack">
-          <text class="section-title" role="heading" aria-level="2">填写异常信息</text>
-          <template v-for="item in [{ field: 'waybill', label: '关联运单', options: choices }, { field: 'type', label: '异常类型', options: types }, { field: 'stage', label: '发生环节', options: stages }] as const" :key="item.field">
-            <MobileField :field="`driver-exception-${item.field}`" :label="item.label" :error="errors[item.field]" required>
-              <MobileSelect
-                v-model="form[item.field]" :field="`driver-exception-${item.field}`" :label="item.label"
-                :placeholder="`请选择${item.label}…`" :options="item.options" :disabled="submitting"
-                @select="clearError(item.field)"
+        <template v-else-if="formOpen">
+          <view class="driver-card driver-stack">
+            <text class="section-title" role="heading" aria-level="2">运单与发生环节</text>
+            <template v-for="item in [{ field: 'waybill', label: '关联运单', options: choices }, { field: 'type', label: '异常类型', options: types }, { field: 'stage', label: '发生环节', options: stages }] as const" :key="item.field">
+              <MobileField :field="`driver-exception-${item.field}`" :label="item.label" :error="errors[item.field]" required>
+                <MobileSelect
+                  v-model="form[item.field]" :field="`driver-exception-${item.field}`" :label="item.label"
+                  :placeholder="`请选择${item.label}…`" :options="item.options" :disabled="submitting"
+                  @select="clearError(item.field)"
+                />
+              </MobileField>
+            </template>
+            <MobileField field="driver-exception-time" label="发生时间" :error="errors.time" required>
+              <MobilePickerTrigger
+                id="driver-exception-time" label="发生时间" placeholder="选择日期和时间…"
+                :value="occurredAt" :expanded="dateOpen" :disabled="submitting"
+                :description="occurredAt ? `当前时间：${occurredAt}` : undefined"
+                @click="dateOpen = true"
               />
             </MobileField>
-          </template>
-          <MobileField field="driver-exception-time" label="发生时间" :error="errors.time" required>
-            <MobilePickerTrigger
-              id="driver-exception-time" label="发生时间" placeholder="选择日期和时间…"
-              :value="occurredAt" :expanded="dateOpen" :disabled="submitting"
-              :description="occurredAt ? `当前时间：${occurredAt}` : undefined"
-              @click="dateOpen = true"
-            />
-          </MobileField>
-          <MobileField v-model="form.description" field="driver-exception-description" label="异常说明" placeholder="说明发生了什么、当前影响…" :maxlength="1800" :error="errors.description" :disabled="submitting" required multiline @update:model-value="clearError('description')" />
-          <MobileField v-model="form.freight" field="driver-exception-freight" label="预计额外运费（元，选填）" inputmode="decimal" placeholder="如无额外运费可留空" :error="errors.freight" :disabled="submitting" @update:model-value="clearError('freight')" />
-          <text class="driver-copy">预计金额供调度和财务复核，提交后不会直接计费。</text>
-          <text v-if="submitError" id="driver-exception-submit-error" class="driver-error" role="alert">{{ submitError }}</text>
-          <view class="exception-actions">
-            <MobileAction class="tms-secondary-action exception-actions__button" :disabled="submitting" @click="showRecords">返回列表</MobileAction>
-            <MobileAction class="tms-primary-action exception-actions__button" :disabled="submitting" :aria-busy="submitting" @click="submit">
-              <text class="mobile-action__label">{{ submitting ? '正在提交…' : '提交报备' }}</text>
-            </MobileAction>
           </view>
-        </view>
+          <view class="driver-card driver-stack">
+            <text class="section-title" role="heading" aria-level="2">现场情况</text>
+            <MobileField v-model="form.description" field="driver-exception-description" label="异常说明" placeholder="说明发生了什么、当前影响…" :maxlength="1800" :error="errors.description" :disabled="submitting" required multiline @update:model-value="clearError('description')" />
+            <MobileField v-model="form.freight" field="driver-exception-freight" label="预计额外运费（元，选填）" inputmode="decimal" placeholder="如无额外运费可留空" :error="errors.freight" :disabled="submitting" @update:model-value="clearError('freight')" />
+            <text class="driver-copy">预计金额供调度和财务复核，提交后不会直接计费。</text>
+          </view>
+        </template>
         <template v-else>
+          <text v-if="linkUnavailable" class="driver-copy" role="status">当前运单无法关联报备，请联系调度确认。</text>
           <view class="driver-heading exception-list-head">
             <text class="section-title" role="heading" aria-level="2">最近报备</text>
             <MobileLoadingStatus v-if="loading" label="正在刷新…" />
@@ -192,8 +196,17 @@ async function showRecords() {
               <MobileStatusTag :label="statuses[report.status]?.label || '状态待确认'" :tone="statuses[report.status]?.tone || 'gray'" />
             </view>
           </view>
-          <MobileEmptyState v-else class="driver-card" icon="notice" :title="choices.length ? '暂无异常报备' : '暂无可关联运单'" :description="choices.length ? '发生运输异常时，可选择关联运单提交报备。' : '仅支持已关联运输订单、未取消的本人运单。如有异常，请联系调度。'" />
+          <MobileEmptyState v-else class="driver-card exception-empty" icon="notice" :title="choices.length ? '暂无异常报备' : '暂无可关联运单'" :description="choices.length ? '发生运输异常时，可选择关联运单提交报备。' : '仅支持已关联运输订单、未取消的本人运单。如有异常，请联系调度。'" />
         </template>
+      </view>
+      <view v-if="formOpen" class="mobile-dock mobile-dock--sticky" aria-label="异常报备操作">
+        <text v-if="submitError" id="driver-exception-submit-error" class="mobile-dock__note mobile-dock__note--error" role="alert">{{ submitError }}</text>
+        <view class="exception-actions">
+          <MobileAction class="tms-secondary-action exception-actions__button" :disabled="submitting" @click="showRecords">返回列表</MobileAction>
+          <MobileAction class="tms-primary-action exception-actions__button exception-actions__submit" :disabled="submitting" :aria-busy="submitting" @click="submit">
+            <text class="mobile-action__label">{{ submitting ? '正在提交…' : '提交报备' }}</text>
+          </MobileAction>
+        </view>
       </view>
       <MobileCalendarDate
         v-if="formOpen" :model-value="Number.isFinite(form.time) ? form.time : Date.now()"
@@ -205,8 +218,17 @@ async function showRecords() {
 </template>
 
 <style scoped lang="scss">
-.exception-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.exception-actions__button { flex: 1 1 auto; }
+.exception-actions { display: flex; flex-wrap: wrap; }
+/* #ifdef APP && VUE3-VAPOR */
+.exception-list-head { margin-bottom: 16px; }
+.exception-empty { padding-top: 32px; padding-bottom: 32px; }
+.exception-actions { flex-direction: row; }
+.exception-actions__submit { margin-left: 8px; }
+/* #endif */
+/* #ifndef APP && VUE3-VAPOR */
+.exception-actions { gap: 8px; }
+/* #endif */
+.exception-actions__button { flex: 1 1 112px; min-width: 0; }
 .exception-list-head { flex-wrap: wrap; }
 .exception-row { align-items: flex-start; }
 </style>

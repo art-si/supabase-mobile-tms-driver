@@ -4,7 +4,12 @@ import type { Waybill, WaybillEvent } from "@/api/types";
 import { formatDateTime } from "@/utils/format";
 import { getWaybillRoutePoints } from "@/utils/route";
 import MobileStatusTag from "@mobile-core/components/MobileStatusTag.vue";
+// #ifndef APP-HARMONY
 import TmsRouteMap from "./TmsRouteMap.vue";
+// #endif
+// #ifdef APP-HARMONY || APP-ANDROID
+import MobileDestinationMap from "@mobile-core/components/MobileDestinationMap.vue";
+// #endif
 
 interface TraceNode {
   id: string;
@@ -24,9 +29,18 @@ const props = withDefaults(
   { events: () => [] },
 );
 
+let useNodeMap = false;
 let mapRouteAvailable = true;
 // #ifndef H5
 mapRouteAvailable = Boolean(import.meta.env.VITE_AMAP_WEB_SERVICE_KEY);
+// #endif
+// #ifdef APP-HARMONY
+// Vapor cannot render the native map component on this target.
+mapRouteAvailable = false;
+useNodeMap = true;
+// #endif
+// #ifdef APP-ANDROID
+useNodeMap = !mapRouteAvailable;
 // #endif
 
 const actionLabels: Record<string, string> = {
@@ -121,6 +135,9 @@ const mapPoints = computed(() =>
 );
 
 const traceDescription = computed(() => {
+  if (useNodeMap) return mapPoints.value.length
+    ? "地图编号对应下方业务节点。运单坐标和设备定位分别标注，不代表实际行驶路线。"
+    : "暂无可用定位节点。";
   if (measuredNodes.value.length >= 2) {
     return "以实测业务节点为途经点规划车行路线；路线用于节点串联展示，不代表司机实际行驶轨迹。";
   }
@@ -139,9 +156,16 @@ const traceDescription = computed(() => {
       <text class="driver-copy">{{ traceNodes.length }} 个节点</text>
     </view>
 
-    <view class="trajectory-panel__map">
+    <!-- #ifdef APP-HARMONY || APP-ANDROID -->
+    <view v-if="useNodeMap && mapPoints.length > 0" class="trajectory-panel__map">
+      <MobileDestinationMap :points="mapPoints" />
+    </view>
+    <!-- #endif -->
+    <!-- #ifndef APP-HARMONY -->
+    <view v-if="!useNodeMap" class="trajectory-panel__map">
       <TmsRouteMap :waybill="waybill" :points-override="mapPoints" route-mode="nodes" embedded />
     </view>
+    <!-- #endif -->
     <view v-if="mapRouteAvailable" class="trajectory-panel__legend" aria-label="地图图例">
       <view class="trajectory-panel__legend-item"><view class="trajectory-panel__legend-route" aria-hidden="true" /><text>车行路线</text></view>
       <view class="trajectory-panel__legend-item"><view class="trajectory-panel__legend-node" aria-hidden="true" /><text>业务节点</text></view>
@@ -151,7 +175,7 @@ const traceDescription = computed(() => {
     <view v-if="traceNodes.length" class="trace-list">
       <view v-for="(node, index) in traceNodes" :key="node.id" class="trace-list__item" :class="{ 'trace-list__item--last': index === traceNodes.length - 1 }">
         <view class="driver-heading trace-list__top">
-          <text class="trace-list__title">{{ node.title }}</text>
+          <text class="trace-list__title">{{ useNodeMap ? (index + 1) + " · " + node.title : node.title }}</text>
           <MobileStatusTag
             :label="node.source === 'measured' ? '设备定位' : '运单坐标'"
             :tone="node.source === 'measured' ? 'blue' : 'gray'"
@@ -172,7 +196,7 @@ const traceDescription = computed(() => {
 <style scoped lang="scss">
 @use '@mobile-core/styles/native-layout.scss' as native-layout;
 
-.trajectory-panel { @include native-layout.grid-flow; min-width: 0; gap: 10px; }
+.trajectory-panel { @include native-layout.grid-flow; min-width: 0; @include native-layout.gap(10px); }
 .trajectory-panel__header { flex-wrap: wrap; }
 .trajectory-panel__map {
   position: relative;
@@ -184,11 +208,11 @@ const traceDescription = computed(() => {
 .trajectory-panel__legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 12px;
+  @include native-layout.gap(6px 12px);
   color: var(--mobile-workspace-muted);
   font-size: var(--mobile-type-caption);
 }
-.trajectory-panel__legend-item { display: flex; align-items: center; gap: 5px; }
+.trajectory-panel__legend-item { display: flex; align-items: center; @include native-layout.gap(5px); }
 /* #ifndef APP && VUE3-VAPOR */
 .trajectory-panel__legend-item::before { content: ''; display: inline-block; }
 /* #endif */
@@ -208,7 +232,7 @@ const traceDescription = computed(() => {
 .trace-list__item {
   @include native-layout.grid-flow;
   min-width: 0;
-  gap: 4px;
+  @include native-layout.gap(4px);
   padding-block: 9px;
   border-top: 1px solid var(--mobile-workspace-line);
   overflow-wrap: anywhere;
@@ -216,5 +240,12 @@ const traceDescription = computed(() => {
 .trace-list__item--last { padding-bottom: 0; }
 .trace-list__top { flex-wrap: wrap; }
 .trace-list__title { color: var(--mobile-workspace-ink); font-size: var(--mobile-type-name); font-weight: 700; }
-.trace-list__meta { display: flex; flex-wrap: wrap; gap: 2px 9px; color: var(--mobile-workspace-muted); font-size: var(--mobile-type-caption); font-variant-numeric: tabular-nums; }
+.trace-list__meta { display: flex; flex-wrap: wrap; @include native-layout.gap(2px 9px); color: var(--mobile-workspace-muted); font-size: var(--mobile-type-caption); font-variant-numeric: tabular-nums; }
+
+/* #ifdef APP && VUE3-VAPOR */
+.trajectory-panel__map, .trajectory-panel__legend { margin-top: 10px; margin-bottom: 10px; }
+.trajectory-panel__legend-item { margin-right: 12px; margin-bottom: 6px; }
+.trajectory-panel__legend-route, .trajectory-panel__legend-node { margin-right: 5px; }
+.trace-list__meta { margin-top: 4px; }
+/* #endif */
 </style>

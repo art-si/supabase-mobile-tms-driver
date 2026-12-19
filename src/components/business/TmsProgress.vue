@@ -5,7 +5,7 @@ import { getStatusStep } from '@/utils/format'
 
 defineOptions({ options: { virtualHost: true, styleIsolation: 'apply-shared' } })
 defineProps<{ status: WaybillStatus }>()
-const steps = ['接单', '装货', '运输中', '卸货', '签收', '完成']
+const steps = ['接单', '装货', '运输', '卸货', '签收', '完成']
 </script>
 
 <template>
