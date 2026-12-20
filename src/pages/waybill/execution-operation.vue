@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import MobileSectionHeading from '@mobile-core/components/MobileSectionHeading.vue'
 import MobileWorkspace from '@mobile-core/components/MobileWorkspace.vue'
 import { computed, reactive, ref } from "vue";
 import { onHide, onLoad, onShow, onUnload } from "@dcloudio/uni-app";
@@ -13,6 +14,8 @@ import type { ExecutionAction, Waybill } from "@/api/types";
 import MobileIcon from "@mobile-core/components/MobileIcon.vue";
 import TmsPageSkeleton from "@mobile-core/components/TmsPageSkeleton.vue";
 import MobileCalendarDate from "@mobile-core/components/MobileCalendarDate.vue";
+import MobileConfirmDialog from "@mobile-core/components/MobileConfirmDialog.vue";
+import { useFormLeave } from "@mobile-core/form-leave";
 import MobileAction from "@mobile-core/components/MobileAction.vue";
 import MobileEvidence from "@mobile-core/components/MobileEvidence.vue";
 import MobileField from "@mobile-core/components/MobileField.vue";
@@ -71,6 +74,13 @@ const title = computed(() =>
 );
 const timeLabel = computed(() => isDeparture.value ? "实际发车时间" : "收车时间");
 const occurredAtLabel = computed(() => formatDateTime(new Date(form.occurredAt).toISOString()));
+// The time picker only exposes minutes. Opening it and confirming must stay clean.
+const draft = () => JSON.stringify([occurredAtLabel.value, form.odometerKm, form.photoUrls, form.remark]);
+let initialDraft = "";
+const { leaveOpen, confirmBack, settleLeave } = useFormLeave(
+  () => submission.value !== "saved" && !!initialDraft && draft() !== initialDraft,
+  () => state.uploading || submission.value === "saving",
+);
 const photoLabel = computed(() => isDeparture.value ? "发车照片" : "收车照片");
 const fieldTitle = computed(() =>
   isDeparture.value ? "出车里程（公里）" : "收车里程（公里）",
@@ -154,6 +164,7 @@ async function load() {
       (isDeparture.value
         ? record?.departureRemark
         : record?.completionRemark) || "";
+    initialDraft = draft();
   } catch (error) {
     state.error = getUserFacingErrorMessage(
       error,
@@ -244,8 +255,9 @@ function showError(error: unknown, fallback: string) {
 
 <template>
   <wd-config-provider :theme="themeName">
-    <MobileWorkspace :workbench-preset="theme.preset" :container-class="['page driver-page execution-page mobile-workspace--sticky-dock', themeName, screenClass]">
-      <MobileTopBar :title="title" :subtitle="current?.waybillNo" capsule="always" show-back :back-action="returnToWaybill" />
+    <MobileWorkspace :workbench-preset="theme.preset" :container-class="['mobile-compact', 'page driver-page execution-page mobile-workspace--sticky-dock', themeName, screenClass]">
+      <MobileTopBar :title="title" :subtitle="current?.waybillNo" capsule="always" show-back
+        :back-action="returnToWaybill" guard-system-back :confirm-back="confirmBack" />
       <TmsPageSkeleton
         v-if="state.loading || state.error"
         :label="isDeparture ? '正在加载发车记录…' : '正在加载收车记录…'"
@@ -258,7 +270,7 @@ function showError(error: unknown, fallback: string) {
           <text class="execution-callout__copy">这张运单缺少回场档案。提交后将补齐回场记录和车辆里程台账。</text>
         </view>
         <view class="driver-card driver-stack" aria-labelledby="execution-vehicle-title">
-          <text id="execution-vehicle-title" class="section-title execution-heading" role="heading" aria-level="2">车辆记录</text>
+          <MobileSectionHeading id="execution-vehicle-title" class="section-title execution-heading" icon="vehicle" title="车辆记录" />
           <MobileField field="execution-time" :label="timeLabel" required>
             <MobilePickerTrigger
               id="execution-time"
@@ -288,7 +300,7 @@ function showError(error: unknown, fallback: string) {
 
         <view class="driver-card driver-stack" aria-labelledby="execution-photo-title">
           <view class="driver-heading">
-            <text id="execution-photo-title" class="section-title" role="heading" aria-level="2">{{ photoLabel }}</text>
+            <MobileSectionHeading id="execution-photo-title" class="section-title" icon="camera" :title="photoLabel" />
             <text class="driver-copy">{{ form.photoUrls.length }}/5 张</text>
           </view>
           <text class="driver-copy execution-photo-copy">拍摄车辆外观和仪表盘，确保车牌及里程清晰。</text>
@@ -329,6 +341,12 @@ function showError(error: unknown, fallback: string) {
           <text class="mobile-action__label">{{ submission === 'saving' ? '正在提交…' : submission === 'saved' ? '已提交' : title }}</text>
         </MobileAction>
       </view>
+      <MobileConfirmDialog
+        v-model="leaveOpen" :title="isDeparture ? '离开发车登记？' : '离开收车登记？'"
+        message="本次修改的里程、时间、照片和备注不会保存。"
+        cancel-text="继续编辑" confirm-text="放弃修改"
+        @confirm="settleLeave(true)" @cancel="settleLeave(false)"
+      />
       <MobileCalendarDate
         v-model="form.occurredAt"
         v-model:visible="datePickerVisible"

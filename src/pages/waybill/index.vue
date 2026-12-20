@@ -1,9 +1,10 @@
 <script setup lang="ts">
+import { useSceneMotion } from '@mobile-core/native-motion'
 import MobileWorkspace from '@mobile-core/components/MobileWorkspace.vue'
 import MobileLoadError from '@mobile-core/components/MobileLoadError.vue'
 import MobileEmptyState from '@mobile-core/components/MobileEmptyState.vue'
-import { computed, nextTick, ref } from 'vue'
-import { onLoad, onPageScroll, onReachBottom, onShow, onUnload } from '@dcloudio/uni-app'
+import { computed, nextTick, onMounted, onScopeDispose, ref } from 'vue'
+import { onLoad, onPageScroll, onPageShow, onReachBottom, onShow } from '@dcloudio/uni-app'
 import { createLatestRequest } from '@mobile-core/latest-request'
 import { usePullDownRefresh } from '@mobile-core/pull-down-refresh'
 import { watchMobilePageQuery } from '@mobile-core/watchMobilePageQuery'
@@ -24,6 +25,8 @@ import { usePageTheme } from '@/composables/usePageTheme'
 import { canReportWaybillExpense } from '@/utils/expense-status'
 import { STATUS_LABEL } from '@/utils/format'
 
+defineOptions({ options: { styleIsolation: 'apply-shared' } })
+const props = defineProps<{ embedded?: boolean }>()
 const { theme, themeName, screenClass } = usePageTheme()
 const waybill = useWaybillStore()
 const active = ref<WaybillStatusGroup>('all')
@@ -72,8 +75,6 @@ function showMore() {
   if (hasMore.value && !pending.value) visibleCount.value += batchSize
 }
 
-onReachBottom(showMore)
-
 function readQuery(query?: Record<string, unknown>) {
   return {
     group: query?.service === 'expense' && query.group === 'pending' ? 'all'
@@ -82,43 +83,49 @@ function readQuery(query?: Record<string, unknown>) {
   } as const
 }
 
-onLoad(query => {
-  const route = readQuery(query)
-  active.value = route.group
-  service.value = route.service
-})
-watchMobilePageQuery('/pages/waybill/index', query => {
-  const route = readQuery(query)
-  if (active.value === route.group && service.value === route.service) return
-  service.value = route.service
-  search.value = ''
-  applySearch('')
-  if (active.value === route.group) scrollTo(0)
-  else switchGroup(route.group)
-})
-onUnload(requests.invalidate)
+onScopeDispose(requests.invalidate)
+if (props.embedded) {
+  onMounted(() => { void load() })
+  onPageShow(() => { void refreshList() })
+} else {
+  onReachBottom(showMore)
+  onLoad(query => {
+    const route = readQuery(query)
+    active.value = route.group
+    service.value = route.service
+  })
+  watchMobilePageQuery('/pages/waybill/index', query => {
+    const route = readQuery(query)
+    if (active.value === route.group && service.value === route.service) return
+    service.value = route.service
+    search.value = ''
+    applySearch('')
+    if (active.value === route.group) scrollTo(0)
+    else switchGroup(route.group)
+  })
 
-onPageScroll((event) => {
-  scrollTop = event.scrollTop
-})
+  onPageScroll((event) => {
+    scrollTop = event.scrollTop
+  })
 
-onShow(async () => {
-  if (returnScroll !== undefined) {
-    const position = returnScroll
-    returnScroll = undefined
-    await nextTick()
-    // #ifdef H5
-    // Wait for the H5 router to finish restoring its own position.
-    requestAnimationFrame(() => requestAnimationFrame(() => scrollTo(position)))
-    // #endif
-    // #ifndef H5
-    scrollTo(position)
-    // #endif
-  }
-  void load()
-})
+  onShow(async () => {
+    if (returnScroll !== undefined) {
+      const position = returnScroll
+      returnScroll = undefined
+      await nextTick()
+      // #ifdef H5
+      // Wait for the H5 router to finish restoring its own position.
+      requestAnimationFrame(() => requestAnimationFrame(() => scrollTo(position)))
+      // #endif
+      // #ifndef H5
+      scrollTo(position)
+      // #endif
+    }
+    void load()
+  })
 
-usePullDownRefresh(refreshList, () => !pending.value)
+  usePullDownRefresh(refreshList, () => !pending.value)
+}
 
 async function load(group: WaybillStatusGroup = active.value) {
   const isCurrent = requests.start()
@@ -157,7 +164,7 @@ function scrollTo(position: number) {
 }
 
 function openFromList(url: string) {
-  returnScroll = scrollTop
+  if (!props.embedded) returnScroll = scrollTop
   // #ifdef H5
   returnScroll = document.body.scrollTop
   // #endif
@@ -169,21 +176,24 @@ function openWaybill(item: Waybill) {
   openFromList(`/pages/waybill/${service.value || 'detail'}?id=${id}`)
 }
 
+const sceneMotion = useSceneMotion(() => 'waybill')
 </script>
 
 
 <template>
   <wd-config-provider :theme="themeName">
-    <MobileWorkspace :workbench-preset="theme.preset" :container-class="['page driver-page', screenClass]">
+    <MobileWorkspace :workbench-preset="theme.preset" :container-class="['mobile-compact', 'page driver-page', screenClass]"
+      :scroll-body-id="embedded ? 'driver-waybills' : undefined" :refreshable="embedded"
+      :refreshing="pending && !!result" @refresh="refreshList" @more="showMore">
       <MobileTopBar :title="title" :show-back="Boolean(service)" capsule="always" back-fallback="/pages/mine/index" />
 
-      <view class="driver-content" :class="{ 'driver-content--tabbed': !service }" role="main">
+      <view :style="sceneMotion" class="mobile-tab-body driver-content" :class="{ 'driver-content--tabbed': !service }" role="main">
         <text v-if="service" class="driver-copy waybill-service-note">{{ service === 'weighbridge' ? '选择运单，查看装卸货称重和磅单。' : '选择运单，查看费用和审核状态。' }}</text>
         <view class="waybill-filters driver-stack" :class="{ 'waybill-filters--primary': !service }">
-          <MobileSearch v-model="search" name="waybill-search" label="搜索当前列表"
-            placeholder="搜运单号、货物或地点…" :debounce="120" liquid dismiss-on-submit
+          <MobileSearch v-model="search" name="waybill-search" label="搜索运单号、货物或地点"
+            placeholder="单号/货物/地点" :debounce="120" liquid dismiss-on-submit
             @search="applySearch" @clear="applySearch('')" />
-          <MobileSegmented class="waybill-status-options"
+          <MobileSegmented single-row class="waybill-status-options"
             :model-value="active"
             :options="filters"
             label="运单状态筛选"
@@ -200,7 +210,7 @@ function openWaybill(item: Waybill) {
           :error="loadError"
           @retry="refreshList"
         />
-        <view v-else-if="rows.length" class="driver-stack" :aria-busy="pending">
+        <view v-else-if="rows.length" :key="active" class="driver-stack mobile-results" :aria-busy="pending">
           <text class="driver-copy waybill-count" role="status">{{ pending ? '正在更新任务…' : keyword ? `找到 ${rows.length} 项任务` : `共 ${rows.length} 项任务` }}</text>
           <TmsRouteCard
             v-for="item in visibleRows"
@@ -225,10 +235,14 @@ function openWaybill(item: Waybill) {
         </view>
         <MobileEmptyState v-else-if="keyword" class="driver-card" icon="waybill" title="没有匹配的运单"
           description="试试运单号的一部分、货物名或站点名称。" action-label="清空搜索" @action="search = ''; applySearch('')" />
-        <MobileEmptyState v-else class="driver-card" icon="waybill" title="当前筛选下暂无任务" description="可以切换状态，或下拉刷新查看新任务。" />
+        <MobileEmptyState v-else class="driver-card" icon="waybill" title="当前筛选下暂无任务" description="可以切换状态，或下拉刷新查看新任务。"
+          :action-label="active === 'all' ? '刷新任务' : '查看全部'"
+          @action="active === 'all' ? refreshList() : switchGroup('all')" />
       </view>
 
-      <TmsBottomNav v-if="!service" active="waybill" />
+      <template #overlay>
+        <TmsBottomNav v-if="!embedded && !service" active="waybill" />
+      </template>
     </MobileWorkspace>
   </wd-config-provider>
 </template>
@@ -236,7 +250,7 @@ function openWaybill(item: Waybill) {
 <style scoped lang="scss">
 @use '@mobile-core/styles/native-layout.scss' as native-layout;
 
-.waybill-filters { min-width: 0; @include native-layout.gap(12px); }
+.waybill-filters { min-width: 0; @include native-layout.gap(8px); }
 
 .waybill-count { margin-inline: 2px; }
 /* #ifdef APP && VUE3-VAPOR */

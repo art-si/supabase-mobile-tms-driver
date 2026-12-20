@@ -25,12 +25,13 @@ await context.route(url => url.origin === origin && url.pathname.startsWith(moun
   route.fallback({ url: route.request().url().replace(driver, origin + '/') }))
 await context.route(workspace, route => route.fulfill({ contentType: 'text/html', body: `
   <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <a href="${driver}">司机端</a>
   <script>
     addEventListener('message', ({origin,data,ports}) => {
       if (origin !== '${origin}' || data.protocol !== 'art-mobile-workspace.v1') return
       if (data.type === 'return') document.querySelector('iframe')?.remove()
-      else if (data.app === 'tms-driver') ports[0].postMessage({ ...data, access: 'fixture-token' })
+      else if (data.app === 'tms-driver') ports[0].postMessage({ ...data, access: 'workspace-fixture' })
     })
   </script>` }))
 const button = (scope, name) => scope.getByRole('button', { name, exact: true })
@@ -72,15 +73,59 @@ try {
   await page.locator('.route-card--task').waitFor()
   await back(page.locator('.top-bar')).tap()
   await page.waitForURL(workspace)
-  await page.evaluate(url => {
+  const mountDriver = () => page.evaluate(url => {
     const frame = document.createElement('iframe')
     frame.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0'
     frame.src = url
     document.body.appendChild(frame)
   }, driver + '?workspaceLaunch=1')
+  await mountDriver()
   const embedded = await checkMenu(page.frameLocator('iframe'), true)
   await capture('embedded-menu')
   await back(embedded).tap()
+  await page.locator('iframe').waitFor({ state: 'detached' })
+
+  const child = page.frameLocator('iframe')
+  let unbound = false
+  let resume
+  const holdProfile = new Promise(resolve => { resume = resolve })
+  await context.route('**/rpc/tms_get_driver_mobile_profile', async route => {
+    const request = route.request()
+    if (request.method() !== 'POST' || request.headers().authorization !== 'Bearer workspace-fixture') return route.fallback()
+    await holdProfile
+    await route.fulfill({
+      headers: { 'access-control-allow-origin': origin },
+      status: unbound ? 403 : 503,
+      json: unbound ? { code: '42501', message: '当前账号未绑定启用的司机档案' } : { message: '暂时无法同步' }
+    })
+  })
+  await mountDriver()
+  try {
+    const mark = child.locator('.mobile-startup__mark')
+    await mark.locator('img').evaluate(img => img.decode())
+    const size = await mark.boundingBox()
+    assert(size && size.width === 64 && size.height === 64)
+    assert.equal(await mark.evaluate(node => getComputedStyle(node).borderRadius), '12px')
+    await capture('embedded-startup')
+  } finally { resume() }
+  await button(child, '重试').waitFor()
+  assert.equal(await child.locator('input').count(), 0)
+  unbound = true
+  await button(child, '重试').tap()
+  await child.getByText('司机账号登录', { exact: true }).waitFor()
+  await capture('unbound-login')
+  await back(child).tap()
+  await page.locator('iframe').waitFor({ state: 'detached' })
+  await mountDriver()
+  await child.locator('input').nth(0).fill(fixtureAccount)
+  await child.locator('input').nth(1).fill(fixturePassword)
+  const storedSession = () => child.locator('body').evaluate(() => localStorage.getItem('tms-driver-session'))
+  const before = await storedSession()
+  await child.locator('.login-form__button').tap()
+  await child.locator('.route-card--task').waitFor()
+  assert.equal(await storedSession(), before)
+  await capture('unbound-driver-home')
+  await back(child.locator('.top-bar')).tap()
   await page.locator('iframe').waitFor({ state: 'detached' })
 
   await page.goto(driver)

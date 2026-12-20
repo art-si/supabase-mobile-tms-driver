@@ -439,7 +439,7 @@ const proofEvidence = ref<InstanceType<typeof MobileEvidence>>();
 
 <template>
   <wd-config-provider :theme="themeName">
-    <MobileWorkspace :workbench-preset="theme.preset" :container-class="['page driver-page', screenClass, current && isPending ? 'mobile-workspace--sticky-dock' : '']">
+    <MobileWorkspace :workbench-preset="theme.preset" :container-class="['mobile-compact', 'page driver-page', screenClass, current && isPending ? 'mobile-workspace--sticky-dock' : '']">
       <MobileTopBar title="任务详情" show-back capsule="always" back-fallback="/pages/waybill/index" />
 
       <view class="driver-content" :class="{ 'driver-content--docked': current && isPending }" role="main">
@@ -449,9 +449,10 @@ const proofEvidence = ref<InstanceType<typeof MobileEvidence>>();
             class="detail-route-card"
             :waybill="current"
             :clickable="false"
+            :show-actions="canReportExpense"
             variant="detail"
           >
-            <template v-if="canReportExpense" #default>
+            <template #default>
               <MobileAction variant="link" @click="openExpense">
                 <MobileInlineLabel icon="expense" label-tone="accent" label="费用上报" />
               </MobileAction>
@@ -460,15 +461,15 @@ const proofEvidence = ref<InstanceType<typeof MobileEvidence>>();
               </MobileAction>
             </template>
 
-            <template v-if="detailError || nextAction || isUnloading || isCompleted" #operations>
-              <view class="detail-actions">
+            <template #operations>
+              <view v-if="!!detailError || !!nextAction || isUnloading || isCompleted" class="detail-actions">
                 <view v-if="detailError" class="detail-sync-warning" role="alert">
                   <text class="driver-copy">{{ detailError }}</text>
                   <MobileAction class="driver-inline" @click="load">重试</MobileAction>
                 </view>
                 <text v-if="statusHint" class="detail-actions__hint" role="status">{{ statusHint }}</text>
                 <MobileAction
-                  v-if="nextAction"
+                  v-if="!!nextAction"
                   class="detail-operation tms-primary-action"
                   :disabled="actionBusy"
                   @click="runNextAction"
@@ -492,6 +493,9 @@ const proofEvidence = ref<InstanceType<typeof MobileEvidence>>();
             <text class="mobile-group-title" role="heading" aria-level="2">站点与联系人</text>
             <view class="mobile-group">
               <view v-for="(row, index) in stationRows" :class="{ 'mobile-row--divided': index > 0 }" :key="row.label" class="mobile-row mobile-row--static detail-station">
+                <view class="mobile-row__icon" aria-hidden="true">
+                  <MobileIcon :name="index === 0 ? 'location' : 'flag'" tone="accent" size="18px" />
+                </view>
                 <view class="mobile-row__body">
                   <text class="detail-station__kind">{{ row.label }}</text>
                   <text v-if="row.station" class="mobile-row__label">{{ row.station }}</text>
@@ -536,7 +540,7 @@ const proofEvidence = ref<InstanceType<typeof MobileEvidence>>();
             </MobileAction>
           </view>
 
-          <MobileSegmented v-model="activeDetailTab" :options="detailTabOptions" label="运单详情视图" />
+          <MobileSegmented single-row v-model="activeDetailTab" class="detail-view-tabs" :options="detailTabOptions" label="运单详情视图" />
           <WaybillTrackingTimeline
             v-if="activeDetailTab === 'tracking'"
             :waybill="current"
@@ -633,12 +637,12 @@ const proofEvidence = ref<InstanceType<typeof MobileEvidence>>();
 .detail-actions__hint {
   font-size: var(--mobile-type-name);
   color: var(--mobile-workspace-ink);
-  line-height: 1.45;
+  line-height: 1.4;
 }
-.detail-actions__progress { margin-top: 6px; }
+.detail-actions__progress { margin-top: 2px; }
 /* #ifdef APP && VUE3-VAPOR */
 .detail-route-card { margin-bottom: 14px; }
-.detail-actions { padding-top: 10px; padding-bottom: 8px; }
+.detail-actions { padding-top: 2px; padding-bottom: 8px; }
 .detail-actions__progress { margin-top: 10px; }
 /* #endif */
 .detail-sync-warning { display: flex; align-items: center; justify-content: space-between; @include native-layout.gap(8px); }
@@ -672,6 +676,10 @@ const proofEvidence = ref<InstanceType<typeof MobileEvidence>>();
   background: var(--tms-primary-soft);
 }
 .detail-station__kind { color: var(--mobile-workspace-accent); font-size: var(--mobile-type-label); font-weight: 700; }
+/* #ifndef APP */
+.detail-station.mobile-row { padding-block: 12px; }
+.detail-station .mobile-row__body { gap: 4px; }
+/* #endif */
 
 .pending-footer {
   @include native-layout.grid-flow(row);
@@ -691,6 +699,7 @@ const proofEvidence = ref<InstanceType<typeof MobileEvidence>>();
 
 /* #ifdef APP && VUE3-VAPOR */
 .detail-section { margin-top: 16px; }
+.detail-view-tabs { margin-top: 8px; margin-bottom: 8px; }
 .pending-footer__charge { flex: 1 1 44px; margin-right: 12px; }
 .pending-footer__money { margin-top: 2px; }
 .detail-sync-warning { margin-bottom: 8px; }

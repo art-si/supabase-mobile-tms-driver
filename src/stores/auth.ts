@@ -102,12 +102,14 @@ export const useAuthStore = defineStore('auth', {
     },
     async enterFromWorkspace() {
       this.hydrate()
+      const revision = sessionRevision
       const session = await requestWorkspaceSession('tms-driver')
       if (this.session && this.session.user.id !== session.user.id) throw new Error('账号已切换，请重新进入。')
       const summary = await getProfileSummary(session.access_token)
+      await useDictionaryStore().load(session.access_token, true)
+      if (revision !== sessionRevision) throw new Error('登录状态已变更，请重新登录')
       useProfileStore().$patch({ summary })
       this.session = session
-      await useDictionaryStore().load(session.access_token, true)
     },
     async login(account: string, password: string) {
       const session = await driverPasswordLogin(account.trim(), password)
@@ -130,7 +132,7 @@ export const useAuthStore = defineStore('auth', {
         this.persist()
         return session
       } catch (error) {
-        try { await signOut(session.access_token) } catch { /* Local credentials are still cleared. */ }
+        try { await signOut(session.access_token, workspaceAccount()) } catch { /* Local credentials are still cleared. */ }
         if (revision === sessionRevision) this.clearSession()
         throw error
       }
@@ -140,7 +142,8 @@ export const useAuthStore = defineStore('auth', {
       await bindDriverWechatPhone(phoneCode, this.token)
     },
     async refreshSession(redirect = true) {
-      if (workspaceAccount()) return this.enterFromWorkspace()
+      // Only a borrowed workspace session has no refresh credential.
+      if (workspaceAccount() && !this.session?.refresh_token) return this.enterFromWorkspace()
       const revision = sessionRevision
       if (pendingRefresh?.revision === revision) return pendingRefresh.promise
 
@@ -169,15 +172,18 @@ export const useAuthStore = defineStore('auth', {
       return promise
     },
     async logout() {
-      if (leaveWorkspace()) return
+      if (workspaceAccount() && !this.session?.refresh_token) {
+        leaveWorkspace()
+        return
+      }
       if (this.session?.access_token) {
         try {
-          await signOut(this.session.access_token)
+          await signOut(this.session.access_token, workspaceAccount())
         } catch {
           // Local logout still clears stale credentials if remote logout is unavailable.
         }
       }
-      this.clearSession(true)
+      this.clearSession(!leaveWorkspace())
     }
   }
 })

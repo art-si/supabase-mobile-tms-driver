@@ -6,6 +6,7 @@ import { usePullDownRefresh } from '@mobile-core/pull-down-refresh'
 import { mergePageRows } from '@mobile-core/list-rows'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
 import MobileEmptyState from '@mobile-core/components/MobileEmptyState.vue'
+import MobileSectionHeading from '@mobile-core/components/MobileSectionHeading.vue'
 import MobileIcon from '@mobile-core/components/MobileIcon.vue'
 import MobileListFooter from '@mobile-core/components/MobileListFooter.vue'
 import MobileLoadError from '@mobile-core/components/MobileLoadError.vue'
@@ -93,19 +94,14 @@ function openApplication() {
 
 <template>
   <wd-config-provider :theme="themeName">
-    <MobileWorkspace :workbench-preset="theme.preset" :container-class="['page driver-page', screenClass]">
+    <MobileWorkspace :workbench-preset="theme.preset" :container-class="['mobile-compact', 'page driver-page', screenClass]">
       <MobileTopBar :title="info.title" show-back capsule="always" back-fallback="/pages/mine/index" />
       <view class="driver-content" role="main">
         <TmsPageSkeleton v-if="!records" label="正在同步预约记录…" :error="error" @retry="load()" />
         <template v-else>
           <view class="driver-card driver-stack appointment-action">
-            <view class="appointment-action__heading">
-              <view class="mobile-row__icon"><MobileIcon name="vehicle" tone="accent" size="18px" /></view>
-              <view class="appointment-action__copy">
-                <text class="section-title" role="heading" aria-level="2">车辆入场申请</text>
-                <text class="driver-copy">{{ eligible ? `有 ${eligible} 张运单可预约，入场时间由调度确认。` : info.scope }}</text>
-              </view>
-            </view>
+            <MobileSectionHeading class="section-title" icon="vehicle" title="车辆入场申请"
+              :description="eligible ? `有 ${eligible} 张运单可预约，入场时间由调度确认。` : info.scope" />
             <MobileAction v-if="eligible" class="tms-primary-action" :disabled="loading || loadingMore || !!error" @click="openApplication">
               <text class="mobile-action__label">申请入场</text>
             </MobileAction>
@@ -149,8 +145,6 @@ function openApplication() {
 <style scoped lang="scss">
 @use '@mobile-core/styles/native-layout.scss' as native-layout;
 
-.appointment-action__heading { display: flex; align-items: center; @include native-layout.gap(12px); }
-.appointment-action__copy { @include native-layout.grid-flow; min-width: 0; @include native-layout.gap(2px); }
 .appointment-action__notice { padding-top: 8px; border-top: 1px solid var(--mobile-workspace-line); }
 .appointment-records__heading .mobile-group-title { min-width: 0; margin: 0; overflow-wrap: anywhere; }
 .appointment-record { @include native-layout.grid-flow; min-width: 0; @include native-layout.gap(6px); overflow-wrap: anywhere; }
@@ -160,8 +154,6 @@ function openApplication() {
 .appointment-record__time { min-width: 0; color: var(--mobile-workspace-ink); font-size: var(--mobile-type-title); font-weight: 720; font-variant-numeric: tabular-nums; }
 
 /* #ifdef APP && VUE3-VAPOR */
-.appointment-action__heading { flex-direction: row; margin-bottom: 12px; }
-.appointment-action__copy { flex: 1; }
 .appointment-records__heading { margin-bottom: 12px; }
 .appointment-record__no { flex: 1; margin-right: 6px; }
 .appointment-record__when { margin-top: 6px; margin-bottom: 6px; }

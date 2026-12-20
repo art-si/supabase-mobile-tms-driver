@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import MobileSectionHeading from '@mobile-core/components/MobileSectionHeading.vue'
 import { computed, ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
@@ -35,7 +36,19 @@ const documents = computed(() => {
     { label: '身份证', status: result.identityStatus },
     { label: '驾驶证', status: result.licenseStatus },
     { label: '从业资格证', status: result.qualificationStatus },
-  ].map(item => ({ name: item.label, verified: item.status === 'verified', meta: statuses[item.status] ?? { label: '状态待确认', tone: 'gray' as const } }))
+  ].map(item => ({ name: item.label, status: item.status, verified: item.status === 'verified', meta: statuses[item.status] ?? { label: '状态待确认', tone: 'gray' as const } }))
+})
+const summary = computed(() => {
+  const result = certification.value
+  if (!result?.required) return { label: '无需认证', tone: 'gray', reason: '当前身份无需司机认证。' } as const
+  if (result.certified) return { label: '认证通过', tone: 'green', reason: '系统已确认所需证件审核通过。' } as const
+  const pending = documents.value.some(item => item.status === 'pending')
+    && documents.value.every(item => item.verified || item.status === 'pending')
+  return {
+    label: pending ? '审核中' : '尚未通过',
+    tone: pending ? 'blue' : 'orange',
+    reason: result.reason || (pending ? '证件正在审核中，请等待车队确认。' : '证件资料尚未审核通过。'),
+  } as const
 })
 
 onShow(() => void load())
@@ -57,22 +70,19 @@ async function load() {
 
 <template>
   <wd-config-provider :theme="themeName">
-    <MobileWorkspace :workbench-preset="theme.preset" :container-class="['page driver-page', screenClass]">
+    <MobileWorkspace :workbench-preset="theme.preset" :container-class="['mobile-compact', 'page driver-page', screenClass]">
       <MobileTopBar title="司机认证" capsule="always" show-back back-fallback="/pages/mine/index" />
       <view class="driver-content" role="main">
         <TmsPageSkeleton v-if="!certification" label="正在同步认证状态…" :error="loading ? '' : error" @retry="load" />
         <template v-else>
           <view class="driver-card driver-stack">
-            <view class="driver-stack" :aria-busy="loading || undefined">
+            <!-- 鸿蒙原生文本复用旧尺寸，结论变化时重新测量，保留同步按钮。 -->
+            <view :key="summary.label + summary.reason" class="driver-stack" :aria-busy="loading || undefined">
               <view class="driver-heading certification-head">
-                <text class="section-title" role="heading" aria-level="2">认证状态</text>
-                <MobileStatusTag
-                  :label="!certification.required ? '无需认证' : certification.certified ? '认证通过' : '尚未通过'"
-                  :tone="!certification.required ? 'gray' : certification.certified ? 'green' : 'orange'"
-                  hide-dot
-                />
+                <MobileSectionHeading class="section-title" icon="shield" title="认证状态" />
+                <MobileStatusTag :label="summary.label" :tone="summary.tone" hide-dot />
               </view>
-              <text class="driver-copy certification-reason">{{ !certification.required ? '当前身份无需司机认证。' : certification.certified ? '系统已确认所需证件审核通过。' : (certification.reason || '证件资料尚未审核通过。') }}</text>
+              <text class="driver-copy certification-reason">{{ summary.reason }}</text>
               <text v-if="certification.reviewedAt" class="driver-copy certification-reviewed">最近审核 {{ formatDateTime(certification.reviewedAt) }}</text>
             </view>
             <view class="certification-sync">
@@ -99,7 +109,7 @@ async function load() {
               <text class="driver-copy">{{ documents.filter(item => item.verified).length }} / {{ documents.length }} 已通过</text>
             </view>
             <view class="mobile-group">
-              <view v-for="(item, index) in documents" :class="{ 'mobile-row--divided': index > 0 }" :key="item.name" class="mobile-row mobile-row--static">
+              <view v-for="(item, index) in documents" :class="{ 'mobile-row--divided': index > 0 }" :key="item.name + item.status" class="mobile-row mobile-row--static">
                 <view class="mobile-row__icon"><MobileIcon :name="item.verified ? 'success' : 'document'" size="17px" tone="accent" /></view>
                 <text class="mobile-row__body mobile-row__label">{{ item.name }}</text>
                 <MobileStatusTag :label="item.meta.label" :tone="item.meta.tone" hide-dot />

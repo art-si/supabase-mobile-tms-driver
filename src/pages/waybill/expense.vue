@@ -125,7 +125,7 @@ async function handleSuccess(costId: string) {
 
 <template>
   <wd-config-provider :theme="themeName">
-    <MobileWorkspace :workbench-preset="theme.preset" :container-class="['page driver-page expense-page mobile-workspace--sticky-dock', themeName, screenClass]">
+    <MobileWorkspace :workbench-preset="theme.preset" :container-class="['mobile-compact', 'page driver-page expense-page mobile-workspace--sticky-dock', themeName, screenClass]">
       <MobileTopBar title="费用上报" capsule="always" show-back />
       <view v-if="submitted && !loading" class="driver-content" role="main">
         <MobileLoadError
@@ -158,7 +158,7 @@ async function handleSuccess(costId: string) {
           <text v-if="!context.canReport" class="driver-copy">当前运单尚未接受或已经取消，暂不能上报费用。</text>
           <view class="driver-heading expense-total">
             <view class="expense-total__copy">
-              <text id="expense-total-title" class="driver-copy" role="heading" aria-level="2">累计上报</text>
+              <MobileInlineLabel id="expense-total-title" class="driver-copy" role="heading" aria-level="2" icon="expense" label="累计上报" />
               <text class="expense-total__amount">{{ formatMoney(stats.totalAmount) }}</text>
             </view>
             <text class="driver-copy">{{ stats.reportCount }} 笔记录</text>
@@ -240,10 +240,15 @@ async function handleSuccess(costId: string) {
 .expense-identity { flex-wrap: wrap; @include native-layout.gap(6px); }
 .expense-total { flex-wrap: wrap; padding-top: 12px; border-top: 1px solid var(--mobile-workspace-line); }
 .expense-total__copy { min-width: 0; }
+/* #ifdef H5 */
+/* Avoid the platform font's implicit inline line box above the amount. */
+.expense-total__copy { display: grid; }
+.expense-totals__value { line-height: 1.5; }
+/* #endif */
 .expense-total__amount {
   display: block;
   margin-top: 4px;
-  color: var(--mobile-workspace-ink);
+  color: var(--mobile-workspace-accent);
   font-size: var(--mobile-type-display, var(--mobile-type-value));
   font-weight: 750;
   line-height: 1.15;

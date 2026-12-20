@@ -11,7 +11,11 @@ export const SUPABASE_URL =
 export const SUPABASE_KEY = import.meta.env.VITE_SUPABASE_KEY
 
 const client = createSupabaseRest<Session>(SUPABASE_URL, SUPABASE_KEY)
-export const { request, rpc, refreshToken, signOut, getStoragePublicUrl, removeStorageObjects } = client
+export const { request, rpc, refreshToken, getStoragePublicUrl, removeStorageObjects } = client
+
+export function signOut(token: string, localOnly = false) {
+  return localOnly ? request('/auth/v1/logout?scope=local', { method: 'POST', token }) : client.signOut(token)
+}
 
 export async function driverPasswordLogin(account: string, password: string) {
   return request<Session>('/functions/v1/driver-auth', {

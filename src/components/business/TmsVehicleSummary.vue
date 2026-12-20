@@ -64,6 +64,9 @@ function openVehicle() {
 /* #endif */
 .vehicle-thumbnail {
   width: 58px;
+  /* #ifdef APP && VUE3-VAPOR */
+  margin-right: 12px;
+  /* #endif */
   flex-shrink: 0;
   border-radius: var(--mobile-control-radius);
   overflow: hidden;

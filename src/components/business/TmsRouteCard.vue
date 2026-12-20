@@ -23,7 +23,7 @@ const props = withDefaults(defineProps<{
   variant?: 'default' | 'task' | 'compact' | 'list' | 'detail'
   title?: string
 }>(), {
-  showActions: true,
+  showActions: false,
   showProgress: false,
   showStatus: true,
   clickable: true,
@@ -87,8 +87,8 @@ const accessibilityLabel = computed(() => {
     <view v-else class="route-card__summary" :class="{ 'route-card__summary--task': variant === 'task' }">
       <view class="route-card__content">
         <TmsRouteSummary :waybill="waybill" :variant="variant" :show-status="showStatus" :heading="heading" :navigation="navigation">
-          <template v-if="variant === 'detail' && $slots.operations" #operations>
-            <slot name="operations" />
+          <template #operations>
+            <slot v-if="variant === 'detail'" name="operations" />
           </template>
         </TmsRouteSummary>
       </view>
@@ -98,17 +98,13 @@ const accessibilityLabel = computed(() => {
       <TmsProgress :status="waybill.status" />
     </view>
 
-    <view v-if="$slots.operations && (clickable || variant !== 'detail')" class="route-card__operations">
-      <slot name="operations" />
-    </view>
-
-    <view v-if="navigation || (showActions && $slots.default)" class="route-card__actions" :class="{ 'route-card__actions--task': variant === 'task', 'route-card__actions--detail': variant === 'detail' }">
-      <slot />
+    <view v-if="!!navigation || showActions" class="route-card__actions" :class="{ 'route-card__actions--task': variant === 'task', 'route-card__actions--detail': variant === 'detail', 'route-card__actions--list': variant === 'list' }">
+      <slot v-if="showActions" />
       <view v-if="navigation" class="route-card__nav" :class="{ 'route-card__nav--task': variant === 'task', 'route-card__nav--detail': variant === 'detail' }">
         <MobileAction :variant="variant === 'task' ? 'plain' : 'link'"
           :class="{ 'tms-secondary-action': variant === 'task' }" block
           :aria-label="`导航到${navigation.stop}`" @click="navigate">
-          <MobileInlineLabel icon="nav" label-tone="accent" label="导航" icon-size="17px" />
+          <MobileInlineLabel icon="nav" label-tone="accent" label="导航" icon-size="16px" />
         </MobileAction>
       </view>
     </view>
@@ -132,7 +128,7 @@ const accessibilityLabel = computed(() => {
   --route-card-padding: var(--mobile-workspace-card-padding, 16px);
   min-width: 0;
   background: var(--mobile-workspace-surface, var(--tms-surface));
-  border: 1px solid var(--mobile-workspace-line, var(--tms-line-subtle));
+  border: 1px solid transparent;
   border-radius: var(--mobile-workspace-card-radius, 20px);
 }
 
@@ -163,18 +159,16 @@ const accessibilityLabel = computed(() => {
   border-top: 1px solid var(--mobile-workspace-line, var(--tms-line-subtle));
 }
 
-.route-card__summary--task { padding-bottom: 12px; }
+.route-card__summary--task { padding-bottom: 8px; }
 
 .route-card__progress--task {
-  padding-top: 12px;
-  margin-bottom: 4px;
+  padding-top: 8px;
+  margin-bottom: 0;
   border-top: 1px solid var(--mobile-workspace-line);
 }
 
-.route-card__operations { margin: 0 var(--route-card-padding) 12px; }
-
 .route-card__actions--task {
-  padding-block: 10px var(--route-card-padding);
+  padding-block: 8px var(--route-card-padding);
   border-top: 0;
   @include native-layout.gap(8px);
 }
@@ -184,14 +178,30 @@ const accessibilityLabel = computed(() => {
   margin-inline-start: auto;
   /* #ifdef H5 */
   flex-basis: max(88px, 5.25rem);
+  @supports (width: 1ic) {
+    flex-basis: max(88px, 5.25rem, 4.5ic);
+  }
   /* #endif */
 }
+
+/* #ifdef H5 */
+@supports (width: 1ic) {
+  .route-card__progress :deep(.progress__label) { padding-inline: max(1px, 0.5ic - 7px); }
+}
+/* #endif */
 
 .route-card__actions--detail {
   --mobile-action-link-padding: 0 4px;
   justify-content: space-between;
   @include native-layout.gap(4px, column);
 }
+
+.route-card__actions--list { justify-content: flex-end; }
+/* #ifdef H5 */
+@media (prefers-contrast: more), (forced-colors: active) {
+  .route-card { border-color: var(--mobile-workspace-ink); }
+}
+/* #endif */
 
 .route-card--compact {
   border: 0;
@@ -224,13 +234,12 @@ const accessibilityLabel = computed(() => {
 .route-card__summary {
   flex-direction: row;
   align-self: stretch;
-  padding: 14px 16px;
+  padding: 12px;
 }
-.route-card__summary--task { padding-bottom: 12px; }
-.route-card__progress { margin: 0 16px 12px; }
-.route-card__operations { margin: 0 16px 12px; }
-.route-card__actions { margin: 0 16px; padding: 3px 0; }
-.route-card__actions--task { padding: 10px 0 14px; }
+.route-card__summary--task { padding-bottom: 8px; }
+.route-card__progress { margin: 0 12px; }
+.route-card__actions { margin: 0 12px; padding: 3px 0; }
+.route-card__actions--task { padding: 8px 0 12px; }
 .route-card__nav--task { margin-left: 8px; }
 /* #endif */
 </style>

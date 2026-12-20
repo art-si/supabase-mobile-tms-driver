@@ -16,5 +16,5 @@ const label = computed(
 </script>
 
 <template>
-  <MobileStatusTag :label="label" :tone="STATUS_TONE[status] || 'gray'" />
+  <MobileStatusTag :label="label" :tone="STATUS_TONE[status] || 'gray'" hide-dot />
 </template>

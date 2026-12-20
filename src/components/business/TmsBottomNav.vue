@@ -2,7 +2,8 @@
 import MobileBottomNav from '@mobile-core/components/MobileBottomNav.vue'
 
 type NavKey = 'home' | 'waybill' | 'mine'
-defineProps<{ active: NavKey }>()
+defineProps<{ active: NavKey; inPlace?: boolean }>()
+defineEmits<{ navigate: [key: string] }>()
 
 const items = [
   { key: 'home', label: '首页', icon: 'home', url: '/pages/home/index' },
@@ -12,5 +13,5 @@ const items = [
 </script>
 
 <template>
-  <MobileBottomNav :active="active" :items="items" liquid />
+  <MobileBottomNav :active="active" :items="items" :in-place="inPlace" liquid @navigate="$emit('navigate', $event)" />
 </template>

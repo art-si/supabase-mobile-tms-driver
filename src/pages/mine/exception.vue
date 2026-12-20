@@ -1,8 +1,11 @@
 <script setup lang="ts">
+import MobileSectionHeading from '@mobile-core/components/MobileSectionHeading.vue'
 import { computed, reactive, ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import { usePullDownRefresh } from '@mobile-core/pull-down-refresh'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
+import MobileConfirmDialog from '@mobile-core/components/MobileConfirmDialog.vue'
+import { useFormLeave } from '@mobile-core/form-leave'
 import MobileEmptyState from '@mobile-core/components/MobileEmptyState.vue'
 import MobileField from '@mobile-core/components/MobileField.vue'
 import MobilePickerTrigger from '@mobile-core/components/MobilePickerTrigger.vue'
@@ -44,6 +47,13 @@ const submitError = ref('')
 const formOpen = ref(false)
 const dateOpen = ref(false)
 const submitting = ref(false)
+let initialWaybill = ''
+let initialTime = form.time
+function hasDraft() {
+  return !!(form.type || form.stage || form.description.trim() || form.freight.trim()
+    || form.waybill !== initialWaybill || form.time !== initialTime)
+}
+const { leaveOpen, confirmBack, settleLeave } = useFormLeave(hasDraft, () => submitting.value)
 const receipt = ref('')
 const linkedWaybill = ref('')
 const linkUnavailable = ref(false)
@@ -70,6 +80,7 @@ async function load() {
       linkUnavailable.value = !choices.value.some(item => item.id === linkedWaybill.value)
       if (!linkUnavailable.value) {
         form.waybill = linkedWaybill.value
+        initialWaybill = form.waybill
         formOpen.value = true
       }
       linkedWaybill.value = ''
@@ -83,7 +94,10 @@ function start() {
   linkUnavailable.value = false
   receipt.value = ''
   formOpen.value = true
-  if (!form.type && !form.stage && !form.description && !form.freight) form.time = Date.now()
+  if (!hasDraft()) {
+    initialTime = Date.now()
+    form.time = initialTime
+  }
 }
 
 function clearError(field: FormField) {
@@ -106,7 +120,15 @@ async function submit() {
   if (extraFreight !== null && (!/^\d{1,8}(\.\d{1,2})?$/.test(amount) || extraFreight <= 0)) next.freight = '请输入大于 0、最多两位小数的金额。'
   errors.value = next
   const first = Object.keys(next)[0]
-  if (first) { await revealControl(`driver-exception-${first}`); return }
+  if (first) {
+    let target = `driver-exception-${first}`
+    // #ifdef APP && VUE3-VAPOR
+    // Native scrolling aligns the element at the top. Include its label.
+    target += '-group'
+    // #endif
+    await revealControl(target)
+    return
+  }
   if (!exceptionType || !stage) return
 
   submitting.value = true
@@ -122,6 +144,8 @@ async function submit() {
     receipt.value = choices.value.find(item => item.id === payload.waybillId)?.name || '关联运单'
     formOpen.value = false
     Object.assign(form, { type: '', stage: '', description: '', freight: '' })
+    initialWaybill = form.waybill
+    initialTime = form.time
     lastPayload = ''
     void revealControl('driver-exception-receipt')
   } catch (error) {
@@ -139,8 +163,8 @@ async function showRecords() {
 
 <template>
   <wd-config-provider :theme="themeName">
-    <MobileWorkspace :workbench-preset="theme.preset" :container-class="['page driver-page', screenClass, formOpen ? 'mobile-workspace--sticky-dock' : '']">
-      <MobileTopBar capsule="always" title="异常报备" :subtitle="formOpen ? '填写后提交给调度处理' : undefined" :confirm-back="async () => !submitting" show-back back-fallback="/pages/mine/index" />
+    <MobileWorkspace :workbench-preset="theme.preset" :container-class="['mobile-compact', 'page driver-page', screenClass, formOpen ? 'mobile-workspace--sticky-dock' : '']">
+      <MobileTopBar capsule="always" title="异常报备" :subtitle="formOpen ? '填写后提交给调度处理' : undefined" guard-system-back :confirm-back="confirmBack" show-back back-fallback="/pages/mine/index" />
       <view class="driver-content" :class="{ 'driver-content--docked': formOpen }" role="main">
         <MobileLoadError v-if="hasResult && loadError" inline title="报备记录刷新失败" message="当前显示上次查询结果。" @retry="load" />
         <TmsPageSkeleton v-if="!hasResult" compact label="正在加载异常报备…" :error="loadError" @retry="load" />
@@ -151,17 +175,18 @@ async function showRecords() {
         </view>
         <template v-else-if="formOpen">
           <view class="driver-card driver-stack">
-            <text class="section-title" role="heading" aria-level="2">运单与发生环节</text>
+            <MobileSectionHeading class="section-title" icon="waybill" title="运单与发生环节" />
             <template v-for="item in [{ field: 'waybill', label: '关联运单', options: choices }, { field: 'type', label: '异常类型', options: types }, { field: 'stage', label: '发生环节', options: stages }] as const" :key="item.field">
-              <MobileField :field="`driver-exception-${item.field}`" :label="item.label" :error="errors[item.field]" required>
+              <MobileField :id="`driver-exception-${item.field}-group`" :field="`driver-exception-${item.field}`" :label="item.label" :error="errors[item.field]" required>
                 <MobileSelect
+                  :anchored="item.field !== 'waybill'"
                   v-model="form[item.field]" :field="`driver-exception-${item.field}`" :label="item.label"
                   :placeholder="`请选择${item.label}…`" :options="item.options" :disabled="submitting"
                   @select="clearError(item.field)"
                 />
               </MobileField>
             </template>
-            <MobileField field="driver-exception-time" label="发生时间" :error="errors.time" required>
+            <MobileField id="driver-exception-time-group" field="driver-exception-time" label="发生时间" :error="errors.time" required>
               <MobilePickerTrigger
                 id="driver-exception-time" label="发生时间" placeholder="选择日期和时间…"
                 :value="occurredAt" :expanded="dateOpen" :disabled="submitting"
@@ -171,16 +196,16 @@ async function showRecords() {
             </MobileField>
           </view>
           <view class="driver-card driver-stack">
-            <text class="section-title" role="heading" aria-level="2">现场情况</text>
-            <MobileField v-model="form.description" field="driver-exception-description" label="异常说明" placeholder="说明发生了什么、当前影响…" :maxlength="1800" :error="errors.description" :disabled="submitting" required multiline @update:model-value="clearError('description')" />
-            <MobileField v-model="form.freight" field="driver-exception-freight" label="预计额外运费（元，选填）" inputmode="decimal" placeholder="如无额外运费可留空" :error="errors.freight" :disabled="submitting" @update:model-value="clearError('freight')" />
+            <MobileSectionHeading class="section-title" icon="warning" title="现场情况" />
+            <MobileField id="driver-exception-description-group" v-model="form.description" field="driver-exception-description" label="异常说明" placeholder="说明发生了什么、当前影响…" :maxlength="1800" :error="errors.description" :disabled="submitting" required multiline @update:model-value="clearError('description')" />
+            <MobileField id="driver-exception-freight-group" v-model="form.freight" field="driver-exception-freight" label="预计额外运费（元，选填）" inputmode="decimal" placeholder="如无额外运费可留空" :error="errors.freight" :disabled="submitting" @update:model-value="clearError('freight')" />
             <text class="driver-copy">预计金额供调度和财务复核，提交后不会直接计费。</text>
           </view>
         </template>
         <template v-else>
           <text v-if="linkUnavailable" class="driver-copy" role="status">当前运单无法关联报备，请联系调度确认。</text>
           <view class="driver-heading exception-list-head">
-            <text class="section-title" role="heading" aria-level="2">最近报备</text>
+            <MobileSectionHeading class="section-title" icon="notice" title="最近报备" />
             <MobileLoadingStatus v-if="loading" label="正在刷新…" />
             <MobileAction v-if="choices.length" class="tms-primary-action" :disabled="loading" @click="start">
               <text class="mobile-action__label">新增报备</text>
@@ -208,6 +233,10 @@ async function showRecords() {
           </MobileAction>
         </view>
       </view>
+      <MobileConfirmDialog
+        v-model="leaveOpen" title="离开异常报备？" message="尚未提交的报备内容会丢失。"
+        confirm-text="离开" @confirm="settleLeave(true)" @cancel="settleLeave(false)"
+      />
       <MobileCalendarDate
         v-if="formOpen" :model-value="Number.isFinite(form.time) ? form.time : Date.now()"
         v-model:visible="dateOpen" title="选择发生时间" trigger-id="driver-exception-time" show-time

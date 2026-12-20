@@ -3,7 +3,7 @@ import { onShow } from '@dcloudio/uni-app'
 import { getUserFacingErrorMessage } from '@/api/supabase'
 import { useProfileStore } from '@/stores/profile'
 
-export function useDriverProfile(errorMessage: string) {
+export function useDriverProfile(errorMessage: string, embedded = false) {
   const profile = useProfileStore()
   const syncing = ref(false)
   const loadError = ref('')
@@ -22,6 +22,6 @@ export function useDriverProfile(errorMessage: string) {
     }
   }
 
-  onShow(() => { void load() })
+  if (!embedded) onShow(() => { void load() })
   return { profile, syncing, loadError, showSkeleton, load }
 }

@@ -16,9 +16,14 @@ useStartupData(useAuthStore, useDictionaryStore)
 
 const appearanceAuth = useAuthStore()
 useBusinessAppearance(() => appearanceAuth.session, SUPABASE_URL, SUPABASE_KEY)
+// #ifdef H5
+import { useAndroidWindowTheme } from '@mobile-core/android-window'
+useAndroidWindowTheme()
+// #endif
 </script>
 
 <style lang="scss">
+@use 'sass:meta';
 @use '@mobile-core/styles/business-appearance.scss' as appearance;
 @use '@mobile-core/styles/global.scss' as mobile;
 @use '@mobile-core/styles/workspace.scss';
@@ -102,10 +107,19 @@ uni-scroll-view .uni-scroll-view {
 
 @include appearance.apply('tms', '.driver-page');
 @include appearance.native-workbench('tms');
+@if meta.mixin-exists('transport-apply', 'workspace') {
+  @include workspace.transport-apply('driver');
+}
+@if meta.mixin-exists('account-pages', 'appearance') {
+  @include appearance.account-pages('.driver-page');
+}
+@if meta.mixin-exists('operation-pages', 'appearance') {
+  @include appearance.operation-pages('driver', 'tms');
+}
 
 /* #ifdef APP && VUE3-VAPOR */
 /* Match the H5 driver-content gap on Vapor, where grid gap is unavailable. */
-.driver-card { margin-bottom: 16px; }
+.driver-card { margin-bottom: 12px; }
 .section-title { margin-bottom: 8px; }
 /* #endif */
 </style>

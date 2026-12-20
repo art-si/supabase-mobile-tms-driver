@@ -58,7 +58,7 @@ const readySelectors = {
   mine: '.mine-page__content',
   settings: '.settings-page__content',
   exception: '.exception-actions, .driver-content .driver-card, .mobile-empty, .mobile-load-error',
-  appointments: '.appointment-action__heading, .mobile-load-error',
+  appointments: '.appointment-action, .mobile-load-error',
   'appointment-apply': '.appointment-facts, .mobile-empty, .driver-content .driver-card, .mobile-load-error',
 }
 

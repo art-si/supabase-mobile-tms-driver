@@ -22,7 +22,6 @@ withDefaults(
 <style scoped lang="scss">
 .record-time-notice {
   min-width: 0;
-  margin-top: 16rpx;
   padding: 18rpx 20rpx;
   border: 1rpx solid rgba(var(--tms-primary-rgb), 0.16);
   border-radius: 16rpx;
@@ -38,4 +37,14 @@ withDefaults(
   min-width: 0;
   flex: 1;
 }
+
+/* #ifdef APP && VUE3-VAPOR */
+.record-time-notice { margin-top: 10px; margin-bottom: 10px; }
+.record-time-notice__copy {
+  margin-left: 6px;
+  font-size: var(--mobile-type-caption);
+  color: var(--tms-info);
+  line-height: 1.55;
+}
+/* #endif */
 </style>

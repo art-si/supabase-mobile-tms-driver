@@ -333,7 +333,7 @@ const attachmentViewer = ref<InstanceType<typeof MobileImagePreview>>();
       <text>{{ syncWarning }}</text>
     </view>
 
-    <MobileSegmented v-if="hasBothTypes" v-model="selected" :options="filters" label="筛选运单记录" />
+    <MobileSegmented single-row v-if="hasBothTypes" class="tracking-card__filters" v-model="selected" :options="filters" label="筛选运单记录" />
 
     <view v-if="visibleItems.length" class="tracking-list" role="list">
       <view v-for="(item, index) in visibleItems" :key="item.id" class="tracking-item" :class="'tracking-item--' + item.tone" role="listitem">
@@ -344,9 +344,9 @@ const attachmentViewer = ref<InstanceType<typeof MobileImagePreview>>();
         <view class="tracking-item__content" :class="{ 'tracking-item__content--last': index === visibleItems.length - 1 }">
           <text class="tracking-item__title" role="heading" aria-level="3">{{ item.title }}</text>
           <view class="tracking-item__meta">
-            <text>{{ timeLabel(item) }}</text>
-            <text>{{ item.source }}</text>
-            <text v-if="item.operator">{{ item.operator }}</text>
+            <text class="tracking-item__meta-value">{{ timeLabel(item) }}</text>
+            <text class="tracking-item__meta-value">{{ item.source }}</text>
+            <text v-if="item.operator" class="tracking-item__meta-value">{{ item.operator }}</text>
           </view>
           <text class="driver-copy">{{ item.description }}</text>
 
@@ -361,7 +361,7 @@ const attachmentViewer = ref<InstanceType<typeof MobileImagePreview>>();
           </view>
           <view v-if="expanded === item.id" class="tracking-item__details">
             <view v-if="item.metrics.length" class="tracking-item__meta">
-              <text v-for="metric in item.metrics" :key="metric">{{ metric }}</text>
+              <text v-for="metric in item.metrics" :key="metric" class="tracking-item__meta-value">{{ metric }}</text>
             </view>
             <text v-if="item.location" class="driver-copy">{{ item.location }}</text>
             <text v-if="item.remark" class="driver-copy">备注 · {{ item.remark }}</text>
@@ -445,7 +445,17 @@ const attachmentViewer = ref<InstanceType<typeof MobileImagePreview>>();
 
 /* #ifdef APP && VUE3-VAPOR */
 .tracking-card__head, .tracking-card__warning { margin-bottom: 12px; }
+.tracking-card__filters { margin-bottom: 10px; }
 .tracking-item__meta, .tracking-item__details { margin-top: 4px; }
+.tracking-item__meta-value {
+  min-width: 0;
+  flex-shrink: 1;
+  margin-right: 10px;
+  margin-bottom: 3px;
+  color: var(--mobile-workspace-muted);
+  font-size: var(--mobile-type-caption);
+  line-height: 1.4;
+}
 .tracking-item__action { margin-right: 12px; }
 /* #endif */
 </style>

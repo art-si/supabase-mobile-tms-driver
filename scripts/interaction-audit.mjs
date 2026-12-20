@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { chromium } from 'playwright'
@@ -9,6 +10,10 @@ const waybillId = process.env.TMS_AUDIT_WAYBILL_ID || '9ca1a6d0-a3f9-45fb-adea-5
 const output = resolve(process.env.TMS_AUDIT_OUTPUT || 'artifacts/interaction-audit')
 const base = process.env.TMS_AUDIT_BASE || 'http://127.0.0.1:5173/'
 const phase = process.env.TMS_AUDIT_PHASE || process.argv[4] || 'all'
+if (phase === 'drafts') {
+  if (!fixtureMode) throw new Error('Draft checks require isolated fixtures.')
+  process.env.TMS_AUDIT_STATE = 'drafts'
+}
 const width = Number(process.env.TMS_AUDIT_WIDTH || 393)
 const results = []
 const dialogs = []
@@ -145,6 +150,56 @@ try {
     await page.locator('.login-form__button').click()
     await page.waitForURL(/#\/pages\/home\/index/, { timeout: 25000 })
   })
+
+  if (phase === 'drafts') {
+    const button = name => page.getByRole('button', { name, exact: true }).last()
+    const id = encodeURIComponent(waybillId)
+    for (const [kind, route, field, value] of [
+      ['departure', 'execution-operation?action=departure', 'execution-odometer', '72403'],
+      ['return', 'execution-operation?action=completion', 'execution-odometer', '73201'],
+      ['loading', 'cargo-operation?type=loading', 'cargo-net-weight', '18.2'],
+      ['unloading', 'cargo-operation?type=unloading', 'cargo-net-weight', '18.1'],
+    ]) {
+      const selector = '#' + field + ' input'
+      await visit('/pages/waybill/' + route + '&id=' + id, selector)
+      const input = page.locator(selector)
+      const initial = await input.inputValue()
+      await step(kind + '-changed', async () => {
+        await input.fill(value)
+        await button('返回上一页').click()
+        await button('继续编辑').waitFor()
+      })
+      await step(kind + '-retained', async () => {
+        await button('继续编辑').click()
+        assert.equal(await input.inputValue(), value)
+      })
+      await step(kind + '-reverted', async () => {
+        await input.fill(initial)
+        await button('返回上一页').click()
+        await page.waitForURL(/#\/pages\/waybill\/detail/)
+      })
+    }
+    await visit('/pages/waybill/detail?id=' + id, detailReady)
+    const signer = page.locator('#signature-signer input')
+    await button('办理签收').click()
+    const original = await signer.inputValue()
+    await step('signature-close-dirty', async () => {
+      await signer.fill('测试签收人')
+      await button('取消').click()
+      await button('继续编辑').waitFor()
+    })
+    await step('signature-keep-dirty', async () => {
+      await button('继续编辑').click()
+      assert.equal(await signer.inputValue(), '测试签收人')
+    })
+    await step('signature-discard', async () => {
+      await button('关闭签收确认').click()
+      await button('放弃修改').click()
+      await signer.waitFor({ state: 'hidden' })
+      await button('办理签收').click()
+      assert.equal(await signer.inputValue(), original)
+    })
+  }
 
   if (phase === 'documents') {
     const state = process.env.TMS_AUDIT_STATE
@@ -555,6 +610,21 @@ try {
         await documents.waitFor()
         await page.locator('.mobile-row').filter({ hasText: '从业资格证' }).getByText('尚未通过', { exact: true }).waitFor()
         await page.getByText('身份证、驾驶证和从业资格证尚未全部审核通过', { exact: true }).waitFor()
+        const refresh = page.getByRole('button', { name: '刷新认证状态' })
+        const pending = page.locator('.certification-head').getByText('审核中', { exact: true })
+        await refresh.click()
+        await pending.waitFor()
+        await refresh.click()
+        await page.getByText('同步失败，当前显示上次的认证状态。').waitFor()
+        assert(await pending.isVisible())
+        await page.getByRole('button', { name: '重试认证状态' }).click()
+        await page.getByText('已撤销', { exact: true }).waitFor()
+        const reason = page.locator('.certification-reason')
+        await reason.filter({ hasText: '照片后重新审核。' }).waitFor()
+        assert(await reason.evaluate(el => el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth + 1))
+        await refresh.click()
+        await page.getByText('认证通过', { exact: true }).waitFor()
+        assert.equal(await page.getByText('已审核通过', { exact: true }).count(), 3)
       }
     })
   }
@@ -990,9 +1060,25 @@ try {
     const value = await page.locator('.expense-field__compact-picker .mobile-select__control').innerText()
     if (!value.trim() || value.includes('选填')) throw new Error(`Payment method was not selected: ${value}`)
   })
+  await step('expense-keep-changes', async () => {
+    const amount = page.locator('#expense-amount input')
+    await amount.fill('87.65')
+    await page.getByRole('button', { name: '关闭费用上报', exact: true }).click()
+    await page.getByRole('button', { name: '继续编辑', exact: true }).click()
+    if (await amount.inputValue() !== '87.65') throw new Error('Expense amount lost after cancel')
+  })
+  await step('expense-discard-changes', async () => {
+    await page.getByRole('button', { name: '关闭费用上报', exact: true }).click()
+    await page.getByRole('button', { name: '放弃修改', exact: true }).click()
+    await page.getByRole('dialog', { name: '新增费用上报', exact: true }).waitFor({ state: 'hidden' })
+  })
   await visit(`/pages/waybill/expense?id=${encodeURIComponent(waybillId)}`, '.expense-page__content')
   await page.locator('.expense-footer uni-button').click()
-  await step('expense-sheet-close', () => page.getByRole('button', { name: '关闭费用上报', exact: true }).click())
+  await step('expense-sheet-close', async () => {
+    if (await page.locator('#expense-amount input').inputValue()) throw new Error('Discarded amount retained')
+    await page.getByRole('button', { name: '关闭费用上报', exact: true }).click()
+    await page.getByRole('dialog', { name: '新增费用上报', exact: true }).waitFor({ state: 'hidden' })
+  })
 
   for (const document of ['行驶证', '运输证']) {
     await visit('/pages/vehicle/index', '.vehicle-card')
@@ -1004,8 +1090,29 @@ try {
   }
 
   if (phase === 'all' || phase === 'forms' || phase === 'mine') {
+  if (fixtureMode) await step('tab-header-consistency', async () => {
+    const headers = []
+    for (const tab of ['home', 'waybill', 'mine']) {
+      await visit(`/pages/${tab}/index`, '.top-bar__title')
+      headers.push(await page.locator('.top-bar__title:visible').last().evaluate(el => {
+        const { fontSize, fontWeight, lineHeight } = getComputedStyle(el)
+        const { left, top } = el.getBoundingClientRect()
+        return { fontSize, fontWeight, lineHeight, left, top }
+      }))
+    }
+    const [home, tasks, mine] = headers
+    assert.deepEqual(mine, tasks)
+    // The home header also carries the driver's identity under the title.
+    assert.deepEqual({ ...home, top: tasks.top }, tasks)
+    assert.ok(Math.abs(home.top - tasks.top) <= 2)
+  })
   await visit('/pages/mine/index', '.mine-page__content')
-  await step('mine-refresh', () => page.locator('[aria-label="刷新司机档案"]').click(), { delay: 1200 })
+  await step('mine-refresh', async () => {
+    assert.equal(await page.locator('.top-bar__icon--trailing:visible').count(), 0)
+    const request = page.waitForRequest(item => item.url().includes('tms_get_driver_mobile_profile'))
+    await pullDown()
+    await request
+  }, { delay: 1200 })
   await step('mine-help-open', async () => {
     await page.getByRole('button', { name: '使用说明', exact: true }).click()
     await page.locator('.mine-help__panel').waitFor({ state: 'visible' })

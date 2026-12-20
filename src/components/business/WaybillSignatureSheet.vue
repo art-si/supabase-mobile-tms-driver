@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, nextTick, reactive, ref, watch } from 'vue'
 import { getWaybillExecutionContext, signWaybill, uploadWaybillProofFiles } from '@/api/waybill'
 import type { Waybill } from '@/api/types'
 import { getUserFacingErrorMessage } from '@/api/supabase'
@@ -7,6 +7,8 @@ import TmsRecordTimeNotice from '@/components/business/TmsRecordTimeNotice.vue'
 import MobileCalendarDate from '@mobile-core/components/MobileCalendarDate.vue'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
 import MobileBottomSheet from '@mobile-core/components/MobileBottomSheet.vue'
+import MobileConfirmDialog from '@mobile-core/components/MobileConfirmDialog.vue'
+import { useSheetFieldKeyboard } from '@mobile-core/form-focus'
 import MobileEvidence from '@mobile-core/components/MobileEvidence.vue'
 import MobileField from '@mobile-core/components/MobileField.vue'
 import MobilePickerTrigger from '@mobile-core/components/MobilePickerTrigger.vue'
@@ -41,10 +43,25 @@ const form = reactive({
 const datePickerVisible = ref(false)
 const signedAtLabel = computed(() => formatDateTime(new Date(form.signedAt).toISOString()))
 
-const visible = computed({
-  get: () => props.modelValue,
-  set: (value) => emit('update:modelValue', value)
-})
+const visible = computed(() => props.modelValue)
+const { adjustPosition, keyboardHeight, bodyScrollTarget, fieldKeyboard } = useSheetFieldKeyboard(() => props.modelValue)
+const discardVisible = ref(false)
+const draft = () => JSON.stringify([signedAtLabel.value, form.signerName, form.receiptUrls, form.signatureUrls, form.remark])
+let initialDraft = ''
+let loadRevision = 0
+
+function closeSheet() {
+  discardVisible.value = false
+  emit('update:modelValue', false)
+}
+
+async function requestClose() {
+  if (!visible.value || state.submitting || state.uploading || discardVisible.value) return
+  if (!initialDraft || draft() === initialDraft) return closeSheet()
+  // Finish dispatching Back to the sheet before presenting another layer.
+  await nextTick()
+  if (visible.value && !state.submitting && !state.uploading) discardVisible.value = true
+}
 const submitMissing = computed(() => {
   const missing: string[] = []
   if (!form.signerName.trim()) missing.push('签收人')
@@ -61,14 +78,17 @@ const canSubmit = computed(
     !state.uploading
 )
 
-watch(
-  () => props.modelValue,
-  (value) => {
-    if (value) void load()
-  }
-)
+watch(visible, open => {
+  if (open) return void load()
+  loadRevision++
+  discardVisible.value = false
+  datePickerVisible.value = false
+  state.loading = false
+}, { immediate: true })
 
 async function load() {
+  const revision = ++loadRevision
+  initialDraft = ''
   state.error = ''
   state.submitError = ''
   const waybill = props.waybill
@@ -81,16 +101,19 @@ async function load() {
     const context = await auth.withFreshAccess((token) =>
       getWaybillExecutionContext(token, waybill.id)
     )
+    if (revision !== loadRevision) return
     const record = context.record
     form.signedAt = record?.signedAt ? new Date(record.signedAt).getTime() : Date.now()
     form.signerName = record?.signerName || waybill.receiverName || ''
     form.receiptUrls = [...(record?.receiptUrls || [])]
     form.signatureUrls = [...(record?.signatureUrls || [])]
     form.remark = record?.signatureRemark || ''
+    initialDraft = draft()
   } catch (error) {
+    if (revision !== loadRevision) return
     state.error = getUserFacingErrorMessage(error, '签收信息加载失败，请重试')
   } finally {
-    state.loading = false
+    if (revision === loadRevision) state.loading = false
   }
 }
 
@@ -142,7 +165,7 @@ async function submit() {
       form.remark.trim() || null
     )
     emit('success')
-    visible.value = false
+    closeSheet()
   } catch (error) {
     state.submitError = getUserFacingErrorMessage(error, '签收失败，已保留回单和签字照片，请重试。')
   } finally {
@@ -162,7 +185,10 @@ function showError(error: unknown, fallback: string) {
 
 <template>
   <MobileBottomSheet
-    v-model="visible"
+    :model-value="visible"
+    @update:model-value="requestClose"
+    :keyboard-height="keyboardHeight"
+    :body-scroll-target="bodyScrollTarget"
     title="签收确认"
     close-label="关闭签收确认"
     :busy="state.submitting || Boolean(state.uploading)"
@@ -185,6 +211,7 @@ function showError(error: unknown, fallback: string) {
           <TmsRecordTimeNotice subject="签收时间" />
           <MobileField
             v-model="form.signerName" field="signature-signer" label="签收人"
+            :adjust-position="adjustPosition" @keyboard="fieldKeyboard($event, 'signature-signer')"
             :maxlength="50" required :disabled="state.submitting" placeholder="填写实际签收人…"
           />
         </view>
@@ -199,7 +226,7 @@ function showError(error: unknown, fallback: string) {
               {{ kind === 'receipt' ? form.receiptUrls.length + '/5' : form.signatureUrls.length + '/3' }} 张
             </text>
           </view>
-          <text class="signature-sheet__copy">
+          <text class="signature-sheet__copy signature-sheet__hint">
             {{ kind === 'receipt' ? '请拍清单号和签收信息。' : '请拍收货人签字后的确认凭证。' }}
           </text>
           <MobileEvidence
@@ -217,6 +244,7 @@ function showError(error: unknown, fallback: string) {
         <view class="signature-sheet__fields">
           <MobileField
             v-model="form.remark" field="signature-remark" label="备注"
+            :adjust-position="adjustPosition" @keyboard="fieldKeyboard($event, 'signature-remark')"
             multiline :maxlength="300" :disabled="state.submitting" placeholder="可填写货损、少货或现场说明…"
           />
         </view>
@@ -230,7 +258,7 @@ function showError(error: unknown, fallback: string) {
           {{ submitMissing.length ? '还需 ' + submitMissing.join('、') : '签收后还需录入收车时间和里程。' }}
         </text>
         <view class="signature-sheet__controls">
-          <MobileAction class="signature-sheet__action tms-secondary-action" :disabled="state.submitting || Boolean(state.uploading)" @click="visible = false">取消</MobileAction>
+          <MobileAction class="signature-sheet__action tms-secondary-action" :disabled="state.submitting || Boolean(state.uploading)" @click="requestClose">取消</MobileAction>
           <MobileAction
             class="signature-sheet__action signature-sheet__submit tms-primary-action" :disabled="!canSubmit" :aria-busy="state.submitting"
             @click="submit"
@@ -244,6 +272,11 @@ function showError(error: unknown, fallback: string) {
       </view>
     </template>
     <template #overlay>
+      <MobileConfirmDialog
+        v-model="discardVisible" title="放弃签收修改？"
+        message="本次填写的签收信息、回单和签字照片不会保存。"
+        cancel-text="继续编辑" confirm-text="放弃修改" @confirm="closeSheet"
+      />
       <MobileCalendarDate
         v-model="form.signedAt" v-model:visible="datePickerVisible" title="选择签收时间" trigger-id="signature-time" show-time
       />
@@ -290,6 +323,7 @@ function showError(error: unknown, fallback: string) {
 /* #ifdef APP && VUE3-VAPOR */
 .signature-sheet__fields { margin-bottom: 12px; }
 .signature-sheet__section { flex-direction: row; margin-bottom: 10px; }
+.signature-sheet__hint { margin-bottom: 10px; }
 .signature-sheet__action { flex-direction: row; }
 /* #endif */
 </style>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import MobileSectionHeading from '@mobile-core/components/MobileSectionHeading.vue'
 import { computed, ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
@@ -91,7 +92,7 @@ function retrySection(type: CargoOperationType) {
 
 <template>
   <wd-config-provider :theme="themeName">
-    <MobileWorkspace :workbench-preset="theme.preset" :container-class="['page driver-page', screenClass]">
+    <MobileWorkspace :workbench-preset="theme.preset" :container-class="['mobile-compact', 'page driver-page', screenClass]">
       <MobileTopBar title="过磅记录" show-back capsule="always" back-fallback="/pages/waybill/index?service=weighbridge" />
       <view class="driver-content" role="main">
         <TmsPageSkeleton v-if="!waybill" label="正在同步过磅记录…" :error="error" @retry="load" />
@@ -104,7 +105,7 @@ function retrySection(type: CargoOperationType) {
 
           <view v-for="stop in sections" :key="stop.type" class="driver-card driver-stack" :aria-busy="stop.pending">
             <view class="driver-heading weighbridge-section__head">
-              <text class="section-title" role="heading" aria-level="2">{{ stop.name }}过磅</text>
+              <MobileSectionHeading class="section-title" icon="calculator" :title="stop.name + '过磅'" />
               <MobileStatusTag v-if="stop.record" :label="stop.record.operationStatus === 'completed' ? '资料已提交' : '已打卡'" :tone="stop.record.operationStatus === 'completed' ? 'green' : 'blue'" hide-dot />
             </view>
             <view v-if="stop.failure" class="weighbridge-recovery">

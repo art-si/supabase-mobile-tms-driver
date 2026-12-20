@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import MobileIcon from '@mobile-core/components/MobileIcon.vue'
 import MobileWorkspace from '@mobile-core/components/MobileWorkspace.vue'
 import MobileEmptyState from '@mobile-core/components/MobileEmptyState.vue'
 import MobileLoadError from '@mobile-core/components/MobileLoadError.vue'
@@ -47,14 +48,14 @@ const vehicleMetrics = computed(() => {
   return items
 })
 const vehicleFacts = computed(() => [
-  { label: '运营状态', value: vehicleStatusLabel.value },
-  { label: '燃料类型', value: fuelTypeLabel.value }
+  { label: '运营状态', icon: 'vehicle', value: vehicleStatusLabel.value },
+  { label: '燃料类型', icon: 'info', value: fuelTypeLabel.value }
 ].filter(item => item.value))
 </script>
 
 <template>
   <wd-config-provider :theme="themeName">
-    <MobileWorkspace :workbench-preset="theme.preset" :container-class="['page driver-page', screenClass]">
+    <MobileWorkspace :workbench-preset="theme.preset" :container-class="['mobile-compact', 'page driver-page', screenClass]">
       <MobileTopBar title="车辆详情" show-back back-fallback="/pages/mine/index" capsule="always" />
       <view class="driver-content" role="main">
         <TmsPageSkeleton
@@ -82,11 +83,13 @@ const vehicleFacts = computed(() => [
               <text class="mobile-group-title" role="heading" aria-level="2">车辆信息</text>
               <view class="mobile-group vehicle-specs">
                 <view class="mobile-row mobile-row--static">
-                  <view class="mobile-row__body"><text class="mobile-row__label">审核状态</text></view>
+                  <view class="mobile-row__icon"><MobileIcon name="shield" tone="accent" size="18px" /></view>
+                <view class="mobile-row__body"><text class="mobile-row__label">审核状态</text></view>
                   <MobileStatusTag :label="auditStatusLabel"
                     :tone="vehicle.auditStatus === 'approved' ? 'green' : vehicle.auditStatus === 'rejected' ? 'red' : 'gray'" />
                 </view>
                 <view v-for="fact in vehicleFacts" :key="fact.label" class="mobile-row mobile-row--static mobile-row--divided">
+                  <view class="mobile-row__icon"><MobileIcon :name="fact.icon" tone="accent" size="18px" /></view>
                   <view class="mobile-row__body"><text class="mobile-row__label">{{ fact.label }}</text></view>
                   <text class="mobile-row__trailing mobile-row__detail mobile-row__value">{{ fact.value }}</text>
                 </view>

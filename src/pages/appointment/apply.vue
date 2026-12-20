@@ -1,8 +1,11 @@
 <script setup lang="ts">
+import MobileSectionHeading from '@mobile-core/components/MobileSectionHeading.vue'
 import { computed, ref } from 'vue'
 import { onLoad, onUnload } from '@dcloudio/uni-app'
 import { createLatestRequest } from '@mobile-core/latest-request'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
+import MobileConfirmDialog from '@mobile-core/components/MobileConfirmDialog.vue'
+import { useFormLeave } from '@mobile-core/form-leave'
 import MobileEmptyState from '@mobile-core/components/MobileEmptyState.vue'
 import MobileField from '@mobile-core/components/MobileField.vue'
 import MobilePickerTrigger from '@mobile-core/components/MobilePickerTrigger.vue'
@@ -39,6 +42,11 @@ const dateOpen = ref(false)
 const remark = ref('')
 const loading = ref(false)
 const saving = ref(false)
+const submitted = ref(false)
+const { leaveOpen, confirmBack, settleLeave } = useFormLeave(
+  () => !submitted.value && !!(scheduledAt.value || remark.value.trim() || (choices.value.length > 1 && selectedId.value)),
+  () => saving.value && !submitted.value
+)
 const error = ref('')
 const saveError = ref('')
 const validatedAt = ref(0)
@@ -75,6 +83,8 @@ watchAppointmentQuery('apply', query => {
   remark.value = ''
   loading.value = false
   saving.value = false
+  submitted.value = false
+  settleLeave(false)
   saveError.value = ''
   validatedAt.value = 0
   void load()
@@ -127,6 +137,7 @@ async function submit() {
       token, requestKind, waybill.id, new Date(time).toISOString(), requestRemark
     ))
     if (!isCurrent()) return
+    submitted.value = true
     backToRecords()
     uni.showToast({ title: '申请已提交，等待调度确认', icon: 'none' })
   } catch (cause) {
@@ -139,8 +150,8 @@ async function submit() {
 
 <template>
   <wd-config-provider :theme="themeName">
-    <MobileWorkspace :workbench-preset="theme.preset" :container-class="['page driver-page mobile-workspace--sticky-dock', screenClass]">
-      <MobileTopBar title="车辆入场申请" :eyebrow="info.title" show-back capsule="always" :back-fallback="listUrl" :confirm-back="async () => !saving" />
+    <MobileWorkspace :workbench-preset="theme.preset" :container-class="['mobile-compact', 'page driver-page mobile-workspace--sticky-dock', screenClass]">
+      <MobileTopBar title="车辆入场申请" :eyebrow="info.title" show-back capsule="always" :back-fallback="listUrl" guard-system-back :confirm-back="confirmBack" />
       <view class="driver-content driver-content--docked" role="main">
         <TmsPageSkeleton v-if="!eligible" label="正在核对可申请的运单…" :error="error" @retry="load" />
         <MobileEmptyState
@@ -151,7 +162,7 @@ async function submit() {
         </MobileEmptyState>
         <template v-else>
           <view class="driver-card driver-stack">
-            <text class="section-title" role="heading" aria-level="2">{{ kind === 'pickup' ? '提货' : '送货' }}运单和车辆</text>
+            <MobileSectionHeading class="section-title" icon="waybill" :title="(kind === 'pickup' ? '提货' : '送货') + '运单和车辆'" />
             <MobileField v-if="choices.length > 1" field="appointment-waybill" label="预约运单" :error="waybillError" required>
               <MobileSelect
                 v-model="selectedId" field="appointment-waybill" label="预约运单" placeholder="选择运单…"
@@ -179,7 +190,7 @@ async function submit() {
             </template>
           </view>
           <view class="driver-card driver-stack">
-            <text class="section-title" role="heading" aria-level="2">预计入场安排</text>
+            <MobileSectionHeading class="section-title" icon="schedule" title="预计入场安排" />
             <MobileField field="appointment-time" label="预计入场时间" :error="dateError" required>
               <MobilePickerTrigger
                 id="appointment-time" label="选择预计入场时间" placeholder="选择日期和时间…"
@@ -193,7 +204,7 @@ async function submit() {
               v-model="remark" field="appointment-remark" label="备注（选填）"
               placeholder="例如进场位置或装卸要求…" :maxlength="300" :disabled="saving" multiline
             />
-            <text class="driver-copy">申请提交后由调度确认，请以确认后的入场安排为准。</text>
+            <text class="driver-copy">请按调度确认的时间和地点入场。</text>
           </view>
         </template>
       </view>
@@ -203,6 +214,10 @@ async function submit() {
           <text class="mobile-action__label">{{ saving ? '正在提交…' : '提交入场申请' }}</text>
         </MobileAction>
       </view>
+      <MobileConfirmDialog
+        v-model="leaveOpen" title="离开入场申请？" message="尚未提交的预约信息会丢失。"
+        confirm-text="离开" @confirm="settleLeave(true)" @cancel="settleLeave(false)"
+      />
       <MobileCalendarDate
         :model-value="scheduledAt ?? defaultDate.getTime()" v-model:visible="dateOpen" title="选择预计入场时间" trigger-id="appointment-time" show-time
         @update:model-value="scheduledAt = $event"

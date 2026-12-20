@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useSceneMotion } from '@mobile-core/native-motion'
 import MobileWorkspace from '@mobile-core/components/MobileWorkspace.vue'
 import MobileEmptyState from '@mobile-core/components/MobileEmptyState.vue'
 import { computed, ref } from 'vue'
@@ -20,12 +21,42 @@ import type { Waybill } from '@/api/types'
 import { getUserFacingErrorMessage } from '@/api/supabase'
 import { usePageTheme } from '@/composables/usePageTheme'
 
+const tab = ref<'home' | 'waybill' | 'mine'>('home')
+let inPlace = false
+// #ifdef APP-ANDROID && VUE3-VAPOR
+import DriverWaybills from '../waybill/index.vue'
+import DriverAccount from '../mine/index.vue'
+
+inPlace = true
+// #endif
+
+function selectTab(key: string) {
+  if (key !== 'home' && key !== 'waybill' && key !== 'mine') return
+  tab.value = key
+  if (key === 'home') void refresh()
+}
+
 const { theme, themeName, screenClass } = usePageTheme()
 const profile = useProfileStore()
 const waybill = useWaybillStore()
 const returnToWorkspace = driverWorkspaceReturn()
 const actionsOpen = ref(false)
 const refreshing = ref(false)
+const pulling = ref(false)
+const showRefresh = computed(() => inPlace ? pulling.value : refreshing.value)
+
+async function pullHome() {
+  if (!inPlace) return refresh()
+  if (pulling.value) return
+  // Vapor can drop the reset if a cached response finishes during the
+  // native pull animation. Background tab refreshes should stay silent.
+  pulling.value = true
+  try {
+    await Promise.all([refresh(), new Promise<void>(resolve => setTimeout(resolve, 350))])
+  } finally {
+    pulling.value = false
+  }
+}
 const initialized = ref(false)
 const loadedTask = ref(false)
 const loadError = ref('')
@@ -58,7 +89,7 @@ const taskAction = computed(() => {
   }
 })
 onShow(() => {
-  void refresh()
+  if (tab.value === 'home') void refresh()
 })
 
 async function refresh() {
@@ -88,7 +119,12 @@ function openDetail(id?: string) {
 }
 
 function openWaybillList() {
+  // #ifdef APP-ANDROID && VUE3-VAPOR
+  selectTab('waybill')
+  // #endif
+  // #ifndef APP-ANDROID && VUE3-VAPOR
   uni.reLaunch({ url: '/pages/waybill/index' })
+  // #endif
 }
 
 function openSettings() {
@@ -99,22 +135,28 @@ function openSettings() {
 function handleTaskAction() {
   if (taskAction.value) uni.navigateTo({ url: taskAction.value.url })
 }
+const sceneMotion = useSceneMotion(() => tab.value)
 </script>
 
 <template>
   <wd-config-provider :theme="themeName">
-    <MobileWorkspace :workbench-preset="theme.preset" :container-class="['page driver-page', screenClass]" scroll-body-id="driver-home-body"
-      reserve-bottom-nav protect-weixin-capsule refreshable :refreshing="refreshing"
-      :refresh-disabled="actionsOpen" @refresh="refresh">
+    <MobileWorkspace :workbench-preset="theme.preset" :container-class="['mobile-compact', 'page driver-page', screenClass]"
+      :scroll-body-id="tab === 'home' ? 'driver-home-body' : undefined"
+      protect-weixin-capsule :refreshable="tab === 'home'" :refreshing="showRefresh"
+      :refresh-disabled="actionsOpen" @refresh="pullHome">
       <template #header>
-      <MobileTopBar
+      <MobileTopBar v-if="tab === 'home'"
         capsule="always" title="工作台" :subtitle="driverIdentity"
         :show-back="!!returnToWorkspace" :back-action="returnToWorkspace" back-label="返回工作台"
         show-menu menu-label="工作台操作" @menu="actionsOpen = true"
       />
       </template>
 
-      <view class="driver-content driver-content--tabbed home-page__content" role="main">
+      <!-- #ifdef APP-ANDROID && VUE3-VAPOR -->
+      <DriverWaybills v-if="tab === 'waybill'" embedded />
+      <DriverAccount v-else-if="tab === 'mine'" embedded />
+      <!-- #endif -->
+      <view v-if="tab === 'home'" :style="sceneMotion" class="mobile-tab-body driver-content driver-content--tabbed home-page__content" role="main">
         <TmsPageSkeleton
           v-if="!initialized || (loadError && !loadedTask)"
           label="正在同步运输任务…" :error="loadError" @retry="refresh"
@@ -124,14 +166,14 @@ function handleTaskAction() {
 
           <view class="mobile-group-section">
             <TmsRouteCard
-              v-if="task" :waybill="task" variant="task" :show-progress="task.status !== 'cancelled'"
+              v-if="task" :waybill="task" variant="task" :show-progress="task.status !== 'cancelled'" :show-actions="!!taskAction"
               :title="archived ? '最近任务' : '当前任务'" @open="openDetail(task.id)"
             >
               <MobileAction
                 v-if="taskAction" class="task-card__button"
                 :class="archived ? 'tms-secondary-action' : 'tms-primary-action'" @click="handleTaskAction"
               >
-                <MobileInlineLabel :icon="taskAction.icon" :label-tone="archived ? 'accent' : 'on-accent'" :label="taskAction.label" :icon-size="18" />
+                <MobileInlineLabel :icon="taskAction.icon" :label-tone="archived ? 'accent' : 'on-accent'" :label="taskAction.label" :icon-size="16" />
               </MobileAction>
             </TmsRouteCard>
             <MobileEmptyState v-else class="driver-card" icon="waybill" title="当前没有运输任务">
@@ -139,8 +181,8 @@ function handleTaskAction() {
             </MobileEmptyState>
           </view>
 
-          <view v-if="todoList.length" class="mobile-group-section">
-            <MobileSectionHeading title="其他任务" action-label="全部运单" @action="openWaybillList" />
+          <view v-if="todoList.length" class="mobile-group-section home-tasks">
+            <MobileSectionHeading icon="waybill" title="其他任务" action-label="全部运单" @action="openWaybillList" />
             <view class="mobile-group">
               <view v-for="(item, index) in todoList" :key="item.id" class="home-task-row" :class="{ 'home-task-row--divided': index > 0 }">
                 <TmsRouteCard :waybill="item" variant="compact" @open="openDetail(item.id)" />
@@ -153,8 +195,8 @@ function handleTaskAction() {
       </view>
 
       <template #overlay>
-      <TmsBottomNav active="home" />
-      <MobileBottomSheet v-model="actionsOpen" title="工作台操作" close-label="关闭工作台操作" compact-title material="glass">
+      <TmsBottomNav :active="tab" :in-place="inPlace" @navigate="selectTab" />
+      <MobileBottomSheet v-model="actionsOpen" :native-hosted="inPlace" title="工作台操作" close-label="关闭工作台操作" compact-title material="glass">
         <view class="mobile-action-menu">
           <MobileAction v-if="returnToWorkspace" class="mobile-action-menu__row" aria-label="返回工作台" @click="returnToWorkspace">
             <MobileInlineLabel icon="back" label="返回工作台" icon-size="20px" />
@@ -171,6 +213,9 @@ function handleTaskAction() {
 
 <style scoped lang="scss">
 .home-task-row--divided { border-top: 1px solid var(--mobile-workspace-line); }
+/* #ifndef APP */
+.home-tasks { gap: 0; }
+/* #endif */
 .task-card__button {
   flex: 2 1 154px;
   min-width: 0;

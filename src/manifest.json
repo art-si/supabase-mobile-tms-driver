@@ -1,5 +1,6 @@
 {
   "name": "TMS司机端",
+  "locale": "zh-Hans",
   "appid": "__UNI__D0AEA60",
   "description": "TMS driver mobile app",
   "versionName": "0.1.5",

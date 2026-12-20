@@ -40,10 +40,9 @@ const schedule = computed(() => {
     plannedUnloadTime ? '计划卸货 ' + formatDateTime(plannedUnloadTime) : ''
   ].filter(Boolean)
 })
-const shipment = computed(() => {
+const amounts = computed(() => {
   const item = props.waybill
   return [
-    item.cargoName,
     Number(item.cargoQuantity) > 0 ? '数量 ' + item.cargoQuantity : '',
     item.cargoWeightTon != null ? formatTon(item.cargoWeightTon) : ''
   ].filter(Boolean)
@@ -63,15 +62,15 @@ const trip = computed(() => [
     </view>
 
     <view class="route-summary__head mobile-card-identity" :class="{ 'route-summary__list-row': variant === 'list' }">
-      <view class="route-summary__route mobile-card-identity__main" :class="{ 'route-summary__route--major': prominent }">
-        <MobileRoute :origin="origin" :destination="destination" :emphasis="prominent ? 'value' : 'subtitle'" />
+      <view class="route-summary__route mobile-card-identity__main">
+        <MobileRoute :origin="origin" :destination="destination" emphasis="subtitle" />
       </view>
       <TmsStatusTag v-if="showStatus" :status="waybill.status" />
     </view>
 
     <view v-if="nextStop" class="route-summary__destination">
       <view class="route-summary__when">
-        <MobileInlineLabel icon="location" label-tone="accent" :label="nextStop.stop" icon-size="16px" />
+        <MobileInlineLabel icon="location" label-tone="accent" :label="nextStop.stop" icon-size="14px" />
         <text v-for="time in schedule" :key="time" class="route-summary__time route-summary__time--scheduled">{{ time }}</text>
       </view>
       <text class="route-summary__next-address">{{ nextStop.address }}</text>
@@ -90,16 +89,19 @@ const trip = computed(() => [
 
     <slot name="operations" />
 
-    <view v-if="variant !== 'detail' && shipment.length" class="route-summary__cargo mobile-inline-pair mobile-inline-pair--start"
+    <view v-if="variant !== 'detail' && (waybill.cargoName || amounts.length)" class="route-summary__cargo mobile-inline-pair mobile-inline-pair--start"
       :class="{ 'route-summary__list-row': variant === 'list' }">
-      <view class="mobile-inline-pair__icon" aria-hidden="true"><MobileIcon name="box" size="16px" tone="muted" /></view>
-      <MobileRouteMeta class="route-summary__shipment" :items="shipment" emphasis />
+      <view class="mobile-inline-pair__icon" aria-hidden="true"><MobileIcon name="box" size="14px" tone="muted" /></view>
+      <view class="route-summary__shipment">
+        <text v-if="waybill.cargoName" class="route-summary__cargo-name">{{ waybill.cargoName }}</text>
+        <MobileRouteMeta v-if="amounts.length" :items="amounts" />
+      </view>
     </view>
     <text v-if="variant === 'compact' && waybill.fromStationName && waybill.fromStationName !== origin"
       class="route-summary__station">{{ waybill.fromStationName }}</text>
     <text v-if="variant === 'list' && cargoNo" class="route-summary__station" translate="no">货号 {{ cargoNo }}</text>
     <view v-if="prominent && trip.length" class="route-summary__trip mobile-inline-pair mobile-inline-pair--start">
-      <view class="mobile-inline-pair__icon" aria-hidden="true"><MobileIcon name="time" size="16px" tone="muted" /></view>
+      <view class="mobile-inline-pair__icon" aria-hidden="true"><MobileIcon name="time" size="14px" tone="muted" /></view>
       <MobileRouteMeta class="route-summary__trip-values" :items="trip" />
     </view>
     <view v-if="!prominent" class="route-summary__identity">
@@ -116,12 +118,12 @@ const trip = computed(() => [
 .route-summary {
   @include native-layout.grid-flow;
   min-width: 0;
-  @include native-layout.gap(8px);
+  @include native-layout.gap(6px);
   color: var(--mobile-workspace-muted);
   text-align: start;
   overflow-wrap: anywhere;
 }
-.route-summary--task, .route-summary--detail { @include native-layout.gap(10px); }
+.route-summary--task, .route-summary--detail { @include native-layout.gap(8px); }
 .route-summary__identity, .route-summary__when {
   display: flex;
   flex-direction: row;
@@ -129,25 +131,25 @@ const trip = computed(() => [
   flex-wrap: wrap;
   @include native-layout.gap(4px 10px);
   min-width: 0;
-  font-size: var(--mobile-type-label);
+  font-size: var(--mobile-type-caption);
   font-weight: 500;
-  line-height: 1.45;
+  line-height: 1.35;
 }
 .route-summary__label { color: var(--mobile-workspace-accent); font-weight: 700; }
 .route-summary__number {
   flex: 1 1 104px;
   min-width: 0;
   color: var(--mobile-workspace-muted);
-  font-size: var(--mobile-type-label);
+  font-size: var(--mobile-type-caption);
+  overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
 }
 .route-summary__route { --mobile-route-size: var(--mobile-type-subtitle); min-width: 0; }
-.route-summary__route--major { --mobile-route-size: var(--mobile-type-value); }
 .route-summary__destination {
   @include native-layout.grid-flow;
   min-width: 0;
-  @include native-layout.gap(5px);
-  padding: 10px 12px;
+  @include native-layout.gap(4px);
+  padding: 8px 10px;
   border-radius: var(--mobile-control-radius);
   background: var(--mobile-workspace-accent-surface);
 }
@@ -156,31 +158,46 @@ const trip = computed(() => [
   color: var(--mobile-workspace-accent);
   font-weight: 700;
 }
-.route-summary__time { min-width: 0; font-size: var(--mobile-type-label); font-variant-numeric: tabular-nums; }
+.route-summary__time { min-width: 0; font-size: var(--mobile-type-caption); font-variant-numeric: tabular-nums; }
 .route-summary__next-address {
   min-width: 0;
   font-size: var(--mobile-type-body);
   color: var(--mobile-workspace-ink);
-  line-height: 1.45;
+  line-height: 1.4;
   font-weight: 550;
 }
 .route-summary__stops { @include native-layout.grid-flow; @include native-layout.gap(6px); }
 .route-summary__cargo, .route-summary__trip, .route-summary__stop {
-  --mobile-inline-pair-gap: 8px;
-  --mobile-inline-pair-leading: 1.45;
+  --mobile-inline-pair-gap: 6px;
+  --mobile-inline-pair-leading: 1.4;
   min-width: 0;
   font-size: var(--mobile-type-name);
 }
-.route-summary__address { min-width: 0; color: var(--mobile-workspace-ink); }
-.route-summary__cargo .route-summary__shipment {
-  font-size: var(--mobile-type-name);
+.route-summary__address { min-width: 0; color: var(--mobile-workspace-ink); font-size: var(--mobile-type-label); line-height: 1.4; }
+.route-summary__shipment {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-wrap: wrap;
+  @include native-layout.gap(2px 8px);
+}
+.route-summary__cargo-name {
+  min-width: 0;
+  /* #ifndef APP */
+  max-width: 100%;
+  /* #endif */
+  overflow-wrap: anywhere;
+  font-size: var(--mobile-type-label);
+  line-height: 1.4;
   color: var(--mobile-workspace-ink);
   font-weight: 550;
 }
-.route-summary__trip, .route-summary__trip .route-summary__trip-values, .route-summary__station {
+.route-summary__trip, .route-summary__trip-values, .route-summary__station {
   color: var(--mobile-workspace-muted);
-  font-size: var(--mobile-type-label);
-  line-height: 1.45;
+  font-size: var(--mobile-type-caption);
+  line-height: 1.35;
 }
 .route-summary__stop-label {
   flex: none;
@@ -197,15 +214,14 @@ const trip = computed(() => [
 .route-summary__head, .route-summary__stops, .route-summary__destination, .route-summary__cargo { margin-bottom: 8px; }
 .route-summary__number, .route-summary__route { flex: 1; }
 .route-summary__when, .route-summary__stop { margin-bottom: 4px; }
-.route-summary__identity--top { margin-bottom: 10px; }
+.route-summary__identity--top { margin-bottom: 8px; }
 .route-summary__list-row { margin-bottom: 6px; }
 .route-summary__stops--list { margin-bottom: 4px; }
 .route-summary__address, .route-summary__shipment, .route-summary__trip-values {
   flex: 1;
   margin-left: 6px;
-  font-size: 14px;
-  line-height: 1.45;
 }
+.route-summary__cargo-name { margin-right: 8px; flex-shrink: 1; }
 .route-summary__label { margin-right: 8px; }
 .route-summary__station, .route-summary__time { color: var(--mobile-workspace-muted); }
 .route-summary__time--scheduled { color: var(--mobile-workspace-accent); font-weight: 700; }

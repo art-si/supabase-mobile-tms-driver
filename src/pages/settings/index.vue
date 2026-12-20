@@ -9,11 +9,11 @@ const { theme, themeName, screenClass } = usePageTheme()
 
 <template>
   <wd-config-provider :theme="themeName">
-    <MobileWorkspace :workbench-preset="theme.preset" :container-class="['page driver-page mobile-business-account mobile-business-account--detail', screenClass]"
+    <MobileWorkspace :workbench-preset="theme.preset" :container-class="['mobile-compact', 'page driver-page mobile-business-account mobile-business-account--detail', screenClass]"
       scroll-body-id="driver-appearance-body" protect-weixin-capsule>
       <template #header><MobileTopBar title="外观设置" capsule="always" show-back back-fallback="/pages/home/index" /></template>
       <view class="driver-content settings-page__content" role="main">
-        <MobileAppearanceSettings show-mode :show-hint="false" :model-value="theme.preset" :persist-preset="theme.selectPreset" />
+        <MobileAppearanceSettings show-preview show-mode :show-hint="false" :model-value="theme.preset" :persist-preset="theme.selectPreset" />
       </view>
     </MobileWorkspace>
   </wd-config-provider>

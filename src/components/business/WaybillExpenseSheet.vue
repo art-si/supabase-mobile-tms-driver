@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from "vue";
+// #ifdef APP && VUE3-VAPOR
+import { nextTick } from "vue";
+// #endif
 import {
   analyzeDriverExpenseByAi,
   getDriverExpenseOcrEnabled,
@@ -18,10 +21,12 @@ import type {
 } from "@/api/types";
 import MobileAction from "@mobile-core/components/MobileAction.vue";
 import MobileBottomSheet from "@mobile-core/components/MobileBottomSheet.vue";
+import MobileConfirmDialog from "@mobile-core/components/MobileConfirmDialog.vue";
 import MobileInlineLabel from "@mobile-core/components/MobileInlineLabel.vue";
 import MobileCalendarDate from "@mobile-core/components/MobileCalendarDate.vue";
 import MobileEvidence from "@mobile-core/components/MobileEvidence.vue";
 import MobileField from "@mobile-core/components/MobileField.vue";
+import { useSheetFieldKeyboard } from "@mobile-core/form-focus";
 import MobileLocationFeedback from "@mobile-core/components/MobileLocationFeedback.vue";
 import MobilePickerTrigger from "@mobile-core/components/MobilePickerTrigger.vue";
 import MobileSelect from "@mobile-core/components/MobileSelect.vue";
@@ -98,10 +103,36 @@ const resolvedAddress = ref("");
 const locationResolutionFailed = ref(false);
 const locationAccuracy = ref<number>();
 
-const visible = computed({
-  get: () => props.modelValue,
-  set: (value) => emit("update:modelValue", value),
-});
+const discardVisible = ref(false);
+const { adjustPosition, keyboardHeight, bodyScrollTarget, fieldKeyboard } =
+  useSheetFieldKeyboard(() => props.modelValue);
+
+let initialForm = { ...form };
+
+function closeSheet() {
+  discardVisible.value = false;
+  emit("update:modelValue", false);
+}
+
+async function requestClose() {
+  if (busy.value || !props.modelValue || discardVisible.value) return;
+  const changed = (Object.keys(form) as (keyof typeof form)[]).some((key) =>
+    key === "occurredAt"
+      ? formatLocalDate(form.occurredAt) !== formatLocalDate(initialForm.occurredAt)
+      : form[key] !== initialForm[key],
+  );
+  if (changed || attachments.value.length !== initialRemoteUrls.value.length ||
+    attachments.value.some((file, index) => file.remoteUrl !== initialRemoteUrls.value[index])) {
+    // #ifdef APP && VUE3-VAPOR
+    // Wait for the nested dialog's handler to finish the same Back event.
+    await nextTick();
+    if (!props.modelValue || busy.value) return;
+    // #endif
+    discardVisible.value = true;
+    return;
+  }
+  closeSheet();
+}
 const isEditing = computed(() => Boolean(props.record));
 const locationPoint = computed(() => {
   const { longitude, latitude } = form;
@@ -176,6 +207,7 @@ watch(
       resetForm();
       void prepareSheet();
     } else if (previous) {
+      discardVisible.value = false;
       destinationVisible.value = false;
       datePickerVisible.value = false;
       void cleanupDraftUploads();
@@ -202,6 +234,7 @@ function resetForm() {
   form.latitude = record?.expenseLatitude ?? null;
   form.coordinateSystem = record?.expenseCoordinateSystem ?? null;
   form.remark = record?.remark || "";
+  initialForm = { ...form };
   initialRemoteUrls.value = [...(record?.attachments || [])];
   attachments.value = initialRemoteUrls.value.map((url, index) => ({
     id: `remote-${index}-${url}`,
@@ -223,6 +256,7 @@ async function prepareSheet() {
   state.loadingAiConfig = true;
   try {
     await dictionary.load(auth.token);
+    initialForm.paymentChannel = normalizePaymentMethod(initialForm.paymentChannel) || initialForm.paymentChannel;
     form.paymentChannel = normalizePaymentMethod(form.paymentChannel) || form.paymentChannel;
     ocrEnabled.value = await auth.withFreshAccess(getDriverExpenseOcrEnabled);
   } catch (error) {
@@ -559,7 +593,7 @@ async function submit() {
       }
     }
 
-    visible.value = false;
+    closeSheet();
     emit("success", costId);
   } catch (error) {
     if (uploaded.length) {
@@ -590,9 +624,12 @@ function showError(error: unknown, fallback: string) {
 
 <template>
   <MobileBottomSheet
-    v-model="visible"
+    :model-value="modelValue"
+    @update:model-value="requestClose"
     :title="isEditing ? '修改费用上报' : '新增费用上报'"
     close-label="关闭费用上报"
+    :keyboard-height="keyboardHeight"
+    :body-scroll-target="bodyScrollTarget"
     :busy="busy"
     tall
   >
@@ -608,7 +645,7 @@ function showError(error: unknown, fallback: string) {
       <view class="expense-field">
         <text class="expense-field__title" role="heading" aria-level="3">费用明细</text>
         <MobileField field="expense-item" label="费用项目" required>
-          <MobileSelect
+          <MobileSelect anchored
             v-model="form.expenseItemId"
             field="expense-item"
             class="expense-field__picker"
@@ -623,6 +660,8 @@ function showError(error: unknown, fallback: string) {
             class="mobile-form-pair__cell"
             v-model="form.amount"
             field="expense-amount"
+            :adjust-position="adjustPosition"
+            @keyboard="fieldKeyboard($event, 'expense-amount')"
             :error="form.amount.trim() && amountInvalid ? '请填写大于 0 的金额。' : ''"
             label="金额（元）"
             inputmode="decimal"
@@ -692,13 +731,15 @@ function showError(error: unknown, fallback: string) {
             class="mobile-form-pair__cell"
             v-model="form.providerName"
             field="expense-provider"
+            :adjust-position="adjustPosition"
+            @keyboard="fieldKeyboard($event, 'expense-provider')"
             label="商户 / 收款方"
             placeholder="选填"
             :maxlength="100"
             :disabled="busy"
           />
           <MobileField class="mobile-form-pair__cell" field="expense-payment" label="支付方式">
-            <MobileSelect
+            <MobileSelect anchored
               v-model="form.paymentChannel"
               field="expense-payment"
               class="expense-field__compact-picker"
@@ -711,6 +752,8 @@ function showError(error: unknown, fallback: string) {
           <MobileField
             v-model="form.invoiceNo"
             field="expense-invoice"
+            :adjust-position="adjustPosition"
+            @keyboard="fieldKeyboard($event, 'expense-invoice')"
             class="expense-field__invoice mobile-form-pair__full"
             label="发票号码"
             placeholder="选填"
@@ -722,6 +765,8 @@ function showError(error: unknown, fallback: string) {
           <MobileField
             :model-value="form.expenseLocation"
             field="expense-location"
+            :adjust-position="adjustPosition"
+            @keyboard="fieldKeyboard($event, 'expense-location')"
             label="费用发生地点"
             placeholder="可手动填写地点名称"
             :maxlength="300"
@@ -760,6 +805,8 @@ function showError(error: unknown, fallback: string) {
         <MobileField
           v-model="form.remark"
           field="expense-remark"
+          :adjust-position="adjustPosition"
+          @keyboard="fieldKeyboard($event, 'expense-remark')"
           label="费用说明"
           placeholder="选填，可说明费用原因或异常情况…"
           :maxlength="500"
@@ -784,6 +831,14 @@ function showError(error: unknown, fallback: string) {
       </view>
     </template>
     <template #overlay>
+      <MobileConfirmDialog
+        v-model="discardVisible"
+        title="放弃本次修改？"
+        message="本次填写的费用信息和凭证不会保存。"
+        cancel-text="继续编辑"
+        confirm-text="放弃修改"
+        @confirm="closeSheet"
+      />
       <!-- #ifdef APP-HARMONY || APP-ANDROID -->
       <TmsDestinationSheet v-if="!!mapPoint" v-model="destinationVisible" title="费用发生位置"
         name="费用发生位置" :address="form.expenseLocation.trim()" :point="mapPoint" />

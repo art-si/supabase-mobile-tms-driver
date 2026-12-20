@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import MobileSectionHeading from '@mobile-core/components/MobileSectionHeading.vue'
 import MobileWorkspace from '@mobile-core/components/MobileWorkspace.vue'
 import { computed, reactive, ref } from "vue";
 import { onHide, onLoad, onShow, onUnload } from "@dcloudio/uni-app";
@@ -11,6 +12,7 @@ import MobileEvidence from "@mobile-core/components/MobileEvidence.vue";
 import MobileField from "@mobile-core/components/MobileField.vue";
 import MobileConfirmDialog from "@mobile-core/components/MobileConfirmDialog.vue";
 import { revealControl } from "@mobile-core/form-focus";
+import { useFormLeave } from "@mobile-core/form-leave";
 import MobileStatusTag from "@mobile-core/components/MobileStatusTag.vue";
 import MobileTopBar from "@mobile-core/components/MobileTopBar.vue";
 import MobileIcon from "@mobile-core/components/MobileIcon.vue";
@@ -99,6 +101,11 @@ const address = computed(() => {
 });
 const isCompleted = computed(
   () => context.value?.operation?.operationStatus === "completed",
+);
+let initialDraft = "";
+const { leaveOpen, confirmBack, settleLeave } = useFormLeave(
+  () => !isCompleted.value && !!initialDraft && JSON.stringify(form) !== initialDraft,
+  () => state.submitting || !!state.uploading || state.analyzing,
 );
 function parseWeight(value: string) {
   const weight = Number(value);
@@ -220,6 +227,7 @@ async function load() {
       recognitionPayload: operation?.recognitionPayload || null,
       remark: operation?.remark || "",
     });
+    initialDraft = JSON.stringify(form);
     if (!operation && context.value.autoCheckIn) await tryAutomaticCheckIn();
   } catch (error) {
     state.error = getUserFacingErrorMessage(error, `${title.value}信息加载失败`);
@@ -477,8 +485,9 @@ function showError(error: unknown, fallback: string) {
 
 <template>
   <wd-config-provider :theme="themeName">
-    <MobileWorkspace :workbench-preset="theme.preset" :container-class="['page driver-page operation-page mobile-workspace--sticky-dock', themeName, screenClass]">
-      <MobileTopBar :title="pageTitle" capsule="always" show-back :back-action="returnToWaybill" />
+    <MobileWorkspace :workbench-preset="theme.preset" :container-class="['mobile-compact', 'page driver-page operation-page mobile-workspace--sticky-dock', themeName, screenClass]">
+      <MobileTopBar :title="pageTitle" capsule="always" show-back :back-action="returnToWaybill"
+        guard-system-back :confirm-back="confirmBack" />
       <TmsPageSkeleton
         v-if="state.loading || state.error"
         :label="'正在加载' + title + '规则与现场资料…'"
@@ -558,7 +567,7 @@ function showError(error: unknown, fallback: string) {
 
         <template v-if="!checkinOnly && context.operation">
           <view class="driver-card driver-stack" aria-labelledby="cargo-weight-title">
-            <text id="cargo-weight-title" class="section-title" role="heading" aria-level="2">{{ title }}重量</text>
+            <MobileSectionHeading id="cargo-weight-title" class="section-title" icon="calculator" :title="title + '重量'" />
             <MobileMetricGrid v-if="isCompleted" :items="cargoMeasurements(context.operation)" />
             <template v-else>
               <MobileField
@@ -600,7 +609,7 @@ function showError(error: unknown, fallback: string) {
 
           <view class="driver-card driver-stack" aria-labelledby="cargo-photo-title">
             <view class="driver-heading">
-              <text id="cargo-photo-title" class="section-title" role="heading" aria-level="2">{{ title }}照片</text>
+              <MobileSectionHeading id="cargo-photo-title" class="section-title" icon="camera" :title="title + '照片'" />
               <text class="driver-copy">{{ form.photoUrls.length }}{{ isCompleted ? '' : '/5' }} 张</text>
             </view>
             <text v-if="!isCompleted" class="driver-copy">拍摄车辆、货物与现场，确保车牌清晰。</text>
@@ -619,7 +628,7 @@ function showError(error: unknown, fallback: string) {
 
           <view class="driver-card driver-stack" aria-labelledby="cargo-ticket-title">
             <view class="driver-heading">
-              <text id="cargo-ticket-title" class="section-title" role="heading" aria-level="2">{{ title }}磅单</text>
+              <MobileSectionHeading id="cargo-ticket-title" class="section-title" icon="receipt" :title="title + '磅单'" />
               <text class="driver-copy">{{ form.weighbridgeTicketUrls.length }}{{ isCompleted ? '' : '/3' }} 张</text>
             </view>
             <text v-if="!isCompleted" class="driver-copy">拍摄完整磅单，确保重量、日期和单号清晰。</text>
@@ -659,7 +668,7 @@ function showError(error: unknown, fallback: string) {
           </view>
 
           <view v-if="isCompleted && form.remark" class="driver-card driver-stack">
-            <text class="section-title" role="heading" aria-level="2">现场备注</text>
+            <MobileSectionHeading class="section-title" icon="document" title="现场备注" />
             <text class="driver-copy">{{ form.remark }}</text>
           </view>
           <view v-else-if="!isCompleted" class="driver-card">
@@ -692,6 +701,12 @@ function showError(error: unknown, fallback: string) {
           <text class="mobile-action__label">{{ state.submitting ? "正在提交…" : "提交" + title + "信息" }}</text>
         </MobileAction>
       </view>
+      <MobileConfirmDialog
+        v-model="leaveOpen" :title="'离开' + title + '登记？'"
+        message="本次修改的重量、照片、磅单和备注不会保存。"
+        cancel-text="继续编辑" confirm-text="放弃修改"
+        @confirm="settleLeave(true)" @cancel="settleLeave(false)"
+      />
       <MobileConfirmDialog
         v-model="outsideReasonOpen" title="围栏外打卡确认"
         :message="'当前距' + title + '地约 ' + outsideDistance + ' 米。继续打卡需填写原因。'"

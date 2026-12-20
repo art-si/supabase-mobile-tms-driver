@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { brandAsset } from '@mobile-core/static-asset'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
 import MobileAuthMark from '@mobile-core/components/MobileAuthMark.vue'
@@ -11,7 +11,7 @@ import { workspaceAccount } from '@mobile-core/workspace-account'
 import { driverWorkspaceReturn } from '@/utils/workspace-return'
 import MobileWorkspace from '@mobile-core/components/MobileWorkspace.vue'
 import { isWechatPhoneLoginEnabled, wechatPhoneLoginError } from '@mobile-core/wechat-phone-login'
-import { getUserFacingErrorMessage } from '@/api/supabase'
+import { ApiRequestError, getUserFacingErrorMessage } from '@/api/supabase'
 import { usePageTheme } from '@/composables/usePageTheme'
 import { useAuthStore } from '@/stores/auth'
 import { useProfileStore } from '@/stores/profile'
@@ -26,18 +26,25 @@ const { theme, themeName, screenClass } = usePageTheme()
 const accountHelpVisible = ref(false)
 const auth = useAuthStore()
 const fromWorkspace = workspaceAccount()
+const useDriverLogin = ref(false)
 const returnToWorkspace = driverWorkspaceReturn()
 const profile = useProfileStore()
 
-const brand = {
+const brand = computed(() => ({
   name: 'TMS 司机端',
   badge: '',
-  title: '账号登录',
-  description: ''
-}
+  title: useDriverLogin.value ? '司机账号登录' : '账号登录',
+  description: useDriverLogin.value ? '工作台账号未绑定启用的司机档案。请用车队已开通的司机账号登录。' : ''
+}))
 
 function openHome() {
   uni.reLaunch({ url: '/pages/home/index' })
+}
+
+function handleLocalError(cause: unknown) {
+  if (cause instanceof ApiRequestError && cause.technicalMessage.includes('未绑定启用的司机档案')) {
+    useDriverLogin.value = true
+  }
 }
 
 onLoad(async () => {
@@ -68,8 +75,9 @@ function explainError(error: unknown, channel?: 'phone') {
 </script>
 
 <template>
-  <MobileWorkspace :workbench-preset="theme.preset" :container-class="['mobile-page', 'driver-page', 'mobile-workbench-auth', themeName, screenClass]" scroll-body-id="driver-login-body" protect-weixin-capsule>
-    <MobileWorkspaceLogin v-if="fromWorkspace" name="司机端" :mark="brandBase + 'driver-mark.png'" :enter="auth.enterFromWorkspace" @success="openHome" />
+  <MobileWorkspace :workbench-preset="theme.preset" :container-class="['mobile-compact', 'mobile-page', 'driver-page', 'mobile-workbench-auth', themeName, screenClass]" scroll-body-id="driver-login-body" protect-weixin-capsule>
+    <MobileWorkspaceLogin v-if="fromWorkspace && !useDriverLogin" name="司机端" :mark="brandBase + 'driver-mark.png'"
+      :enter="auth.enterFromWorkspace" @local-error="handleLocalError" @success="openHome" />
     <MobileLogin v-else
       :theme-name="themeName"
       :brand="brand"
@@ -121,7 +129,10 @@ function explainError(error: unknown, channel?: 'phone') {
   justify-content: center;
   margin-top: var(--mobile-space-3);
 }
-.driver-login-links__label { font-size: var(--mobile-type-label); color: var(--mobile-workspace-accent); }
+.driver-login-links__label {
+  font-size: var(--mobile-type-label);
+  color: var(--mobile-auth-link, var(--mobile-workspace-accent));
+}
 </style>
 
 <!-- #ifdef MP-WEIXIN -->

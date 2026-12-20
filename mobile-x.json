@@ -1,4 +1,7 @@
 {
+  "harmonySystemText": true,
+  "harmonyServices": true,
+  "nativeGlass": true,
   "platforms": [
     "web",
     "mp-weixin",

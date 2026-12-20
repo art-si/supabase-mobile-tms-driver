@@ -54,11 +54,12 @@ export async function useAuditFixture(context, base) {
   const empty = process.env.TMS_AUDIT_STATE === 'empty'
   const dense = process.env.TMS_AUDIT_PHASE === 'dense' || process.env.TMS_AUDIT_STATE === 'dense'
   const lifecycle = process.env.TMS_AUDIT_PHASE === 'mutations'
+  const drafts = process.env.TMS_AUDIT_STATE === 'drafts'
   const testFilters = process.env.TMS_AUDIT_PHASE === 'filters'
-  const detailStatus = process.env.TMS_AUDIT_DETAIL_STATUS || (process.env.TMS_AUDIT_PHASE === 'focus' ? 'unloading' : 'accepted')
+  const detailStatus = process.env.TMS_AUDIT_DETAIL_STATUS || (process.env.TMS_AUDIT_PHASE === 'focus' || drafts ? 'unloading' : 'accepted')
   let failNextList = process.env.TMS_AUDIT_STATE === 'retry'
   let failCompletedFilter = false
-  let failCertification = process.env.TMS_AUDIT_PHASE === 'services'
+  let certificationRequests = 0
   let failUnloadingWeight = process.env.TMS_AUDIT_STATE === 'weighbridge-partial'
   const acceptReadbackMode = process.env.TMS_AUDIT_STATE
   const delayDetailAfterAccept = ['accept-readback', 'accept-readback-stale'].includes(acceptReadbackMode)
@@ -193,10 +194,14 @@ export async function useAuditFixture(context, base) {
       canAccept: true, canDepart: true, canArrive: true, canUnload: true, canSign: true, canComplete: true, canCancel: true,
       record: { departureTime: date, departureOdometerKm: 72400, departurePhotoUrls: [proof], returnTime: date, returnOdometerKm: 73124, returnPhotoUrls: [proof], receiptUrls: lifecycle ? [proof] : [], signatureUrls: lifecycle ? [proof] : [] },
     }
+    if (drafts) {
+      execution.record.receiptUrls = [proof]
+      execution.record.signatureUrls = [proof]
+    }
     const cargoOperation = {
       waybillId: order.id, waybillStatus: order.status, operationType: input.p_operation_type, radiusM: 1200,
       centerLongitude: 114.18, centerLatitude: 30.61, canManage: true, geofenceEnabled: true,
-      operation: { id: 'operation-audit', operationStatus: !lifecycle || cargoCompleted.has(input.p_operation_type) ? 'completed' : 'checked_in', completedAt: !lifecycle ? date : undefined, checkinTime: date, distanceM: 30, insideGeofence: true,
+      operation: { id: 'operation-audit', operationStatus: (!lifecycle && !drafts) || cargoCompleted.has(input.p_operation_type) ? 'completed' : 'checked_in', completedAt: !lifecycle && !drafts ? date : undefined, checkinTime: date, distanceM: 30, insideGeofence: true,
         checkinMode: 'manual', weightTon: 18.4, grossWeightTon: 33.4, tareWeightTon: 15,
         photoUrls: [proof], weighbridgeTicketUrls: [proof] },
     }
@@ -229,11 +234,17 @@ export async function useAuditFixture(context, base) {
         data = { driver, carrier, vehicle: empty ? null : vehicle, completedCount: empty ? 0 : 1, rating: 4.8 }
         break
       case 'tms_get_driver_mobile_certification':
-        if (failCertification) {
-          failCertification = false
+        if (process.env.TMS_AUDIT_PHASE === 'services') certificationRequests++
+        if (certificationRequests === 1 || certificationRequests === 4) {
           return route.fulfill({ status: 503, headers, json: { message: '认证服务暂时不可用' } })
         }
         data = { required: !certificationExempt, certified: certificationExempt, reason: certificationExempt ? '' : '身份证、驾驶证和从业资格证尚未全部审核通过', reviewedAt: null, identityStatus: 'verified', licenseStatus: 'verified', qualificationStatus: 'unverified' }
+        if (certificationRequests === 3) Object.assign(data, { qualificationStatus: 'pending', reason: null })
+        if (certificationRequests === 5) Object.assign(data, {
+          qualificationStatus: 'rejected', licenseStatus: 'revoked',
+          reason: '驾驶证已撤销，从业资格证照片有效期不清晰。请联系车队管理员核对驾驶证状态，补充清晰完整的从业资格证照片后重新审核。',
+        })
+        if (certificationRequests >= 6) Object.assign(data, { qualificationStatus: 'verified', certified: true, reason: null })
         break
       case 'tms_list_driver_mobile_waybills':
         if (testFilters && input.p_group === 'pending') {
