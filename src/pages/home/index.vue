@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { menuDestination } from '@mobile-core/menu-destination'
 import { useSceneMotion } from '@mobile-core/native-motion'
 import MobileWorkspace from '@mobile-core/components/MobileWorkspace.vue'
 import MobileEmptyState from '@mobile-core/components/MobileEmptyState.vue'
@@ -16,6 +17,7 @@ import MobileBottomSheet from '@mobile-core/components/MobileBottomSheet.vue'
 import TmsPageSkeleton from '@mobile-core/components/TmsPageSkeleton.vue'
 import TmsRouteCard from '@/components/business/TmsRouteCard.vue'
 import { useProfileStore } from '@/stores/profile'
+import { refreshDriverProfile } from '@/composables/useDriverProfile'
 import { useWaybillStore } from '@/stores/waybill'
 import type { Waybill } from '@/api/types'
 import { getUserFacingErrorMessage } from '@/api/supabase'
@@ -98,7 +100,7 @@ async function refresh() {
   refreshing.value = true
   try {
     const [taskResult, listResult, profileResult] = await Promise.allSettled([
-      waybill.loadHomeTask(), waybill.loadList('all'), profile.load(true)
+      waybill.loadHomeTask(), waybill.loadList('all'), refreshDriverProfile()
     ])
     if (taskResult.status === 'fulfilled') {
       task.value = taskResult.value
@@ -127,10 +129,7 @@ function openWaybillList() {
   // #endif
 }
 
-function openSettings() {
-  actionsOpen.value = false
-  uni.navigateTo({ url: '/pages/settings/index' })
-}
+const openSettings = menuDestination(actionsOpen, '/pages/settings/index')
 
 function handleTaskAction() {
   if (taskAction.value) uni.navigateTo({ url: taskAction.value.url })

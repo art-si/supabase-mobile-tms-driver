@@ -140,7 +140,7 @@ async function submit() {
     requestKey = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
   }
   try {
-    await auth.withFreshAccess(token => submitDriverException(token, { ...payload, requestKey }))
+    await auth.withFreshAccess(token => submitDriverException(token, { ...payload, requestKey }), false)
     receipt.value = choices.value.find(item => item.id === payload.waybillId)?.name || '关联运单'
     formOpen.value = false
     Object.assign(form, { type: '', stage: '', description: '', freight: '' })

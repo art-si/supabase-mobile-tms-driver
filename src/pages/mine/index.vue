@@ -23,7 +23,7 @@ import TmsPageSkeleton from '@mobile-core/components/TmsPageSkeleton.vue'
 import { useAuthStore } from '@/stores/auth'
 import { maskIdCard, maskPhone } from '@/utils/format'
 import { usePageTheme } from '@/composables/usePageTheme'
-import { THEME_PRESETS } from '@mobile-core/theme'
+import { themePreset } from '@mobile-core/theme'
 // #ifdef APP-HARMONY
 import TmsDriverPrivacy from '@/components/business/TmsDriverPrivacy.vue'
 const privacyVisible = ref(false)
@@ -32,7 +32,7 @@ const privacyVisible = ref(false)
 defineOptions({ options: { styleIsolation: 'apply-shared' } })
 const props = defineProps<{ embedded?: boolean }>()
 const { theme, themeName, screenClass } = usePageTheme()
-const selectedTheme = computed(() => THEME_PRESETS.find(item => item.id === theme.preset) ?? THEME_PRESETS[0])
+const selectedTheme = computed(() => themePreset(theme.preset))
 const auth = useAuthStore()
 const { profile, syncing, loadError, showSkeleton, load } = useDriverProfile('司机档案同步失败，请重试', props.embedded)
 

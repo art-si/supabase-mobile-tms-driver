@@ -11,10 +11,10 @@ import { workspaceAccount } from '@mobile-core/workspace-account'
 import { driverWorkspaceReturn } from '@/utils/workspace-return'
 import MobileWorkspace from '@mobile-core/components/MobileWorkspace.vue'
 import { isWechatPhoneLoginEnabled, wechatPhoneLoginError } from '@mobile-core/wechat-phone-login'
-import { ApiRequestError, getUserFacingErrorMessage } from '@/api/supabase'
+import { getUserFacingErrorMessage } from '@/api/supabase'
+import { DriverProfileDenied, getDriverProfile } from '@/api/profile'
 import { usePageTheme } from '@/composables/usePageTheme'
 import { useAuthStore } from '@/stores/auth'
-import { useProfileStore } from '@/stores/profile'
 // #ifdef APP-HARMONY
 import TmsDriverPrivacy from '@/components/business/TmsDriverPrivacy.vue'
 const privacyVisible = ref(false)
@@ -28,13 +28,12 @@ const auth = useAuthStore()
 const fromWorkspace = workspaceAccount()
 const useDriverLogin = ref(false)
 const returnToWorkspace = driverWorkspaceReturn()
-const profile = useProfileStore()
 
 const brand = computed(() => ({
   name: 'TMS 司机端',
   badge: '',
   title: useDriverLogin.value ? '司机账号登录' : '账号登录',
-  description: useDriverLogin.value ? '工作台账号未绑定启用的司机档案。请用车队已开通的司机账号登录。' : ''
+  description: useDriverLogin.value ? '当前账号无法访问司机档案。请用车队已开通的司机账号登录。' : ''
 }))
 
 function openHome() {
@@ -42,9 +41,7 @@ function openHome() {
 }
 
 function handleLocalError(cause: unknown) {
-  if (cause instanceof ApiRequestError && cause.technicalMessage.includes('未绑定启用的司机档案')) {
-    useDriverLogin.value = true
-  }
+  if (cause instanceof DriverProfileDenied) useDriverLogin.value = true
 }
 
 onLoad(async () => {
@@ -53,10 +50,10 @@ onLoad(async () => {
   if (!auth.isLoggedIn) return
   try {
     if (!(await auth.ensureValidSession(false))) return
-    await profile.load(true)
+    await auth.withFreshAccess(getDriverProfile)
     openHome()
-  } catch {
-    auth.clearSession()
+  } catch (error) {
+    uni.showToast({ title: getUserFacingErrorMessage(error, '暂时无法加载司机档案，请重试'), icon: 'none' })
   }
 })
 

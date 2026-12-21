@@ -135,7 +135,7 @@ async function submit() {
   try {
     await auth.withFreshAccess(token => submitDriverAppointment(
       token, requestKind, waybill.id, new Date(time).toISOString(), requestRemark
-    ))
+    ), false)
     if (!isCurrent()) return
     submitted.value = true
     backToRecords()

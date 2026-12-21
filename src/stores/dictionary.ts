@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { listDictionaries, type DictionaryEntry, type DictionaryType } from '@/api/dictionary'
-import { useAuthStore } from './auth'
+import type { useAuthStore } from './auth'
 
 interface DictionaryState {
   types: DictionaryType[]
@@ -24,14 +24,10 @@ export const useDictionaryStore = defineStore('dictionary', {
     loaded: false
   }),
   getters: {
-    typeIdByCode: (state) =>
-      state.types.reduce<Record<string, string>>((map, item) => {
-        if (item.code) map[item.code] = item.id
-        return map
-      }, {}),
     entriesByTypeCode(): Record<string, Record<string, DictionaryEntry>> {
+      const codesById = new Map(this.types.map(type => [type.id, type.code]))
       return this.entries.reduce<Record<string, Record<string, DictionaryEntry>>>((map, item) => {
-        const typeCode = Object.entries(this.typeIdByCode).find(([, id]) => id === item.typeId)?.[0]
+        const typeCode = codesById.get(item.typeId)
         if (!typeCode || !item.value) return map
         map[typeCode] = map[typeCode] || {}
         map[typeCode][item.value] = item
@@ -40,16 +36,14 @@ export const useDictionaryStore = defineStore('dictionary', {
     }
   },
   actions: {
-    async load(token: string, force = false) {
-      const auth = useAuthStore()
-      if (!token || token !== auth.token) return
+    async load(read: ReturnType<typeof useAuthStore>['withFreshAccess'], force = false) {
       if (pendingLoad) return pendingLoad
       if (this.loaded && !force) return
 
       this.loading = true
       const revision = loadRevision
       const request = (async () => {
-        const { types, entries } = await auth.withFreshAccess(listDictionaries)
+        const { types, entries } = await read(listDictionaries)
         if (revision !== loadRevision) return
         this.types = types
         this.entries = entries

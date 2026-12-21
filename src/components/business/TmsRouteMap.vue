@@ -4,6 +4,10 @@ import MobileAction from '@mobile-core/components/MobileAction.vue'
 import type { Waybill } from '@/api/types'
 import { calculateDistanceMeters } from '@/utils/location'
 import { getWaybillRoutePoints } from '@/utils/route'
+// #ifdef H5
+import { loadAmap, type DriverAmap, type DrivingResult, type DrivingService, type RoadPoint, type RouteMap } from '@/utils/amap'
+import { ensureAmapPlugin } from '@mobile-core/amap-js'
+// #endif
 import { useThemeStore } from '@/stores/theme'
 import MobileIcon from '@mobile-core/components/MobileIcon.vue'
 
@@ -45,16 +49,17 @@ let nativeMapUnavailable = false
 // #ifndef H5
 nativeMapUnavailable = !Boolean(import.meta.env.VITE_AMAP_WEB_SERVICE_KEY)
 // #endif
-let amap: any
-let driving: any
-let amapLoadPromise: Promise<typeof window.AMap> | null = null
+// #ifdef H5
+let amap: RouteMap | undefined
+let driving: DrivingService | undefined
+// #endif
 let renderSeq = 0
 
 const points = computed(() =>
   props.pointsOverride.length ? props.pointsOverride : getWaybillRoutePoints(props.waybill)
 )
 
-const center = computed(() => points.value[0] || { longitude: 120.1551, latitude: 30.2741 })
+const center = computed(() => points.value[0])
 
 const markers = computed(() => {
   const first = points.value[0]
@@ -190,45 +195,10 @@ async function requestDrivingPathThroughNodes(routePoints: RoutePoint[]) {
 }
 
 // #ifdef H5
-function loadAmap() {
-  if (window.AMap) return Promise.resolve(window.AMap)
-  if (amapLoadPromise) return amapLoadPromise
-  const key = import.meta.env.VITE_AMAP_KEY
-  const securityJsCode = import.meta.env.VITE_AMAP_SECURITY_JS_CODE
-  const serviceHost = import.meta.env.VITE_AMAP_SERVICE_HOST?.trim()
-  if (!key) return Promise.reject(new RouteConfigurationError('地图 JS API 密钥未配置'))
-  if (!window._AMapSecurityConfig && (serviceHost || securityJsCode)) {
-    window._AMapSecurityConfig = serviceHost ? { serviceHost } : { securityJsCode }
-  }
 
-  const script = document.createElement('script')
-  amapLoadPromise = new Promise((resolve, reject) => {
-    script.dataset.tmsAmapDriving = 'true'
-    script.src = `https://webapi.amap.com/maps?v=2.0&key=${key}&plugin=AMap.Driving`
-    script.async = true
-    script.onload = () =>
-      window.AMap ? resolve(window.AMap) : reject(new Error('高德地图加载失败'))
-    script.onerror = () => reject(new Error('高德地图加载失败'))
-    document.head.appendChild(script)
-  }).catch((error: unknown) => {
-    script.remove()
-    amapLoadPromise = null
-    throw error
-  })
-  return amapLoadPromise
-}
-
-function ensureDrivingPlugin(AMap: any) {
-  if (AMap?.Driving) return Promise.resolve(true)
-  if (!AMap?.plugin) return Promise.resolve(false)
-  return new Promise<boolean>((resolve) => {
-    AMap.plugin(['AMap.Driving'], () => resolve(Boolean(AMap.Driving)))
-  })
-}
-
-function extractDrivingPath(result: any) {
+function extractDrivingPath(result?: DrivingResult) {
   const steps = result?.routes?.[0]?.steps || []
-  return steps.flatMap((step: any) => step.path || [])
+  return steps.flatMap(step => step.path || [])
 }
 
 async function waitForMapContainer() {
@@ -242,7 +212,7 @@ async function waitForMapContainer() {
 }
 
 function createRouteMarker(
-  AMap: any,
+  AMap: DriverAmap,
   point: RoutePoint,
   label: string,
   type: 'start' | 'node' | 'end'
@@ -255,9 +225,8 @@ function createRouteMarker(
   })
 }
 
-function drawRouteMarkers(AMap: any, routePoints: RoutePoint[], numberedNodes = false) {
-  amap.clearMap?.()
-  const nodeMarkers = routePoints.map((point, index) =>
+function routeMarkers(AMap: DriverAmap, routePoints: RoutePoint[], numberedNodes: boolean) {
+  return routePoints.map((point, index) =>
     createRouteMarker(
       AMap,
       point,
@@ -265,16 +234,23 @@ function drawRouteMarkers(AMap: any, routePoints: RoutePoint[], numberedNodes = 
       index === 0 ? 'start' : index === routePoints.length - 1 ? 'end' : 'node'
     )
   )
+}
+
+function drawRouteMarkers(AMap: DriverAmap, routePoints: RoutePoint[], numberedNodes = false) {
+  if (!amap) return
+  amap.clearMap?.()
+  const nodeMarkers = routeMarkers(AMap, routePoints, numberedNodes)
   amap.add(nodeMarkers)
   amap.setFitView(nodeMarkers, false, [54, 34, 42, 34], 10)
 }
 
 function drawDrivingPath(
-  AMap: any,
-  path: any[],
+  AMap: DriverAmap,
+  path: RoadPoint[],
   routePoints: RoutePoint[],
   numberedNodes = false
 ) {
+  if (!amap) return
   amap.clearMap?.()
   const shadow = new AMap.Polyline({
     path,
@@ -295,33 +271,29 @@ function drawDrivingPath(
     showDir: true,
     zIndex: 11
   })
-  const nodeMarkers = routePoints.map((point, index) =>
-    createRouteMarker(
-      AMap,
-      point,
-      numberedNodes ? String(index + 1) : index === 0 ? '起' : '终',
-      index === 0 ? 'start' : index === routePoints.length - 1 ? 'end' : 'node'
-    )
-  )
+  const nodeMarkers = routeMarkers(AMap, routePoints, numberedNodes)
   amap.add([shadow, routeLine, ...nodeMarkers])
   amap.setFitView([routeLine, ...nodeMarkers], false, [54, 34, 42, 34], 10)
+  const renderedMap = amap
   setTimeout(() => {
-    if (!amap || amap.getZoom?.() >= 6) return
+    if (amap !== renderedMap || amap.getZoom() >= 6) return
     amap.setZoom(6)
   }, 0)
 }
 
-function searchDrivingPath(AMap: any, start: RoutePoint, end: RoutePoint) {
+function searchDrivingPath(AMap: DriverAmap, start: RoutePoint, end: RoutePoint) {
   driving?.clear?.()
-  driving = new AMap.Driving({
+  if (!AMap.Driving) throw new Error('地图驾车插件不可用')
+  const service = new AMap.Driving({
     policy: AMap.DrivingPolicy.LEAST_TIME,
     showTraffic: false
   })
-  return new Promise<any[]>((resolve, reject) => {
-    driving.search(
+  driving = service
+  return new Promise<RoadPoint[]>((resolve, reject) => {
+    service.search(
       [start.longitude, start.latitude],
       [end.longitude, end.latitude],
-      (status: string, result: any) => {
+      (status, result) => {
         const path = extractDrivingPath(result)
         if (status === 'complete' && path.length >= 2) {
           resolve(path)
@@ -334,7 +306,7 @@ function searchDrivingPath(AMap: any, start: RoutePoint, end: RoutePoint) {
 }
 
 async function searchDrivingPathWithFallback(
-  AMap: any,
+  AMap: DriverAmap,
   start: RoutePoint,
   end: RoutePoint,
   timeout: number
@@ -348,7 +320,7 @@ async function searchDrivingPathWithFallback(
 }
 
 function planDrivingSegment(
-  AMap: any,
+  AMap: DriverAmap,
   start: RoutePoint,
   end: RoutePoint,
   hasDriving: boolean
@@ -359,11 +331,11 @@ function planDrivingSegment(
 }
 
 async function planDrivingPathThroughNodes(
-  AMap: any,
+  AMap: DriverAmap,
   routePoints: RoutePoint[],
   hasDriving: boolean
 ) {
-  const path: any[] = []
+  const path: RoadPoint[] = []
   for (let index = 0; index < routePoints.length - 1; index += 1) {
     const start = routePoints[index]
     const end = routePoints[index + 1]
@@ -378,7 +350,14 @@ async function planDrivingPathThroughNodes(
 async function renderDrivingRoute() {
   const seq = (renderSeq += 1)
   await nextTick()
-  if (points.value.length < 2) return
+  if (seq !== renderSeq) return
+  if (points.value.length < 2) {
+    driving?.clear()
+    amap?.destroy()
+    driving = undefined
+    amap = undefined
+    return
+  }
   routeReady.value = false
   routeError.value = ''
   routeRetryable.value = true
@@ -386,6 +365,7 @@ async function renderDrivingRoute() {
 
   try {
     const container = await waitForMapContainer()
+    if (!window.AMap && !import.meta.env.VITE_AMAP_KEY) throw new RouteConfigurationError('地图 JS API 密钥未配置')
     const AMap = await withTimeout(loadAmap(), '高德地图加载超时')
     if (seq !== renderSeq) return
     amap?.destroy?.()
@@ -396,7 +376,7 @@ async function renderDrivingRoute() {
 
     amap = new AMap.Map(container, {
       zoom: 8,
-      center: [center.value.longitude, center.value.latitude],
+      center: [start.longitude, start.latitude],
       resizeEnable: true,
       dragEnable: true,
       zoomEnable: true,
@@ -413,9 +393,8 @@ async function renderDrivingRoute() {
       doubleClickZoom: true
     })
 
-    const hasDriving = await withTimeout(ensureDrivingPlugin(AMap), '驾车规划插件加载超时', 2500).catch(
-      () => false
-    )
+    const hasDriving = await ensureAmapPlugin(AMap, 'Driving', 2500).catch(() => false)
+    if (seq !== renderSeq) return
     const routePoints = props.routeMode === 'nodes' ? points.value : [start, end]
     drawRouteMarkers(AMap, routePoints, props.routeMode === 'nodes')
     const waypoints = getDrivingWaypoints(routePoints)
@@ -497,30 +476,17 @@ function retryRoute() {
   // #endif
 }
 
-onMounted(() => {
-  // #ifdef H5
-  void renderDrivingRoute()
-  // #endif
-  // #ifndef H5
-  void renderNativeDrivingRoute()
-  // #endif
-})
+onMounted(retryRoute)
 
-// #ifdef H5
 watch(points, () => {
+  // #ifdef H5
   routeReady.value = false
   routeError.value = ''
   routeRetryable.value = true
   routeNotice.value = ''
-  void renderDrivingRoute()
+  // #endif
+  retryRoute()
 })
-// #endif
-
-// #ifndef H5
-watch(points, () => {
-  void renderNativeDrivingRoute()
-})
-// #endif
 
 onBeforeUnmount(() => {
   // #ifdef H5
@@ -554,7 +520,7 @@ onBeforeUnmount(() => {
 
     <!-- #ifndef H5 -->
     <map
-      v-if="!nativeMapUnavailable"
+      v-if="!nativeMapUnavailable && center && points.length >= 2"
       class="route-map__canvas"
       :latitude="center.latitude"
       :longitude="center.longitude"

@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import MobileSectionHeading from '@mobile-core/components/MobileSectionHeading.vue'
 import MobileWorkspace from '@mobile-core/components/MobileWorkspace.vue'
-import { computed, reactive, ref } from "vue";
+import { computed, inject, reactive, ref } from "vue";
 import { onHide, onLoad, onShow, onUnload } from "@dcloudio/uni-app";
 import { getUserFacingErrorMessage } from "@/api/supabase";
+import { showRequestError } from "@mobile-core/request-feedback";
 import {
   completeWaybillExecution,
   getWaybillExecutionContext,
@@ -17,6 +18,7 @@ import MobileCalendarDate from "@mobile-core/components/MobileCalendarDate.vue";
 import MobileConfirmDialog from "@mobile-core/components/MobileConfirmDialog.vue";
 import { useFormLeave } from "@mobile-core/form-leave";
 import MobileAction from "@mobile-core/components/MobileAction.vue";
+import MobileSlideConfirm from "@mobile-core/components/MobileSlideConfirm.vue";
 import MobileEvidence from "@mobile-core/components/MobileEvidence.vue";
 import MobileField from "@mobile-core/components/MobileField.vue";
 import MobilePickerTrigger from "@mobile-core/components/MobilePickerTrigger.vue";
@@ -24,6 +26,7 @@ import MobileTopBar from "@mobile-core/components/MobileTopBar.vue";
 import { usePageTheme } from "@/composables/usePageTheme";
 import { useAuthStore } from "@/stores/auth";
 import { useProfileStore } from "@/stores/profile";
+import { refreshDriverProfile } from "@/composables/useDriverProfile";
 import { useWaybillStore } from "@/stores/waybill";
 import { chooseImages } from "@mobile-core/files";
 import { formatDateTime } from "@/utils/format";
@@ -57,6 +60,7 @@ const current = ref<Waybill | null>(null);
 const executionContext =
   ref<Awaited<ReturnType<typeof getWaybillExecutionContext>>>();
 const isDeparture = computed(() => action.value === "departure");
+const useSlide = inject('mobile-glass-controls', false)
 const isRepairingReturnArchive = computed(
   () =>
     !isDeparture.value &&
@@ -142,7 +146,7 @@ async function load() {
     const [item, context] = await Promise.all([
       waybill.loadWaybill(id.value),
       auth.withFreshAccess((token) => getWaybillExecutionContext(token, id.value)),
-      profile.load(true),
+      refreshDriverProfile(),
     ]);
     if (!item) throw new Error("找不到此运单，请返回任务列表重新打开");
     current.value = item;
@@ -197,7 +201,7 @@ async function uploadPhotos() {
       ...files.map((item) => item.url),
     ].slice(0, 5);
   } catch (error) {
-    showError(error, "照片上传失败");
+    showRequestError(error, "照片上传失败");
   } finally {
     state.uploading = false;
   }
@@ -244,13 +248,6 @@ async function submit() {
   returnTimer = setTimeout(returnToWaybill, 450);
 }
 
-function showError(error: unknown, fallback: string) {
-  uni.showToast({
-    title: getUserFacingErrorMessage(error, fallback),
-    icon: "none",
-    duration: 3000,
-  });
-}
 </script>
 
 <template>
@@ -332,7 +329,10 @@ function showError(error: unknown, fallback: string) {
         <text v-if="state.submitError" class="mobile-dock__note mobile-dock__note--error" role="alert">{{ state.submitError }}</text>
         <text v-if="odometerError" class="mobile-dock__note mobile-dock__note--error">请检查仪表盘里程</text>
         <text v-else-if="submitMissing.length" class="mobile-dock__note">还需补充：{{ submitMissing.join("、") }}</text>
+        <MobileSlideConfirm v-if="!isDeparture && useSlide" track-id="waybill-return-slide" :label="title" :disabled="!canSubmit"
+          :busy="submission === 'saving'" :done="submission === 'saved'" @confirm="submit" />
         <MobileAction
+          v-else
           class="mobile-dock__action tms-primary-action"
           :disabled="!canSubmit"
           :aria-busy="submission === 'saving'"

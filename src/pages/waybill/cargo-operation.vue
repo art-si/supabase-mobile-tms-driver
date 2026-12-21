@@ -4,6 +4,7 @@ import MobileWorkspace from '@mobile-core/components/MobileWorkspace.vue'
 import { computed, reactive, ref } from "vue";
 import { onHide, onLoad, onShow, onUnload } from "@dcloudio/uni-app";
 import { getUserFacingErrorMessage } from "@/api/supabase";
+import { showRequestError } from "@mobile-core/request-feedback";
 import MobileAction from "@mobile-core/components/MobileAction.vue";
 import MobileMetricGrid from "@mobile-core/components/MobileMetricGrid.vue";
 import MobileInlineLabel from "@mobile-core/components/MobileInlineLabel.vue";
@@ -402,7 +403,7 @@ async function uploadEvidence(kind: "photo" | "ticket") {
         ...urls,
       ].slice(0, 3);
   } catch (error) {
-    showError(error, "上传失败");
+    showRequestError(error, "上传失败");
   } finally {
     state.uploading = "";
   }
@@ -442,7 +443,7 @@ async function analyzeWeighbridgeTicket() {
     }
     uni.showToast({ title: "识别完成，请核对重量", icon: "success" });
   } catch (error) {
-    showError(error, "磅单识别失败，请手工填写重量");
+    showRequestError(error, "磅单识别失败，请手工填写重量");
   } finally {
     state.analyzing = false;
   }
@@ -478,9 +479,6 @@ async function submit() {
   }
 }
 
-function showError(error: unknown, fallback: string) {
-  uni.showToast({ title: getUserFacingErrorMessage(error, fallback), icon: "none", duration: 3000 });
-}
 </script>
 
 <template>

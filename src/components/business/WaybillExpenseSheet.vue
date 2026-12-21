@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { validCoordinates } from "@mobile-core/coordinates";
+import { localIsoCalendarDate } from "@mobile-core/iso-calendar-date";
 import { computed, reactive, ref, watch } from "vue";
 // #ifdef APP && VUE3-VAPOR
 import { nextTick } from "vue";
@@ -13,6 +15,7 @@ import {
   uploadDriverExpenseFiles,
 } from "@/api/expense";
 import { getUserFacingErrorMessage } from "@/api/supabase";
+import { showRequestError } from "@mobile-core/request-feedback";
 import type {
   DriverExpenseItem,
   DriverExpenseOcrAnalyzeResponse,
@@ -136,9 +139,7 @@ async function requestClose() {
 const isEditing = computed(() => Boolean(props.record));
 const locationPoint = computed(() => {
   const { longitude, latitude } = form;
-  if (typeof longitude !== "number" || typeof latitude !== "number" ||
-    !Number.isFinite(longitude) || !Number.isFinite(latitude) ||
-    Math.abs(longitude) > 180 || Math.abs(latitude) > 90) return null;
+  if (longitude == null || latitude == null || !validCoordinates(longitude, latitude)) return null;
   return { longitude, latitude };
 });
 const destinationVisible = ref(false);
@@ -255,7 +256,7 @@ function resetForm() {
 async function prepareSheet() {
   state.loadingAiConfig = true;
   try {
-    await dictionary.load(auth.token);
+    await dictionary.load(auth.withFreshAccess);
     initialForm.paymentChannel = normalizePaymentMethod(initialForm.paymentChannel) || initialForm.paymentChannel;
     form.paymentChannel = normalizePaymentMethod(form.paymentChannel) || form.paymentChannel;
     ocrEnabled.value = await auth.withFreshAccess(getDriverExpenseOcrEnabled);
@@ -297,7 +298,7 @@ async function addAttachments() {
     ocrResult.value = undefined;
     appliedOcrResult.value = undefined;
   } catch (error) {
-    showError(error, "选择费用凭证失败");
+    showRequestError(error, "选择费用凭证失败");
   } finally {
     state.choosing = false;
   }
@@ -369,7 +370,7 @@ async function analyzeAttachments() {
     appliedOcrResult.value = undefined;
     uni.showToast({ title: "票据识别完成，请核对结果", icon: "success" });
   } catch (error) {
-    showError(error, "票据识别失败，请稍后重试或手工填写");
+    showRequestError(error, "票据识别失败，请稍后重试或手工填写");
   } finally {
     state.analyzing = false;
   }
@@ -458,8 +459,7 @@ function viewExpenseLocation() {
 
 function formatLocalDate(timestamp: number) {
   const date = new Date(timestamp);
-  const pad = (value: number) => String(value).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+  return localIsoCalendarDate(date.getTime());
 }
 
 function buildOcrFinalPayload() {
@@ -613,13 +613,6 @@ async function submit() {
   }
 }
 
-function showError(error: unknown, fallback: string) {
-  uni.showToast({
-    title: getUserFacingErrorMessage(error, fallback),
-    icon: "none",
-    duration: 3000,
-  });
-}
 </script>
 
 <template>
@@ -642,7 +635,7 @@ function showError(error: unknown, fallback: string) {
         </view>
       </view>
 
-      <view class="expense-field">
+      <view class="expense-field mobile-card-surface">
         <text class="expense-field__title" role="heading" aria-level="3">费用明细</text>
         <MobileField field="expense-item" label="费用项目" required>
           <MobileSelect anchored
@@ -684,7 +677,7 @@ function showError(error: unknown, fallback: string) {
         <text class="expense-field__help">支持补录，请填写实际发生日期。</text>
       </view>
 
-      <view class="expense-field">
+      <view class="expense-field mobile-card-surface">
         <view class="expense-field__heading">
           <text class="expense-field__title" role="heading" aria-level="3">费用凭证 <text class="required-mark">*</text></text>
           <text class="expense-field__help">{{ attachments.length }}/5 张</text>
@@ -724,7 +717,7 @@ function showError(error: unknown, fallback: string) {
         </view>
       </view>
 
-      <view class="expense-field">
+      <view class="expense-field mobile-card-surface">
         <text class="expense-field__title" role="heading" aria-level="3">补充信息</text>
         <view class="expense-field__input-grid">
           <MobileField

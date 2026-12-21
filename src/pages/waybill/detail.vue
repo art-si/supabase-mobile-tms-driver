@@ -3,7 +3,7 @@ import MobileWorkspace from '@mobile-core/components/MobileWorkspace.vue'
 import { computed, ref } from "vue";
 import { onHide, onLoad, onShow, onUnload } from "@dcloudio/uni-app";
 import { createLatestRequest } from "@mobile-core/latest-request";
-import { getUserFacingErrorMessage } from "@/api/supabase";
+import { ApiRequestError, getUserFacingErrorMessage } from "@/api/supabase";
 import { getDriverExpenseContext } from "@/api/expense";
 import {
   checkInCargoOperation,
@@ -380,10 +380,9 @@ function openWeighbridge() {
 }
 
 function actionErrorMessage(error: unknown, fallback: string) {
-  const message = getUserFacingErrorMessage(error, fallback);
-  return /状态不允许|运输节点|已进入下一/.test(message)
+  return error instanceof ApiRequestError && error.code === "WAYBILL_STATE_CONFLICT"
     ? "运单状态已变化，请刷新后重试"
-    : message;
+    : getUserFacingErrorMessage(error, fallback);
 }
 
 function openException() {

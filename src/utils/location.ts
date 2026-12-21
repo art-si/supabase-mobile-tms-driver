@@ -1,4 +1,5 @@
-import { captureBrowserGcj02, captureCapacitorGcj02, captureNativeGcj02, LocationPermissionError, type LocationCoordinates } from '@mobile-core/location'
+import { locationFailure } from '@mobile-core/location-error'
+import { captureBrowserGcj02, captureCapacitorGcj02, captureNativeGcj02, type LocationCoordinates } from '@mobile-core/location'
 import { distanceMeters } from '@mobile-core/coordinates'
 import type { CargoOperationLocation } from '@/api/types'
 import { isAndroidApp } from '@mobile-core/platform'
@@ -29,11 +30,11 @@ async function getAndroidGcj02Location(locationText?: string): Promise<CargoOper
     })
     return withBrowserAddress(coordinates, locationText)
   } catch (error) {
-    const code = error && typeof error === 'object' && 'code' in error ? error.code : undefined
-    if (error instanceof LocationPermissionError || code === 'OS-PLUG-GLOC-0003') {
+    const reason = locationFailure(error)
+    if (reason === 'denied') {
       throw new Error('请在 Android 系统设置中允许应用访问精确位置后重试')
     }
-    if (code === 'OS-PLUG-GLOC-0010') throw new Error('定位超时，请移至开阔区域后重试')
+    if (reason === 'timeout') throw new Error('定位超时，请移至开阔区域后重试')
     throw new Error('暂时无法获取位置，请开启手机定位服务后重试')
   }
 }

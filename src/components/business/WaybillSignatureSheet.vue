@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { computed, nextTick, reactive, ref, watch } from 'vue'
+import { computed, inject, nextTick, reactive, ref, watch } from 'vue'
 import { getWaybillExecutionContext, signWaybill, uploadWaybillProofFiles } from '@/api/waybill'
 import type { Waybill } from '@/api/types'
 import { getUserFacingErrorMessage } from '@/api/supabase'
+import { showRequestError } from '@mobile-core/request-feedback'
 import TmsRecordTimeNotice from '@/components/business/TmsRecordTimeNotice.vue'
 import MobileCalendarDate from '@mobile-core/components/MobileCalendarDate.vue'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
+import MobileSlideConfirm from '@mobile-core/components/MobileSlideConfirm.vue'
 import MobileBottomSheet from '@mobile-core/components/MobileBottomSheet.vue'
 import MobileConfirmDialog from '@mobile-core/components/MobileConfirmDialog.vue'
 import { useSheetFieldKeyboard } from '@mobile-core/form-focus'
@@ -44,6 +46,7 @@ const datePickerVisible = ref(false)
 const signedAtLabel = computed(() => formatDateTime(new Date(form.signedAt).toISOString()))
 
 const visible = computed(() => props.modelValue)
+const useSlide = inject('mobile-glass-controls', false)
 const { adjustPosition, keyboardHeight, bodyScrollTarget, fieldKeyboard } = useSheetFieldKeyboard(() => props.modelValue)
 const discardVisible = ref(false)
 const draft = () => JSON.stringify([signedAtLabel.value, form.signerName, form.receiptUrls, form.signatureUrls, form.remark])
@@ -136,7 +139,7 @@ async function upload(kind: 'receipt' | 'signature') {
     if (kind === 'receipt') form.receiptUrls = [...form.receiptUrls, ...urls].slice(0, 5)
     else form.signatureUrls = [...form.signatureUrls, ...urls].slice(0, 3)
   } catch (error) {
-    showError(error, '上传失败')
+    showRequestError(error, '上传失败')
   } finally {
     state.uploading = ''
   }
@@ -173,13 +176,6 @@ async function submit() {
   }
 }
 
-function showError(error: unknown, fallback: string) {
-  uni.showToast({
-    title: getUserFacingErrorMessage(error, fallback),
-    icon: 'none',
-    duration: 3000
-  })
-}
 </script>
 
 
@@ -200,7 +196,7 @@ function showError(error: unknown, fallback: string) {
         :error="state.error" @retry="load"
       />
       <template v-else>
-        <view class="signature-sheet__fields">
+        <view class="signature-sheet__fields mobile-card-surface">
           <MobileField field="signature-time" label="签收时间" required>
             <MobilePickerTrigger
               id="signature-time" label="选择签收时间" :value="signedAtLabel"
@@ -216,7 +212,7 @@ function showError(error: unknown, fallback: string) {
           />
         </view>
 
-        <view v-for="kind in ['receipt', 'signature'] as const" :key="kind" class="signature-sheet__fields">
+        <view v-for="kind in ['receipt', 'signature'] as const" :key="kind" class="signature-sheet__fields mobile-card-surface">
           <view class="signature-sheet__section">
             <text class="signature-sheet__label" role="heading" aria-level="3">
               {{ kind === 'receipt' ? '签收回单' : '签字确认照片' }}
@@ -241,7 +237,7 @@ function showError(error: unknown, fallback: string) {
           />
         </view>
 
-        <view class="signature-sheet__fields">
+        <view class="signature-sheet__fields mobile-card-surface">
           <MobileField
             v-model="form.remark" field="signature-remark" label="备注"
             :adjust-position="adjustPosition" @keyboard="fieldKeyboard($event, 'signature-remark')"
@@ -259,7 +255,9 @@ function showError(error: unknown, fallback: string) {
         </text>
         <view class="signature-sheet__controls">
           <MobileAction class="signature-sheet__action tms-secondary-action" :disabled="state.submitting || Boolean(state.uploading)" @click="requestClose">取消</MobileAction>
-          <MobileAction
+          <MobileSlideConfirm v-if="visible && useSlide" class="signature-sheet__slide" track-id="waybill-sign-slide" label="确认签收"
+            :disabled="!canSubmit" :busy="state.submitting" @confirm="submit" />
+          <MobileAction v-else
             class="signature-sheet__action signature-sheet__submit tms-primary-action" :disabled="!canSubmit" :aria-busy="state.submitting"
             @click="submit"
           >
@@ -309,10 +307,14 @@ function showError(error: unknown, fallback: string) {
 /* #ifndef APP && VUE3-VAPOR */
 .signature-sheet__footer, .signature-sheet__controls { gap: 8px; }
 .signature-sheet__controls { grid-template-columns: repeat(2,minmax(0,1fr)); }
+/* #ifdef H5 */
+.signature-sheet__controls { grid-template-columns: minmax(64px, 1fr) minmax(0, 3fr); }
+/* #endif */
 /* #endif */
 /* #ifdef APP && VUE3-VAPOR */
 .signature-sheet__footer-note { margin-bottom: 8px; }
 .signature-sheet__submit { margin-left: 8px; }
+.signature-sheet__slide { flex: 3; margin-left: 8px; }
 /* #endif */
 .signature-sheet__action { display: flex; align-items: center; justify-content: center; @include native-layout.gap(6px); white-space: nowrap; }
 

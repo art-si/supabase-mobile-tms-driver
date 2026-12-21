@@ -1,4 +1,4 @@
-import { distanceMeters } from '@mobile-core/coordinates'
+import { distanceMeters, validCoordinates } from '@mobile-core/coordinates'
 import type { Waybill } from '@/api/types'
 
 const AVERAGE_TRUCK_SPEED_KMH = 60
@@ -28,8 +28,7 @@ function toValidPoint(point?: RoutePoint) {
   if (rawLongitude == null || rawLatitude == null || String(rawLongitude).trim() === '' || String(rawLatitude).trim() === '') return null
   const longitude = Number(rawLongitude)
   const latitude = Number(rawLatitude)
-  if (!Number.isFinite(longitude) || !Number.isFinite(latitude)) return null
-  if (longitude < -180 || longitude > 180 || latitude < -90 || latitude > 90) return null
+  if (!validCoordinates(longitude, latitude)) return null
   return {
     longitude,
     latitude,

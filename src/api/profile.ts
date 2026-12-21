@@ -1,6 +1,26 @@
-import { rpc } from './supabase'
-import { getRoutePointsDistanceKm } from '@/utils/route'
-import type { ProfileSummary, Waybill } from './types'
+import { ApiRequestError, rpc } from './supabase'
+import type { ProfileSummary } from './types'
+
+export class DriverProfileDenied extends Error {
+  constructor(readonly cause: ApiRequestError) {
+    super('当前账号无法访问司机档案')
+  }
+}
+
+export async function getDriverProfile(token: string) {
+  try {
+    const profile = await rpc<ProfileSummary>(token, 'tms_get_driver_mobile_profile', {})
+    if (typeof profile?.driver?.id !== 'string' || !profile.driver.id.trim()) {
+      throw new Error('司机档案响应不完整，请重试')
+    }
+    return profile
+  } catch (error) {
+    if (error instanceof ApiRequestError && error.status === 403 && error.code === 'DRIVER_NOT_BOUND') {
+      throw new DriverProfileDenied(error)
+    }
+    throw error
+  }
+}
 
 export interface DriverCertification {
   required: boolean
@@ -14,27 +34,4 @@ export interface DriverCertification {
 
 export function getDriverCertification(token: string) {
   return rpc<DriverCertification>(token, 'tms_get_driver_mobile_certification', {})
-}
-
-export async function getProfileSummary(token: string) {
-  const [summary, completedWaybills] = await Promise.all([
-    rpc<ProfileSummary>(token, 'tms_get_driver_mobile_profile', {}),
-    rpc<Waybill[]>(token, 'tms_list_driver_mobile_waybills', {
-      p_group: 'completed',
-      p_limit: 1000
-    })
-  ])
-
-  return {
-    ...summary,
-    completedCount: completedWaybills.length,
-    totalMileageKm: Number(
-      completedWaybills
-        .reduce((total, item) => {
-          const routeDistance = getRoutePointsDistanceKm(item.routePoints)
-          return total + (routeDistance ?? item.remainingDistanceKm ?? 0)
-        }, 0)
-        .toFixed(1)
-    )
-  } satisfies ProfileSummary
 }

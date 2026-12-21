@@ -1,18 +1,63 @@
 <!doctype html>
 <html lang="zh-CN">
   <head>
-    <link rel="stylesheet" href="./assets/uni.f4eb063f.css">
+    <link rel="stylesheet" href="./assets/uni.fea725cd.css">
+
+    <script>// Inline before the app entry so this UI still works if the module graph cannot load.
+;(() => {
+  let failed = false
+  function offerRetry() {
+    const root = document.querySelector('[data-mobile-boot-root]')
+    if (!root) return // The framework has already replaced the startup markup.
+    const message = root.querySelector('[data-mobile-boot-message]')
+    const button = root.querySelector('[data-mobile-boot-retry]')
+    if (!message || !button) return
+    root.dataset.bootState = failed ? 'failed' : 'slow'
+    message.textContent = failed
+      ? '页面未能加载，请检查网络后重试。'
+      : '加载时间较长，可以继续等候，也可以重新加载。'
+    button.hidden = false
+    button.onclick = () => window.location.reload()
+  }
+  function showFailure() {
+    failed = true
+    offerRetry()
+    if (document.readyState === 'loading')
+      document.addEventListener('DOMContentLoaded', offerRetry, { once: true })
+  }
+  function isAppModule(script) {
+    return script instanceof HTMLScriptElement && script.type === 'module' && script.src &&
+      new URL(script.src, location.href).origin === location.origin && !script.src.includes('/@vite/client')
+  }
+  window.addEventListener('error', event => {
+    // Resource errors target the script; an uncaught entry exception targets the window.
+    if (isAppModule(event.target) || (event.target === window && event.filename &&
+        Array.from(document.scripts).some(script => isAppModule(script) && script.src === event.filename)))
+      showFailure()
+  }, true)
+  window.addEventListener('vite:preloadError', showFailure)
+  window.setTimeout(() => { if (!failed) offerRetry() }, 15000)
+})()
+</script>
 
     <meta charset="UTF-8" />
     <meta
       name="viewport"
       content="width=device-width, initial-scale=1, viewport-fit=cover"
     />
-    <meta name="theme-color" content="#3763f4" />
-    <link rel="icon" type="image/svg+xml" href="./static/favicon.svg" />
+    <meta name="theme-color" content="#f4f4f6" />
+    <link rel="icon" type="image/png" href="./static/brand/driver-mark.png" />
+    <style>
+      #app[data-mobile-boot-brand] {
+        --boot-canvas: #f4f4f6;
+        --boot-ink: #113d40;
+        --boot-muted: #48575c;
+        --boot-signal: #0e766e;
+      }
+    </style>
     <title>TMS 司机端</title>
-    <script type="module" crossorigin src="./assets/index-BS6efxsf.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-CV91KAY0.css">
+    <script type="module" crossorigin src="./assets/index-s3URjWi-.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-Dxl_iEof.css">
     <style>.app-boot {
   position: fixed;
   inset: 0;
@@ -20,8 +65,8 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 4px;
+  box-sizing: border-box;
+  overflow: auto;
   padding: max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px))
     max(16px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
   color: #52627a;
@@ -29,6 +74,18 @@
   font: 0.875rem/1.5 "HarmonyOS Sans SC", "PingFang SC", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif;
   text-align: center;
   overflow-wrap: anywhere;
+}
+
+.app-boot__group {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  max-width: 24rem;
+  min-width: 0;
+  margin-block: auto;
 }
 
 .app-boot__mark {
@@ -88,14 +145,103 @@
     transform: translateY(-5px);
   }
 }
+
+/* A host opts in on its mount element; no app-specific artwork belongs in Pro. */
+[data-mobile-boot-brand] .app-boot__group { gap: 0; }
+[data-mobile-boot-brand] .app-boot {
+  color: var(--boot-muted, #485b60);
+  background: var(--boot-canvas, #f4f6f7);
+}
+[data-mobile-boot-brand] .app-boot__mark {
+  width: 64px;
+  height: 64px;
+  margin-bottom: 16px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--boot-ink, #264b50) var(--boot-logo, none) center / cover no-repeat;
+  box-shadow: none;
+}
+[data-mobile-boot-brand] .app-boot__mark::before,
+[data-mobile-boot-brand] .app-boot__mark::after {
+  content: none;
+  animation: none;
+}
+[data-mobile-boot-brand] .app-boot__title {
+  color: var(--boot-ink, #264b50);
+  font-size: 1.25rem;
+  line-height: 1.4;
+}
+[data-mobile-boot-brand] [data-mobile-boot-message] {
+  margin-top: 4px;
+  max-width: 24em;
+}
+[data-mobile-boot-brand] .app-boot__group::after {
+  content: "";
+  flex: none;
+  margin-top: 16px;
+  width: 36px;
+  height: 3px;
+  border-radius: 3px;
+  background: var(--boot-signal, #38847d);
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-mobile-boot-brand] .app-boot:not([data-boot-state="failed"]) .app-boot__group::after {
+    animation: app-boot-breathe 1.65s ease-in-out infinite;
+  }
+}
+@keyframes app-boot-breathe {
+  0%, 100% { opacity: .35; }
+  50% { opacity: 1; }
+}
+[data-mobile-boot-brand] .app-boot[data-boot-state="failed"] .app-boot__group::after,
+[data-mobile-boot-brand] .app-boot[data-boot-state="slow"] .app-boot__group::after { display: none; }
+
+/* Opt-in remains available before the JavaScript theme store mounts. */
+[data-mobile-boot-appearance="workbench"] {
+  --boot-canvas: #f2f2f7;
+  --boot-ink: #1c1c1e;
+  --boot-muted: #505057;
+  --boot-signal: #5145bf;
+}
+@media (prefers-color-scheme: dark) {
+  [data-mobile-boot-appearance="workbench"] {
+    --boot-canvas: #1c1c1e;
+    --boot-ink: #f5f5f7;
+    --boot-muted: #c1c1c8;
+    --boot-signal: #a99df8;
+  }
+}
+</style>
+    <style>[data-mobile-boot-root] [data-mobile-boot-retry] {
+  min-height: 48px;
+  min-width: 8em;
+  max-width: 100%;
+  margin: .5em auto;
+  padding: .5em 1.1em;
+  border: 1px solid currentColor;
+  border-radius: .8em;
+  font: inherit;
+  font-weight: 600;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+[data-mobile-boot-root] [data-mobile-boot-retry][hidden] { display: none; }
+[data-mobile-boot-root] [data-mobile-boot-retry]:focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
+[data-mobile-boot-root][data-boot-state="failed"] *,
+[data-mobile-boot-root][data-boot-state="failed"] *::before,
+[data-mobile-boot-root][data-boot-state="failed"] *::after { animation-play-state: paused; }
 </style>
   </head>
   <body>
-    <div id="app">
-      <div class="app-boot" role="status">
-  <div class="app-boot__mark" aria-hidden="true"></div>
-  <strong class="app-boot__title">TMS 司机端</strong>
-  <span>正在加载工作台…</span>
+    <div id="app" data-mobile-boot-brand style="--boot-logo: url('./assets/driver-mark-CS8TDgh7.png')">
+      <div class="app-boot" data-mobile-boot-root role="status" aria-live="polite">
+  <div class="app-boot__group">
+    <div class="app-boot__mark" aria-hidden="true"></div>
+    <strong class="app-boot__title">TMS 司机端</strong>
+    <span data-mobile-boot-message>正在启动…</span>
+    <button type="button" data-mobile-boot-retry hidden>重新加载</button>
+  </div>
 </div>
     </div>
   </body>

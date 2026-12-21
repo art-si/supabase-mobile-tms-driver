@@ -10,7 +10,7 @@ declare module '*.vue' {
 declare module '*.scss'
 
 interface Window {
-  AMap?: any
+  AMap?: import('./utils/amap').DriverAmap
   _AMapSecurityConfig?: {
     securityJsCode?: string
     serviceHost?: string

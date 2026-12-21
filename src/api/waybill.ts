@@ -1,3 +1,5 @@
+import { readRecordPages } from '@mobile-core/record-pages'
+import { validCoordinates } from '@mobile-core/coordinates'
 import {
   keysToCamel,
   keysToSnake,
@@ -100,7 +102,7 @@ interface DriverProgressPatch {
 export function listWaybills(token: string, options: ListWaybillOptions = {}) {
   return rpc<Waybill[]>(token, 'tms_list_driver_mobile_waybills', {
     p_group: options.group || 'all',
-    p_limit: options.limit || 1000
+    ...(options.limit == null ? {} : { p_limit: options.limit })
   })
 }
 
@@ -113,7 +115,7 @@ function inFilter(values: string[]) {
 }
 
 function toNullableNumber(value?: number | string | null) {
-  if (value === undefined || value === null || value === '') return null
+  if (value == null || (typeof value === 'string' && !value.trim())) return null
   const numberValue = Number(value)
   return Number.isFinite(numberValue) ? numberValue : null
 }
@@ -121,7 +123,7 @@ function toNullableNumber(value?: number | string | null) {
 function hasPoint(longitude?: number | string | null, latitude?: number | string | null) {
   const lng = toNullableNumber(longitude)
   const lat = toNullableNumber(latitude)
-  return lng !== null && lat !== null && lng >= -180 && lng <= 180 && lat >= -90 && lat <= 90
+  return validCoordinates(lng, lat)
 }
 
 function hasRouteCoordinates(waybill: Waybill) {
@@ -281,29 +283,20 @@ async function listDriverProgressPatches(token: string, ids: string[]) {
   const patches = new Map<string, DriverProgressPatch>()
   if (!ids.length) return patches
   const filter = inFilter(ids)
-  const eventQuery = request<
-    Array<{
-      waybill_id: string
-      event_type?: string
-      event_time?: string
-      payload?: Record<string, unknown>
-    }>
-  >(
-    restPath(
-      'tms_waybill_event',
-      `?select=waybill_id,event_type,event_time,payload&waybill_id=${filter}&event_type=${inFilter(driverActionEvents)}&order=event_time.asc`
-    ),
-    { token }
-  )
-  const proofQuery = request<
-    Array<{ waybill_id: string; proof_type?: string; uploaded_at?: string }>
-  >(
-    restPath(
+  const eventQuery = readRecordPages<{
+    waybill_id: string
+    event_type?: string
+    event_time?: string
+    payload?: Record<string, unknown>
+  }>((offset, limit) => request(restPath(
+    'tms_waybill_event',
+    `?select=id,waybill_id,event_type,event_time,payload&waybill_id=${filter}&event_type=${inFilter(driverActionEvents)}&order=event_time.asc,id.asc&offset=${offset}&limit=${limit}`
+  ), { token }), '运单事件')
+  const proofQuery = readRecordPages<{ waybill_id: string; proof_type?: string; uploaded_at?: string }>(
+    (offset, limit) => request(restPath(
       'tms_waybill_proof',
-      `?select=waybill_id,proof_type,uploaded_at&waybill_id=${filter}&limit=1000&order=uploaded_at.asc`
-    ),
-    { token }
-  )
+      `?select=id,waybill_id,proof_type,uploaded_at&waybill_id=${filter}&order=uploaded_at.asc,id.asc&offset=${offset}&limit=${limit}`
+    ), { token }), '运单凭证')
   const [eventResult, proofResult] = await Promise.allSettled([eventQuery, proofQuery])
 
   if (eventResult.status === 'fulfilled') {

@@ -63,7 +63,7 @@ export const useWaybillStore = defineStore("waybill", {
       this.current = null;
       this.events = [];
       this.proofs = [];
-      await useDictionaryStore().load(auth.token);
+      await useDictionaryStore().load(auth.withFreshAccess);
       if (!isCurrent()) return null;
       const detail = await auth.withFreshAccess((token) => getWaybill(token, id));
       if (!isCurrent()) return null;

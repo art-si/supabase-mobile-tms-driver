@@ -31,7 +31,7 @@ await context.route(workspace, route => route.fulfill({ contentType: 'text/html'
     addEventListener('message', ({origin,data,ports}) => {
       if (origin !== '${origin}' || data.protocol !== 'art-mobile-workspace.v1') return
       if (data.type === 'return') document.querySelector('iframe')?.remove()
-      else if (data.app === 'tms-driver') ports[0].postMessage({ ...data, access: 'workspace-fixture' })
+      else if (data.app === 'tms-driver') ports[0].postMessage({ ...data, access: 'workspace-fixture', scope: 'a'.repeat(32) })
     })
   </script>` }))
 const button = (scope, name) => scope.getByRole('button', { name, exact: true })
@@ -86,17 +86,26 @@ try {
   await page.locator('iframe').waitFor({ state: 'detached' })
 
   const child = page.frameLocator('iframe')
-  let unbound = false
+  let owner = 'workspace-owner'
+  await context.route('**/auth/v1/user', route => {
+    if (route.request().headers().authorization !== 'Bearer workspace-fixture') return route.fallback()
+    return route.fulfill({ headers: { 'access-control-allow-origin': origin }, json: { id: owner } })
+  })
+  let profileCode = '42501'
+  let profileStatus = 503
+  let workspaceProfileReads = 0
   let resume
   const holdProfile = new Promise(resolve => { resume = resolve })
   await context.route('**/rpc/tms_get_driver_mobile_profile', async route => {
     const request = route.request()
     if (request.method() !== 'POST' || request.headers().authorization !== 'Bearer workspace-fixture') return route.fallback()
+    workspaceProfileReads++
     await holdProfile
     await route.fulfill({
       headers: { 'access-control-allow-origin': origin },
-      status: unbound ? 403 : 503,
-      json: unbound ? { code: '42501', message: '当前账号未绑定启用的司机档案' } : { message: '暂时无法同步' }
+      status: profileStatus,
+      json: profileStatus === 403 ? { code: profileCode, message: 'Profile access denied' }
+        : { code: '42501', message: '当前账号未绑定启用的司机档案' }
     })
   })
   await mountDriver()
@@ -110,22 +119,90 @@ try {
   } finally { resume() }
   await button(child, '重试').waitFor()
   assert.equal(await child.locator('input').count(), 0)
-  unbound = true
+  profileStatus = 200
+  await button(child, '重试').tap()
+  await button(child, '重试').waitFor()
+  assert.equal(workspaceProfileReads, 2)
+  assert.equal(await child.locator('input').count(), 0)
+  profileStatus = 403
+  await button(child, '重试').tap()
+  await button(child, '重试').waitFor()
+  assert.equal(workspaceProfileReads, 3)
+  assert.equal(await child.locator('input').count(), 0)
+  profileCode = 'DRIVER_NOT_BOUND'
   await button(child, '重试').tap()
   await child.getByText('司机账号登录', { exact: true }).waitFor()
+  await child.getByText(/当前账号无法访问司机档案/).waitFor()
   await capture('unbound-login')
   await back(child).tap()
   await page.locator('iframe').waitFor({ state: 'detached' })
   await mountDriver()
-  await child.locator('input').nth(0).fill(fixtureAccount)
-  await child.locator('input').nth(1).fill(fixturePassword)
+  async function loginDriver() {
+    await child.locator('input').nth(0).fill(fixtureAccount)
+    await child.locator('input').nth(1).fill(fixturePassword)
+    await child.locator('.login-form__button').tap()
+    await child.locator('.route-card--task').waitFor()
+  }
   const storedSession = () => child.locator('body').evaluate(() => localStorage.getItem('tms-driver-session'))
   const before = await storedSession()
-  await child.locator('.login-form__button').tap()
-  await child.locator('.route-card--task').waitFor()
+  await loginDriver()
   assert.equal(await storedSession(), before)
   await capture('unbound-driver-home')
+  let refreshes = 0
+  workspaceProfileReads = 0
+  let refreshFailure = ''
+  await context.route('**/auth/v1/token?grant_type=refresh_token', route => {
+    const request = route.request()
+    if (request.method() !== 'POST') return route.fallback()
+    assert.equal(request.postDataJSON().refresh_token, refreshes ? 'rotated-' + refreshes : 'fixture-refresh')
+    if (refreshFailure === 'offline') return route.abort()
+    if (refreshFailure === 'expired') return route.fulfill({
+      headers: { 'access-control-allow-origin': origin }, status: 400, json: { code: 'refresh_token_not_found' }
+    })
+    refreshes++
+    return route.fulfill({
+      headers: { 'access-control-allow-origin': origin },
+      json: { access_token: 'fixture-token', refresh_token: 'rotated-' + refreshes, expires_in: 3600, user: { id: 'audit-user' } }
+    })
+  })
+  for (let i = 1; i <= 3; i++) {
+    if (i === 3) refreshFailure = 'offline'
+    await page.reload()
+    await mountDriver()
+    if (refreshFailure) {
+      await button(child, '重试').waitFor()
+      refreshFailure = ''
+      await button(child, '重试').tap()
+    }
+    await child.locator('.route-card--task').waitFor()
+    assert.equal(refreshes, i)
+    assert.equal(workspaceProfileReads, 0)
+    assert.equal(await storedSession(), before)
+  }
+  await capture('unbound-driver-reloaded')
   await back(child.locator('.top-bar')).tap()
+  await page.locator('iframe').waitFor({ state: 'detached' })
+  refreshFailure = 'expired'
+  await mountDriver()
+  await child.getByText('司机账号登录', { exact: true }).waitFor()
+  assert.equal(workspaceProfileReads, 1)
+  refreshFailure = ''
+  await loginDriver()
+  owner = 'other-owner'
+  await page.reload()
+  await mountDriver()
+  await child.getByText('司机账号登录', { exact: true }).waitFor()
+  assert.equal(refreshes, 3)
+  await loginDriver()
+  await child.getByText('我的', { exact: true }).tap()
+  await button(child, '退出登录').first().tap()
+  await button(child.getByRole('alertdialog'), '退出登录').tap()
+  await page.locator('iframe').waitFor({ state: 'detached' })
+  await mountDriver()
+  await child.getByText('司机账号登录', { exact: true }).waitFor()
+  assert.equal(refreshes, 3)
+  assert.equal(await storedSession(), before)
+  await back(child).tap()
   await page.locator('iframe').waitFor({ state: 'detached' })
 
   await page.goto(driver)

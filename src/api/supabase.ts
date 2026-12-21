@@ -40,6 +40,4 @@ export async function bindDriverWechatPhone(phoneCode: string, token: string) {
   if (result.bound !== true) throw new ApiRequestError({ code: 'WECHAT_PHONE_UNAVAILABLE' }, '绑定未完成，请重新授权')
 }
 
-export function uploadFileToStorage(bucket: string, objectPath: string, filePath: string, token: string) {
-  return client.uploadFileToStorage(bucket, objectPath, filePath, token, { upsert: true })
-}
+export const uploadFileToStorage = client.overwriteStorageFile

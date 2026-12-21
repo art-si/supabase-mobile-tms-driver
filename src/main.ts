@@ -10,10 +10,6 @@ export function createApp() {
   installHarmonyTextScale()
   // #endif
   const app = createSSRApp(App)
-  app.provide('mobile-display-storage', 'tms.driver.display.v1')
-  // #ifdef H5 || APP-ANDROID && VUE3-VAPOR
-  app.provide('mobile-fluid-motion', true)
-  // #endif
-  installMobilePlugins(app)
+  installMobilePlugins(app, { glassStorage: 'tms.driver.display.v1' })
   return { app }
 }

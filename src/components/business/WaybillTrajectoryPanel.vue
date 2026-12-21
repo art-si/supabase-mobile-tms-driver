@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { validCoordinates } from "@mobile-core/coordinates";
 import { computed } from "vue";
 import type { Waybill, WaybillEvent } from "@/api/types";
 import { formatDateTime } from "@/utils/format";
@@ -58,19 +59,6 @@ const actionLabels: Record<string, string> = {
   cancel: "取消运单",
 };
 
-function validCoordinate(longitude: unknown, latitude: unknown) {
-  return (
-    typeof longitude === "number" &&
-    typeof latitude === "number" &&
-    Number.isFinite(longitude) &&
-    Number.isFinite(latitude) &&
-    longitude >= -180 &&
-    longitude <= 180 &&
-    latitude >= -90 &&
-    latitude <= 90
-  );
-}
-
 function eventTitle(event: WaybillEvent) {
   const action = typeof event.payload?.action === "string" ? event.payload.action : "";
   return actionLabels[action] || event.eventType || "业务定位";
@@ -78,7 +66,7 @@ function eventTitle(event: WaybillEvent) {
 
 const measuredNodes = computed<TraceNode[]>(() =>
   [...props.events]
-    .filter((event) => validCoordinate(event.longitude, event.latitude))
+    .filter((event) => validCoordinates(event.longitude, event.latitude))
     .sort(
       (left, right) =>
         new Date(left.eventTime).getTime() - new Date(right.eventTime).getTime(),
