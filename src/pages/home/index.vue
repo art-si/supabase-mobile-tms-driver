@@ -13,7 +13,8 @@ import MobileLoadError from '@mobile-core/components/MobileLoadError.vue'
 import MobileSectionHeading from '@mobile-core/components/MobileSectionHeading.vue'
 import MobileTopBar from '@mobile-core/components/MobileTopBar.vue'
 import { driverWorkspaceReturn } from '@/utils/workspace-return'
-import MobileBottomSheet from '@mobile-core/components/MobileBottomSheet.vue'
+import { takeHomeTask } from '@/utils/home-startup'
+import MobileGlassMenu from '@mobile-core/components/MobileGlassMenu.vue'
 import TmsPageSkeleton from '@mobile-core/components/TmsPageSkeleton.vue'
 import TmsRouteCard from '@/components/business/TmsRouteCard.vue'
 import { useProfileStore } from '@/stores/profile'
@@ -24,6 +25,7 @@ import { getUserFacingErrorMessage } from '@/api/supabase'
 import { usePageTheme } from '@/composables/usePageTheme'
 
 const tab = ref<'home' | 'waybill' | 'mine'>('home')
+const searchKeyboard = ref(false)
 let inPlace = false
 // #ifdef APP-ANDROID && VUE3-VAPOR
 import DriverWaybills from '../waybill/index.vue'
@@ -35,6 +37,7 @@ inPlace = true
 function selectTab(key: string) {
   if (key !== 'home' && key !== 'waybill' && key !== 'mine') return
   tab.value = key
+  searchKeyboard.value = false
   if (key === 'home') void refresh()
 }
 
@@ -59,7 +62,6 @@ async function pullHome() {
     pulling.value = false
   }
 }
-const initialized = ref(false)
 const loadedTask = ref(false)
 const loadError = ref('')
 const task = ref<Waybill | null>(null)
@@ -99,19 +101,22 @@ async function refresh() {
   loadError.value = ''
   refreshing.value = true
   try {
-    const [taskResult, listResult, profileResult] = await Promise.allSettled([
-      waybill.loadHomeTask(), waybill.loadList('all'), refreshDriverProfile()
+    const first = takeHomeTask()
+    const currentTask = first
+      ? first.then(current => current === undefined ? waybill.loadHomeTask() : current)
+      : waybill.loadHomeTask()
+    const results = await Promise.allSettled([
+      currentTask.then(current => {
+        task.value = current
+        loadedTask.value = true
+      }),
+      waybill.loadList('all').then(items => { list.value = items }),
+      first ? Promise.resolve() : refreshDriverProfile()
     ])
-    if (taskResult.status === 'fulfilled') {
-      task.value = taskResult.value
-      loadedTask.value = true
-    }
-    if (listResult.status === 'fulfilled') list.value = listResult.value
-    const failed = [taskResult, listResult, profileResult].find(result => result.status === 'rejected')
+    const failed = results.find(result => result.status === 'rejected')
     if (failed?.status === 'rejected') loadError.value = getUserFacingErrorMessage(failed.reason, '首页同步失败，请重试')
   } finally {
     refreshing.value = false
-    initialized.value = true
   }
 }
 
@@ -130,6 +135,19 @@ function openWaybillList() {
 }
 
 const openSettings = menuDestination(actionsOpen, '/pages/settings/index')
+const menuItems = [
+  { id: 'workspace', label: '返回工作台', icon: 'back' },
+  { id: 'appearance', label: '外观设置', icon: 'settings' },
+] as const
+function selectMenu(id: string) {
+  if (id === 'workspace') returnToWorkspace?.()
+  if (id === 'appearance') openSettings()
+}
+
+function openHomeAction() {
+  if (returnToWorkspace) actionsOpen.value = true
+  else openSettings()
+}
 
 function handleTaskAction() {
   if (taskAction.value) uni.navigateTo({ url: taskAction.value.url })
@@ -147,17 +165,18 @@ const sceneMotion = useSceneMotion(() => tab.value)
       <MobileTopBar v-if="tab === 'home'"
         capsule="always" title="工作台" :subtitle="driverIdentity"
         :show-back="!!returnToWorkspace" :back-action="returnToWorkspace" back-label="返回工作台"
-        show-menu menu-label="工作台操作" @menu="actionsOpen = true"
+        show-menu
+        :menu-label="returnToWorkspace ? '工作台操作' : '外观设置'" @menu="openHomeAction"
       />
       </template>
 
       <!-- #ifdef APP-ANDROID && VUE3-VAPOR -->
-      <DriverWaybills v-if="tab === 'waybill'" embedded />
+      <DriverWaybills v-if="tab === 'waybill'" embedded @search-keyboard="searchKeyboard = $event" />
       <DriverAccount v-else-if="tab === 'mine'" embedded />
       <!-- #endif -->
       <view v-if="tab === 'home'" :style="sceneMotion" class="mobile-tab-body driver-content driver-content--tabbed home-page__content" role="main">
         <TmsPageSkeleton
-          v-if="!initialized || (loadError && !loadedTask)"
+          v-if="!loadedTask"
           label="正在同步运输任务…" :error="loadError" @retry="refresh"
         />
         <template v-else>
@@ -194,17 +213,9 @@ const sceneMotion = useSceneMotion(() => tab.value)
       </view>
 
       <template #overlay>
-      <TmsBottomNav :active="tab" :in-place="inPlace" @navigate="selectTab" />
-      <MobileBottomSheet v-model="actionsOpen" :native-hosted="inPlace" title="工作台操作" close-label="关闭工作台操作" compact-title material="glass">
-        <view class="mobile-action-menu">
-          <MobileAction v-if="returnToWorkspace" class="mobile-action-menu__row" aria-label="返回工作台" @click="returnToWorkspace">
-            <MobileInlineLabel icon="back" label="返回工作台" icon-size="20px" />
-          </MobileAction>
-          <MobileAction class="mobile-action-menu__row" @click="openSettings">
-            <MobileInlineLabel icon="settings" label="外观设置" icon-size="20px" />
-          </MobileAction>
-        </view>
-      </MobileBottomSheet>
+      <TmsBottomNav v-if="!searchKeyboard" :active="tab" :in-place="inPlace" @navigate="selectTab" />
+      <MobileGlassMenu v-if="returnToWorkspace" v-model="actionsOpen" mode="sheet" trigger-id="driver-actions" label="工作台操作"
+        :native-hosted="inPlace" :items="menuItems" @select="selectMenu" />
       </template>
     </MobileWorkspace>
   </wd-config-provider>
@@ -214,6 +225,10 @@ const sceneMotion = useSceneMotion(() => tab.value)
 .home-task-row--divided { border-top: 1px solid var(--mobile-workspace-line); }
 /* #ifndef APP */
 .home-tasks { gap: 0; }
+/* #endif */
+/* #ifdef APP-HARMONY && VUE3-VAPOR */
+.home-page__content { --mobile-group-section-gap: 12px; }
+.home-tasks { --mobile-section-heading-gap: 0px; }
 /* #endif */
 .task-card__button {
   flex: 2 1 154px;

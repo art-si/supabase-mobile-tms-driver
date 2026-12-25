@@ -1,5 +1,5 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import { createClient } from "jsr:@supabase/supabase-js@2";
+import { createClient, type SupabaseClient } from "jsr:@supabase/supabase-js@2";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -92,7 +92,7 @@ function normalizeResult(payload: Record<string, unknown>) {
 }
 
 async function loadFeatureConfig(
-  admin: ReturnType<typeof createClient>,
+  admin: SupabaseClient,
   tenantId: string,
 ) {
   const { data: platformTenant } = await admin
@@ -122,7 +122,7 @@ async function loadFeatureConfig(
 
 Deno.serve(async (request) => {
   if (request.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
-  if (request.method !== "POST") return json({ message: "Method not allowed" }, 405);
+  if (request.method !== "POST") return json({ code: "METHOD_NOT_ALLOWED", message: "Method not allowed" }, 405);
 
   try {
     const authorization = request.headers.get("Authorization") || "";
@@ -130,7 +130,7 @@ Deno.serve(async (request) => {
     const anonKey = Deno.env.get("SUPABASE_ANON_KEY") || "";
     const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
     if (!authorization || !supabaseUrl || !anonKey || !serviceRoleKey) {
-      return json({ message: "AI 磅单识别服务尚未配置" }, 500);
+      return json({ code: "OCR_NOT_CONFIGURED", message: "AI 磅单识别服务尚未配置" }, 500);
     }
 
     const userClient = createClient(supabaseUrl, anonKey, {
@@ -138,7 +138,7 @@ Deno.serve(async (request) => {
     });
     const { data: authData, error: authError } = await userClient.auth.getUser();
     if (authError || !authData.user) {
-      return json({ message: "请登录后使用磅单识别" }, 401);
+      return json({ code: "AUTH_REQUIRED", message: "请登录后使用磅单识别" }, 401);
     }
 
     const body = (await request.json()) as Record<string, unknown>;
@@ -152,14 +152,14 @@ Deno.serve(async (request) => {
           .slice(0, 3)
       : [];
     if (!waybillId || !imageUrls.length) {
-      return json({ message: "请先上传完整磅单图片" }, 400);
+      return json({ code: "OCR_IMAGE_REQUIRED", message: "请先上传完整磅单图片" }, 400);
     }
 
     const { error: accessError } = await userClient.rpc(
       "tms_get_waybill_cargo_operation_context",
       { p_waybill_id: waybillId, p_operation_type: operationType },
     );
-    if (accessError) return json({ message: "无权识别该运单磅单" }, 403);
+    if (accessError) return json({ code: "WAYBILL_FORBIDDEN", message: "无权识别该运单磅单" }, 403);
 
     const admin = createClient(supabaseUrl, serviceRoleKey);
     const { data: appUser } = await admin
@@ -167,11 +167,11 @@ Deno.serve(async (request) => {
       .select("tenant_id")
       .eq("auth_user_id", authData.user.id)
       .maybeSingle();
-    if (!appUser?.tenant_id) return json({ message: "当前账号未关联业务租户" }, 403);
+    if (!appUser?.tenant_id) return json({ code: "TENANT_REQUIRED", message: "当前账号未关联业务租户" }, 403);
 
     const config = await loadFeatureConfig(admin, appUser.tenant_id);
     if (config && !config.enabled) {
-      return json({ message: "智能磅单识别已由平台管理员停用" }, 503);
+      return json({ code: "OCR_DISABLED", message: "智能磅单识别已由平台管理员停用" }, 503);
     }
 
     const openAiKey = Deno.env.get("OPENAI_API_KEY")?.trim();
@@ -187,7 +187,7 @@ Deno.serve(async (request) => {
       config?.model ||
       Deno.env.get("OPENAI_MODEL") ||
       "gpt-4.1-mini";
-    if (!apiKey) return json({ message: "AI 视觉识别服务尚未配置" }, 503);
+    if (!apiKey) return json({ code: "OCR_NOT_CONFIGURED", message: "AI 视觉识别服务尚未配置" }, 503);
 
     const operationLabel = operationType === "loading" ? "装货" : "卸货";
     const systemPrompt = [
@@ -247,18 +247,18 @@ Deno.serve(async (request) => {
     }
     if (!response.ok) {
       console.error("cargo OCR provider failed", response.status, await response.text());
-      return json({ message: "磅单识别服务调用失败，请稍后重试" }, 502);
+      return json({ code: "OCR_PROVIDER_FAILED", message: "磅单识别服务调用失败，请稍后重试" }, 502);
     }
 
     const providerPayload = await response.json();
     const parsed = parseJsonContent(providerPayload?.choices?.[0]?.message?.content);
-    if (!parsed) return json({ message: "磅单识别结果格式异常，请重试" }, 502);
+    if (!parsed) return json({ code: "OCR_INVALID_RESPONSE", message: "磅单识别结果格式异常，请重试" }, 502);
     return json(normalizeResult(parsed));
   } catch (error) {
     console.error("ai-waybill-cargo-ocr failed", error);
     const timeout = error instanceof DOMException && error.name === "TimeoutError";
     return json(
-      { message: timeout ? "磅单识别超时，请稍后重试" : "磅单识别失败，请稍后重试" },
+      { code: timeout ? "OCR_TIMEOUT" : "OCR_FAILED", message: timeout ? "磅单识别超时，请稍后重试" : "磅单识别失败，请稍后重试" },
       timeout ? 504 : 500,
     );
   }

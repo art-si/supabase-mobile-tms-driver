@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { showMobileNotice } from '@mobile-core/mobile-notice'
 import MobileSectionHeading from '@mobile-core/components/MobileSectionHeading.vue'
 import { computed, ref } from 'vue'
 import { onLoad, onUnload } from '@dcloudio/uni-app'
@@ -139,7 +140,7 @@ async function submit() {
     if (!isCurrent()) return
     submitted.value = true
     backToRecords()
-    uni.showToast({ title: '申请已提交，等待调度确认', icon: 'none' })
+    showMobileNotice({ title: '申请已提交，等待调度确认', icon: 'none' })
   } catch (cause) {
     if (isCurrent()) saveError.value = appointmentError(cause, '暂未提交成功，已保留填写内容，请重试。')
   } finally {

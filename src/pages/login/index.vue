@@ -6,13 +6,15 @@ import MobileAction from '@mobile-core/components/MobileAction.vue'
 import MobileAuthMark from '@mobile-core/components/MobileAuthMark.vue'
 import MobileConfirmDialog from '@mobile-core/components/MobileConfirmDialog.vue'
 import MobileLogin from '@mobile-core/components/MobileLogin.vue'
+import MobileLoadingStatus from '@mobile-core/components/MobileLoadingStatus.vue'
 import MobileWorkspaceLogin from '@mobile-core/components/MobileWorkspaceLogin.vue'
 import { workspaceAccount } from '@mobile-core/workspace-account'
 import { driverWorkspaceReturn } from '@/utils/workspace-return'
 import MobileWorkspace from '@mobile-core/components/MobileWorkspace.vue'
 import { isWechatPhoneLoginEnabled, wechatPhoneLoginError } from '@mobile-core/wechat-phone-login'
 import { getUserFacingErrorMessage } from '@/api/supabase'
-import { DriverProfileDenied, getDriverProfile } from '@/api/profile'
+import { DriverProfileDenied } from '@/api/profile'
+import { prepareHome, takeHomeTask } from '@/utils/home-startup'
 import { usePageTheme } from '@/composables/usePageTheme'
 import { useAuthStore } from '@/stores/auth'
 // #ifdef APP-HARMONY
@@ -25,6 +27,7 @@ const brandBase = brandAsset('')
 const { theme, themeName, screenClass } = usePageTheme()
 const accountHelpVisible = ref(false)
 const auth = useAuthStore()
+const restoring = ref(false)
 const fromWorkspace = workspaceAccount()
 const useDriverLogin = ref(false)
 const returnToWorkspace = driverWorkspaceReturn()
@@ -37,7 +40,14 @@ const brand = computed(() => ({
 }))
 
 function openHome() {
-  uni.reLaunch({ url: '/pages/home/index' })
+  uni.reLaunch({
+    url: '/pages/home/index',
+    fail: () => {
+      takeHomeTask()
+      restoring.value = false
+      uni.showToast({ title: '暂时无法打开工作台，请重试', icon: 'none' })
+    }
+  })
 }
 
 function handleLocalError(cause: unknown) {
@@ -48,11 +58,18 @@ onLoad(async () => {
   if (fromWorkspace) return
   auth.hydrate()
   if (!auth.isLoggedIn) return
+  // Avoid mounting password fields and triggering autofill during session recovery.
+  restoring.value = true
   try {
-    if (!(await auth.ensureValidSession(false))) return
-    await auth.withFreshAccess(getDriverProfile)
-    openHome()
+    if (!(await auth.ensureValidSession(false))) {
+      restoring.value = false
+      return
+    }
+    await prepareHome()
+    if (auth.isLoggedIn) openHome()
+    else restoring.value = false
   } catch (error) {
+    restoring.value = false
     uni.showToast({ title: getUserFacingErrorMessage(error, '暂时无法加载司机档案，请重试'), icon: 'none' })
   }
 })
@@ -73,7 +90,11 @@ function explainError(error: unknown, channel?: 'phone') {
 
 <template>
   <MobileWorkspace :workbench-preset="theme.preset" :container-class="['mobile-compact', 'mobile-page', 'driver-page', 'mobile-workbench-auth', themeName, screenClass]" scroll-body-id="driver-login-body" protect-weixin-capsule>
-    <MobileWorkspaceLogin v-if="fromWorkspace && !useDriverLogin" name="司机端" :mark="brandBase + 'driver-mark.png'"
+    <view v-if="restoring" class="driver-restore">
+      <MobileAuthMark :fallback="brandBase + 'driver-mark.png'" />
+      <MobileLoadingStatus block label="正在恢复登录…" />
+    </view>
+    <MobileWorkspaceLogin v-else-if="fromWorkspace && !useDriverLogin" name="司机端" :mark="brandBase + 'driver-mark.png'"
       :enter="auth.enterFromWorkspace" @local-error="handleLocalError" @success="openHome" />
     <MobileLogin v-else
       :theme-name="themeName"
@@ -118,6 +139,17 @@ function explainError(error: unknown, channel?: 'phone') {
 </template>
 
 <style scoped>
+.driver-restore {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
 .driver-login-links {
   display: flex;
   flex-direction: row;

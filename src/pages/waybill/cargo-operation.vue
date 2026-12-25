@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { showMobileNotice } from "@mobile-core/mobile-notice";
 import MobileSectionHeading from '@mobile-core/components/MobileSectionHeading.vue'
 import MobileWorkspace from '@mobile-core/components/MobileWorkspace.vue'
 import { computed, reactive, ref } from "vue";
@@ -37,6 +38,7 @@ import { useAuthStore } from "@/stores/auth";
 import { useProfileStore } from "@/stores/profile";
 import { useWaybillStore } from "@/stores/waybill";
 import { chooseImages } from "@mobile-core/files";
+import { LocationError } from "@mobile-core/location-error";
 import { LocationPermissionError } from "@mobile-core/location";
 import { cargoMeasurements, formatDateTime } from "@/utils/format";
 import { returnFromWaybillOperation } from "@/utils/navigation";
@@ -326,7 +328,7 @@ async function tryAutomaticCheckIn() {
       true,
     );
     if (checkinOnly.value && checkInActive && revision === checkInRevision) {
-      uni.showToast({ title: `已自动${title.value}打卡`, icon: "success" });
+      showMobileNotice({ title: `已自动${title.value}打卡`, icon: "success" });
     }
   } catch (error) {
     if (error instanceof LocationPermissionError) setCheckInError(error);
@@ -339,7 +341,9 @@ function clearCheckInError() {
 }
 
 function setCheckInError(error: unknown) {
-  const message = getUserFacingErrorMessage(error, "打卡未完成，请重试。");
+  const message = error instanceof LocationError && error.message !== error.code
+    ? error.message
+    : getUserFacingErrorMessage(error, "打卡未完成，请重试。");
   if (message === "已取消打卡") return;
   state.checkInError = message;
   state.locationPermissionDenied = error instanceof LocationPermissionError;
@@ -441,7 +445,7 @@ async function analyzeWeighbridgeTicket() {
     if (!form.weightTon && result.weights.netWeightTon) {
       form.weightTon = String(result.weights.netWeightTon);
     }
-    uni.showToast({ title: "识别完成，请核对重量", icon: "success" });
+    showMobileNotice({ title: "识别完成，请核对重量", icon: "success" });
   } catch (error) {
     showRequestError(error, "磅单识别失败，请手工填写重量");
   } finally {

@@ -2,6 +2,8 @@
 import { computed, ref, watch } from 'vue'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
 import MobileBottomSheet from '@mobile-core/components/MobileBottomSheet.vue'
+import MobilePlaceSummary from '@mobile-core/components/MobilePlaceSummary.vue'
+import MobileInlineLabel from '@mobile-core/components/MobileInlineLabel.vue'
 import MobileDestinationMap from '@mobile-core/components/MobileDestinationMap.vue'
 import { launchDeviceMap } from '@/utils/navigation'
 
@@ -45,20 +47,22 @@ async function open() {
 </script>
 
 <template>
-  <MobileBottomSheet v-model="visible" :title="title" close-label="关闭地图" :z-index="85" material="glass">
+  <MobileBottomSheet v-model="visible" :title="title" close-label="关闭地图" :z-index="85" material="glass" resizable :fit-height="point ? 470 : 276">
     <view class="destination">
       <MobileDestinationMap v-if="visible && !!point" :points="points" />
-      <text v-if="name !== title && name !== location" class="destination__name">{{ name }}</text>
-      <text class="destination__address" selectable user-select>{{ location }}</text>
+      <view :class="{ 'destination__summary': !!point }">
+        <MobilePlaceSummary v-if="name && name !== title && name !== location" :place="name" :hint="location" />
+        <MobilePlaceSummary v-else :place="location" />
+      </view>
       <text v-if="message" class="destination__message" role="status">{{ message }}</text>
     </view>
     <template #footer>
       <view class="destination__actions">
         <MobileAction class="destination__copy" :class="point ? 'tms-secondary-action' : 'tms-primary-action'" @click="copy">
-          <text class="mobile-action__label">复制位置</text>
+          <MobileInlineLabel icon="clipboard" :icon-size="17" label="复制位置" :label-tone="point ? 'accent' : 'on-accent'" />
         </MobileAction>
         <MobileAction v-if="!!point" class="tms-primary-action destination__open" :disabled="opening" @click="open">
-          <text class="mobile-action__label">{{ route ? '规划路线' : '打开地图' }}</text>
+          <MobileInlineLabel icon="route-arrow" :icon-size="17" :label="route ? '规划路线' : '打开地图'" label-tone="on-accent" />
         </MobileAction>
       </view>
     </template>
@@ -68,13 +72,7 @@ async function open() {
 <style scoped lang="scss">
 @use '@mobile-core/styles/native-layout.scss' as native-layout;
 .destination { @include native-layout.sheet-content-insets(14px, 16px); }
-.destination__name {
-  margin-top: 14px;
-  color: var(--mobile-workspace-ink);
-  font-size: var(--mobile-type-heading, 17px);
-  font-weight: 600;
-}
-.destination__address { margin-top: 8px; font-size: var(--mobile-type-name); color: var(--mobile-workspace-ink); line-height: 1.5; }
+.destination__summary { margin-top: 14px; }
 .destination__message { margin-top: 8px; font-size: var(--mobile-type-label); color: var(--mobile-workspace-muted); }
 .destination__actions { display: flex; flex-direction: row; }
 .destination__copy.mobile-action, .destination__open.mobile-action { flex: 1; align-items: center; justify-content: center; }

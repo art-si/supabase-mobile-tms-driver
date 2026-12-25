@@ -37,7 +37,7 @@ const context = await browser.newContext({
 await context.route('https://apis.map.qq.com/**', route => route.abort())
 await useAuditFixture(context, base)
 const page = await context.newPage()
-page.setDefaultTimeout(12000)
+page.setDefaultTimeout(Number(process.env.TMS_AUDIT_TIMEOUT || 12000))
 await page.addInitScript(() => {
   window.__auditGlobalEvents = []
   document.addEventListener('click', event => {
@@ -448,9 +448,14 @@ try {
       const stepAlignments = await page.locator('.progress__step').evaluateAll(elements => elements.map(element => {
         const label = element.querySelector('.progress__label').getBoundingClientRect()
         const marker = element.querySelector('.progress__dot').getBoundingClientRect()
-        return Math.abs(label.left + label.width / 2 - marker.left - marker.width / 2)
+        const mark = element.querySelector('.mobile-check-mark')?.getBoundingClientRect()
+        const rail = element.querySelector('.progress__rail')?.getBoundingClientRect()
+        const dx = box => Math.abs(box.left + box.width / 2 - marker.left - marker.width / 2)
+        const dy = box => Math.abs(box.top + box.height / 2 - marker.top - marker.height / 2)
+        if (element.querySelector('.progress__dot--completed') && !mark) throw new Error('Missing completion mark')
+        return Math.max(dx(label), rail ? dy(rail) : 0, mark ? Math.max(dx(mark), dy(mark)) : 0)
       }))
-      if (stepAlignments.length !== 6 || stepAlignments.some(offset => offset > 1)) throw new Error('Progress labels are misaligned')
+      if (stepAlignments.length !== 6 || stepAlignments.some(offset => offset > 1)) throw new Error('Progress markers, rails or labels are misaligned')
       await page.getByRole('progressbar', { name: '运输进度' }).waitFor()
     })
     await visit('/pages/waybill/detail?id=' + auditWaybills.completed, detailReady)
@@ -687,11 +692,13 @@ try {
       await tare.fill('13')
       await page.getByText('毛重不得小于皮重。', { exact: true }).waitFor()
       if (!await submit.isDisabled()) throw new Error('Inconsistent gross and tare weights enabled cargo submission')
-      const [grossBox, tareBox] = await page.evaluate(() => ['#cargo-gross-weight input', '#cargo-tare-weight input'].map(selector => {
-        const rect = document.querySelector(selector)?.getBoundingClientRect()
-        return rect ? { y: rect.y } : null
-      }))
-      if (!grossBox || !tareBox || Math.abs(grossBox.y - tareBox.y) > 1) throw new Error('A weight error misaligned the weight inputs')
+      const [grossBox, tareBox] = await Promise.all([gross.boundingBox(), tare.boundingBox()])
+      const columns = await page.locator('.cargo-weight-grid').evaluate(grid => getComputedStyle(grid).gridTemplateColumns.split(' ').length)
+      if (!grossBox || !tareBox || (columns > 1
+        ? Math.abs(grossBox.y - tareBox.y) > 1
+        : Math.abs(grossBox.x - tareBox.x) > 1 || tareBox.y < grossBox.y + grossBox.height)) {
+        throw new Error('A weight error misaligned the weight inputs')
+      }
       await gross.fill('')
       await tare.fill('')
       await submit.click()
@@ -736,13 +743,43 @@ try {
       await checkOverlayRemove('删除第 1 张签收回单')
       await checkOverlayRemove('删除第 1 张签字照片')
       await page.locator('#signature-signer input').fill('测试签收人')
-      await action('确认签收').click()
+      const track = action('确认签收')
+      await track.click()
+      await action('返回检查').click()
+      await action('返回检查').waitFor({ state: 'hidden' })
+      assert.equal(await page.locator('#signature-signer input').inputValue(), '测试签收人')
+      await track.scrollIntoViewIfNeeded()
+      const box = await track.boundingBox()
+      const touch = await context.newCDPSession(page)
+      async function slide(fraction) {
+        for (let step = 0; step <= 10; step++) {
+          const x = box.x + 26 + (box.width - 52) * fraction * step / 10
+          await touch.send('Input.dispatchTouchEvent', {
+            type: step ? 'touchMove' : 'touchStart',
+            touchPoints: [{ x, y: box.y + box.height / 2 }],
+          })
+          await page.waitForTimeout(16)
+        }
+        if (fraction === 1) await page.screenshot({ path: resolve(output, 'signature-ready.png') })
+        await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+      }
+      await page.screenshot({ path: resolve(output, 'signature-slide.png') })
+      await slide(.55)
+      await page.waitForTimeout(550)
+      if (!await track.isEnabled() || await action('确定提交').isVisible()) throw new Error('A partial swipe must not submit or open confirmation')
+      await slide(1)
+      await touch.detach()
       await page.getByRole('dialog', { name: '签收已完成' }).waitFor()
       if (await page.getByText('签收成功', { exact: true }).isVisible()) throw new Error('A success toast must not obscure the next action dialog')
     })
     await step('lifecycle-return', async () => {
       await action('去录入').click()
+      await action('确认回场').waitFor()
+      await page.screenshot({ path: resolve(output, 'return-slide.png') })
       await action('确认回场').click()
+      await action('返回检查').click()
+      await action('确认回场').click()
+      await action('确定提交').click()
       await page.locator('.route-card--detail').getByText('已完成', { exact: true }).waitFor()
     })
     await step('expense-resubmit', async () => {
@@ -779,10 +816,10 @@ try {
   }
 
   if (phase === 'states' && process.env.TMS_AUDIT_STATE === 'retry') {
-    await step('home-sync-error', () => page.getByRole('alert').filter({ hasText: '测试同步中断' }).waitFor())
+    await step('home-sync-error', () => page.getByRole('alert').filter({ hasText: '首页同步失败，请重试' }).waitFor())
     await step('home-sync-retry', async () => {
       await page.getByRole('button', { name: '重试', exact: true }).click()
-      await page.getByRole('alert').filter({ hasText: '测试同步中断' }).waitFor({ state: 'hidden' })
+      await page.getByRole('alert').filter({ hasText: '首页同步失败，请重试' }).waitFor({ state: 'hidden' })
       await page.locator('.task-card__button:not([disabled])').waitFor()
     })
   }
@@ -826,7 +863,6 @@ try {
     await visit('/pages/home/index', '.home-page__content')
   }
   await step('home-settings', async () => {
-    await page.getByRole('button', { name: '工作台操作', exact: true }).click()
     await page.getByRole('button', { name: '外观设置', exact: true }).click()
     await page.waitForURL(/#\/pages\/settings\/index/)
   })
@@ -850,7 +886,6 @@ try {
       await page.screenshot({ path: join(output, 'home-theme-' + preset + '.png') })
       await page.reload({ waitUntil: 'domcontentloaded' })
       await action.waitFor()
-      await page.getByRole('button', { name: '工作台操作', exact: true }).click()
       await page.getByRole('button', { name: '外观设置', exact: true }).click()
       await group.getByRole('button', { name: new RegExp(name), pressed: true }).waitFor()
     }
@@ -1018,7 +1053,11 @@ try {
       await remove.waitFor({ state: 'hidden' })
     })
     await step(`execution-${action}-required-validation`, async () => {
-      const submit = page.locator('.execution-footer uni-button')
+      const footer = page.locator('.execution-footer')
+      const name = action === 'departure' ? '确认发车' : '确认回场'
+      const submit = footer.getByRole('button', { name, exact: true })
+        .or(footer.getByRole('slider', { name, exact: true }))
+      await submit.waitFor({ state: 'visible' })
       if (!(await submit.isDisabled())) throw new Error('Execution submit must stay disabled without photos')
     })
   }

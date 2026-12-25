@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { showMobileNotice } from "@mobile-core/mobile-notice";
 import MobileWorkspace from '@mobile-core/components/MobileWorkspace.vue'
 import MobileEmptyState from '@mobile-core/components/MobileEmptyState.vue'
 import { computed, ref } from "vue";
@@ -72,6 +73,10 @@ async function load() {
     const result = await auth.withFreshAccess((token) =>
       getDriverExpenseContext(token, id.value),
     );
+    if (!result?.waybill?.id || !Array.isArray(result.records) || !Array.isArray(result.expenseItems)) {
+      error.value = "费用信息不完整，请重新加载。";
+      return;
+    }
     const receipt = submitted.value;
     if (receipt) {
       const { costId, previous } = receipt;
@@ -81,7 +86,7 @@ async function load() {
     }
     context.value = result;
     if (receipt) {
-      uni.showToast({ title: receipt.previous ? "已重新提交审批" : "费用已提交审批", icon: "success" });
+      showMobileNotice({ title: receipt.previous ? "已重新提交审批" : "费用已提交审批", icon: "success" });
     }
     if (shouldAutoCreate.value) {
       shouldAutoCreate.value = false;
@@ -99,11 +104,11 @@ async function load() {
 
 function openCreate() {
   if (!context.value?.canReport) {
-    uni.showToast({ title: "当前运单状态不允许上报费用", icon: "none" });
+    showMobileNotice({ title: "当前运单状态不允许上报费用", icon: "none" });
     return;
   }
   if (!context.value.expenseItems.length) {
-    uni.showToast({ title: "暂无可用费用项目，请联系管理员", icon: "none" });
+    showMobileNotice({ title: "暂无可用费用项目，请联系管理员", icon: "none" });
     return;
   }
   editingRecord.value = null;

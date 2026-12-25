@@ -42,7 +42,7 @@ function handlePhotoLoad() {
   position: relative;
   width: 100%;
   overflow: hidden;
-  color: var(--tms-primary);
+  color: var(--mobile-workspace-accent);
   background: var(--mobile-workspace-accent-surface);
 }
 

@@ -29,6 +29,13 @@ await context.route(workspace, route => route.fulfill({ contentType: 'text/html'
   <a href="${driver}">司机端</a>
   <script>
     addEventListener('message', ({origin,data,ports}) => {
+      if (origin === '${origin}' && data === 'mobile-display-v1') {
+        document.querySelector('iframe')?.contentWindow.postMessage({
+          type: data, mode: 'dark', preset: 'ocean',
+          display: { style: '单色', icons: '填充', glass: '极致', scale: 105 }
+        }, origin)
+        return
+      }
       if (origin !== '${origin}' || data.protocol !== 'art-mobile-workspace.v1') return
       if (data.type === 'return') document.querySelector('iframe')?.remove()
       else if (data.app === 'tms-driver') ports[0].postMessage({ ...data, access: 'workspace-fixture', scope: 'a'.repeat(32) })
@@ -44,6 +51,14 @@ async function capture(name) {
 }
 async function checkMenu(scope, expected) {
   await scope.locator('.route-card--task').waitFor()
+  // Both entry points use the same horizontal ellipsis, even when the action differs.
+  const trailing = scope.locator('.top-bar__icon--trailing:visible .mobile-icon__glyph')
+  assert.equal((await trailing.innerText()).trim(), '\u{f5d4}')
+  if (!expected) {
+    await button(scope.locator('.top-bar'), '外观设置').waitFor()
+    assert.equal(await button(scope, '工作台操作').count(), 0)
+    return
+  }
   await button(scope, '工作台操作').tap()
   const menu = scope.getByRole('dialog', { name: '工作台操作' })
   await button(menu, '外观设置').waitFor()
@@ -81,6 +96,9 @@ try {
   }, driver + '?workspaceLaunch=1')
   await mountDriver()
   const embedded = await checkMenu(page.frameLocator('iframe'), true)
+  const hosted = page.frameLocator('iframe').locator('.mobile-workspace.tms-theme-ocean.mobile-appearance-dark.mobile-leading-filled.mobile-glass-ultra')
+  await hosted.first().waitFor()
+  assert.equal(await hosted.first().evaluate(root => root.style.getPropertyValue('--mobile-type-title')), '19px')
   await capture('embedded-menu')
   await back(embedded).tap()
   await page.locator('iframe').waitFor({ state: 'detached' })

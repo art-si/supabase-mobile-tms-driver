@@ -27,9 +27,24 @@ import { STATUS_LABEL } from '@/utils/format'
 
 defineOptions({ options: { styleIsolation: 'apply-shared' } })
 const props = defineProps<{ embedded?: boolean }>()
+const emit = defineEmits<{ searchKeyboard: [visible: boolean] }>()
+const searchKeyboard = ref(false)
+function onSearchKeyboard(height: number) {
+  searchKeyboard.value = height > 0
+  if (props.embedded) emit('searchKeyboard', searchKeyboard.value)
+}
 const { theme, themeName, screenClass } = usePageTheme()
 const waybill = useWaybillStore()
 const active = ref<WaybillStatusGroup>('all')
+// Vapor retains the initial glass highlight when switching groups in place.
+const statusFilterKey = computed(() => {
+  // #ifdef APP && VUE3-VAPOR
+  return active.value
+  // #endif
+  // #ifndef APP && VUE3-VAPOR
+  return 'waybill-status'
+  // #endif
+})
 const service = ref<'weighbridge' | 'expense'>()
 const pending = ref(true)
 const result = ref<{ group: WaybillStatusGroup; items: Waybill[] }>()
@@ -135,7 +150,10 @@ async function load(group: WaybillStatusGroup = active.value) {
     const items = await waybill.loadList(group)
     if (isCurrent()) result.value = { group, items }
   } catch (error) {
-    if (isCurrent()) loadError.value = getUserFacingErrorMessage(error, '运单加载失败，请重试')
+    if (isCurrent()) {
+      const label = tabs.find(tab => tab.value === group)?.label
+      loadError.value = getUserFacingErrorMessage(error, label ? `${label}任务同步失败，请重试` : '运单加载失败，请重试')
+    }
   } finally {
     if (isCurrent()) pending.value = false
   }
@@ -191,9 +209,10 @@ const sceneMotion = useSceneMotion(() => 'waybill')
         <text v-if="service" class="driver-copy waybill-service-note">{{ service === 'weighbridge' ? '选择运单，查看装卸货称重和磅单。' : '选择运单，查看费用和审核状态。' }}</text>
         <view class="waybill-filters driver-stack" :class="{ 'waybill-filters--primary': !service }">
           <MobileSearch v-model="search" name="waybill-search" label="搜索运单号、货物或地点"
-            placeholder="单号/货物/地点" :debounce="120" liquid dismiss-on-submit
+            placeholder="单号/货物/地点" :debounce="120" liquid dismiss-on-submit fit-keyboard
+            @keyboard="onSearchKeyboard"
             @search="applySearch" @clear="applySearch('')" />
-          <MobileSegmented single-row class="waybill-status-options"
+          <MobileSegmented :key="statusFilterKey" single-row class="waybill-status-options"
             :model-value="active"
             :options="filters"
             label="运单状态筛选"
@@ -241,7 +260,7 @@ const sceneMotion = useSceneMotion(() => 'waybill')
       </view>
 
       <template #overlay>
-        <TmsBottomNav v-if="!embedded && !service" active="waybill" />
+        <TmsBottomNav v-if="!embedded && !service && !searchKeyboard" active="waybill" />
       </template>
     </MobileWorkspace>
   </wd-config-provider>

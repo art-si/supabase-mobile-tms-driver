@@ -70,7 +70,7 @@ const accessibilityLabel = computed(() => {
 </script>
 
 <template>
-  <view class="route-card" :class="[`route-card--${variant}`, { 'mobile-card-surface': variant === 'task' }]">
+  <view class="route-card" :class="[`route-card--${variant}`, { 'mobile-card-surface': variant !== 'compact' }]">
     <MobileAction
       v-if="clickable"
       class="route-card__open"

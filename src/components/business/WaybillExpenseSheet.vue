@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { showMobileNotice } from "@mobile-core/mobile-notice";
 import { validCoordinates } from "@mobile-core/coordinates";
 import { localIsoCalendarDate } from "@mobile-core/iso-calendar-date";
 import { computed, reactive, ref, watch } from "vue";
@@ -355,7 +356,7 @@ async function uploadPendingAttachments() {
 async function analyzeAttachments() {
   if (busy.value || !ocrEnabled.value) return;
   if (!attachments.value.length) {
-    uni.showToast({ title: "请先拍照上传费用票据", icon: "none" });
+    showMobileNotice({ title: "请先拍照上传费用票据", icon: "none" });
     return;
   }
 
@@ -368,7 +369,7 @@ async function analyzeAttachments() {
     if (!imageUrls.length) throw new Error("票据尚未上传完成，请重试");
     ocrResult.value = await analyzeDriverExpenseByAi(auth.token, imageUrls);
     appliedOcrResult.value = undefined;
-    uni.showToast({ title: "票据识别完成，请核对结果", icon: "success" });
+    showMobileNotice({ title: "票据识别完成，请核对结果", icon: "success" });
   } catch (error) {
     showRequestError(error, "票据识别失败，请稍后重试或手工填写");
   } finally {
@@ -395,7 +396,7 @@ function applyOcrResult() {
   const paymentMethod = normalizePaymentMethod(value.paymentChannel);
   if (paymentMethod) form.paymentChannel = paymentMethod;
   appliedOcrResult.value = result;
-  uni.showToast({
+  showMobileNotice({
     title: paymentMethod || !value.paymentChannel
       ? "识别结果已填入，请核对"
       : "已填入票据信息，请手动选择支付方式",
@@ -503,7 +504,7 @@ async function submit() {
   if (!props.waybill || !auth.user?.id || !canSubmit.value) return;
   const amount = Number(form.amount);
   if (!Number.isFinite(amount) || amount <= 0) {
-    uni.showToast({ title: "请输入正确的费用金额", icon: "none" });
+    showMobileNotice({ title: "请输入正确的费用金额", icon: "none" });
     return;
   }
 
@@ -695,10 +696,7 @@ async function submit() {
         />
         <view v-if="attachments.length && ocrEnabled" class="expense-ocr">
           <view class="expense-field__heading">
-            <view class="expense-ocr__identity">
-              <text>识别票据</text>
-              <text class="expense-field__help">提取金额、日期、商户和支付方式。</text>
-            </view>
+            <text class="expense-field__title" role="heading" aria-level="4">识别票据</text>
             <MobileAction
               class="expense-ocr__analyze"
               variant="link"
@@ -706,7 +704,8 @@ async function submit() {
               @click="analyzeAttachments"
             >{{ ocrActionLabel }}</MobileAction>
           </view>
-          <view v-if="ocrResult" class="expense-ocr__result">
+          <text v-if="!ocrResult" class="expense-field__help">提取金额、日期、商户和支付方式。</text>
+          <view v-else class="expense-ocr__result">
             <text class="expense-field__help">AI 生成的票据识别结果 · 可信度 {{ ocrConfidencePercent }}%{{ appliedOcrResult ? " · 已应用" : "" }}</text>
             <text>{{ ocrResult.summary }}</text>
             <text v-if="ocrResult.warnings.length" class="expense-ocr__warning">{{ ocrResult.warnings.slice(0, 2).join("；") }}</text>
@@ -758,6 +757,7 @@ async function submit() {
           <MobileField
             :model-value="form.expenseLocation"
             field="expense-location"
+            clearable
             :adjust-position="adjustPosition"
             @keyboard="fieldKeyboard($event, 'expense-location')"
             label="费用发生地点"
@@ -893,8 +893,7 @@ async function submit() {
 .expense-location__address, .expense-location__coordinates, .expense-location__note { color: var(--tms-muted); font-size: var(--mobile-type-label); line-height: 1.5; overflow-wrap: anywhere; }
 .expense-location__coordinates { font-variant-numeric: tabular-nums; }
 .expense-ocr { @include native-layout.grid-flow; min-width: 0; @include native-layout.gap(8px); padding-top: 8px; border-top: 1px solid var(--tms-line-subtle); }
-.expense-ocr__identity { min-width: 0; @include native-layout.grid-flow; @include native-layout.gap(3px); font-size: var(--mobile-type-name); font-weight: 650; }
-.expense-ocr__identity .expense-field__help { font-weight: 400; }
+.expense-ocr__analyze.mobile-action { flex-shrink: 0; min-height: 44px; }
 .expense-ocr__result {
   @include native-layout.grid-flow;
   @include native-layout.gap(6px);

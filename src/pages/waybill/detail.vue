@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { showMobileNotice } from "@mobile-core/mobile-notice";
 import MobileWorkspace from '@mobile-core/components/MobileWorkspace.vue'
 import { computed, ref } from "vue";
 import { onHide, onLoad, onShow, onUnload } from "@dcloudio/uni-app";
@@ -84,6 +85,7 @@ const expenseRecords = ref<DriverExpenseRecord[]>([]);
 const trackingWarning = ref("");
 const requests = createLatestRequest();
 let visible = false;
+let returningFromWeights = false;
 
 const currentSubmission = computed(() => submittedAction.value?.id === id.value ? submittedAction.value.action : undefined);
 const readbackNotice = computed(() => currentSubmission.value ? readbackCopy[currentSubmission.value] : undefined);
@@ -218,7 +220,11 @@ onLoad((query) => {
 
 onShow(() => {
   visible = true;
-  void load();
+  // The read-only weights view cannot change a completed task. Keep its
+  // detail mounted so the driver returns to the same document and scroll offset.
+  const resume = returningFromWeights && isCompleted.value && !detailLoading.value && !detailError.value;
+  returningFromWeights = false;
+  if (!resume) void load();
 });
 function invalidateDetail() {
   visible = false;
@@ -322,7 +328,7 @@ async function tryAutomaticCargoCheckIn(item: typeof current.value, isCurrent: (
     );
     if (!isCurrent()) return;
     executionContext.value = execution;
-    uni.showToast({
+    showMobileNotice({
       title: `已自动${operationType === "loading" ? "装货" : "卸货"}打卡`,
       icon: "success",
     });
@@ -333,7 +339,7 @@ async function tryAutomaticCargoCheckIn(item: typeof current.value, isCurrent: (
 
 function callPhone(phone?: string) {
   if (!phone) {
-    uni.showToast({ title: "暂无联系电话", icon: "none" });
+    showMobileNotice({ title: "暂无联系电话", icon: "none" });
     return;
   }
   uni.makePhoneCall({ phoneNumber: phone });
@@ -348,7 +354,7 @@ async function accept() {
     submittedAction.value = { id: item.id, action: "accept" };
     await load();
   } catch (error) {
-    uni.showToast({ title: actionErrorMessage(error, "接受任务失败，请稍后重试"), icon: "none", duration: 2600 });
+    showMobileNotice({ title: actionErrorMessage(error, "接受任务失败，请稍后重试"), icon: "none", duration: 2600 });
   } finally {
     activeAction.value = "";
   }
@@ -376,7 +382,12 @@ function openExpense() {
 }
 
 function openWeighbridge() {
-  if (current.value) uni.navigateTo({ url: `/pages/waybill/weighbridge?id=${encodeURIComponent(current.value.id)}` });
+  if (!current.value) return;
+  returningFromWeights = isCompleted.value;
+  uni.navigateTo({
+    url: `/pages/waybill/weighbridge?id=${encodeURIComponent(current.value.id)}`,
+    fail: () => { returningFromWeights = false; },
+  });
 }
 
 function actionErrorMessage(error: unknown, fallback: string) {
@@ -414,7 +425,7 @@ async function cancel() {
     submittedAction.value = { id: requestedId, action: "cancel" };
     await load();
     cancellationVisible.value = false;
-    if (current.value?.status === "cancelled") uni.showToast({ title: "已取消", icon: "success" });
+    if (current.value?.status === "cancelled") showMobileNotice({ title: "已取消", icon: "success" });
   } catch (error) {
     cancellationError.value = actionErrorMessage(error, "取消失败，请稍后重试。");
   } finally {
@@ -428,7 +439,7 @@ async function handleSignatureSuccess() {
   if (executionContext.value?.canComplete) {
     completionPromptVisible.value = true;
   } else {
-    uni.showToast({ title: "签收成功", icon: "success" });
+    showMobileNotice({ title: "签收成功", icon: "success" });
   }
 }
 
@@ -470,6 +481,7 @@ const proofEvidence = ref<InstanceType<typeof MobileEvidence>>();
                 <MobileAction
                   v-if="!!nextAction"
                   class="detail-operation tms-primary-action"
+                  block tone="primary"
                   :disabled="actionBusy"
                   @click="runNextAction"
                 >
@@ -478,6 +490,7 @@ const proofEvidence = ref<InstanceType<typeof MobileEvidence>>();
                 <MobileAction
                   v-else-if="isCompleted && proofUrls.length"
                   class="detail-operation tms-secondary-action"
+                  block glass-material="clear"
                   @click="proofEvidence?.preview()"
                 >
                   <MobileInlineLabel icon="document" label-tone="accent" label="查看运输单据" icon-size="16px" />

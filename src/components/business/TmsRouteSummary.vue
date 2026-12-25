@@ -23,8 +23,9 @@ const origin = computed(() => props.waybill.originCity || props.waybill.fromStat
 const destination = computed(() => props.waybill.destinationCity || props.waybill.toStationName || '收货地待确认')
 const pickup = computed(() => props.waybill.senderAddress || props.waybill.shipperAddress || props.waybill.fromStationName)
 const delivery = computed(() => props.waybill.receiverAddress || props.waybill.toStationName)
-const duration = computed(() => getEstimatedDurationMin(props.waybill))
-const distance = computed(() => getRouteDistanceKm(props.waybill))
+const finished = computed(() => ['completed', 'cancelled'].includes(props.waybill.status))
+const duration = computed(() => finished.value ? undefined : getEstimatedDurationMin(props.waybill))
+const distance = computed(() => finished.value ? undefined : getRouteDistanceKm(props.waybill))
 const distanceLabel = computed(() => Number.isFinite(props.waybill.remainingDistanceKm) ? '剩余' : '约')
 const prominent = computed(() => props.variant === 'task' || props.variant === 'detail')
 const nextStop = computed(() => prominent.value && props.navigation?.address ? props.navigation : null)
@@ -107,6 +108,7 @@ const trip = computed(() => [
     <view v-if="!prominent" class="route-summary__identity">
       <text class="route-summary__number" translate="no">{{ waybill.waybillNo || '暂无运单号' }}</text>
       <text v-if="duration !== undefined" class="route-summary__time">预计 {{ formatDuration(duration) }}</text>
+      <text v-else-if="waybill.status === 'completed' && waybill.completedAt" class="route-summary__time">完成于 {{ formatDateTime(waybill.completedAt) }}</text>
       <MobileIcon name="chevron" size="13px" tone="muted" aria-hidden="true" />
     </view>
   </view>
@@ -159,6 +161,12 @@ const trip = computed(() => [
   font-weight: 700;
 }
 .route-summary__time { min-width: 0; font-size: var(--mobile-type-caption); font-variant-numeric: tabular-nums; }
+/* #ifdef H5 */
+.route-summary__next-address, .route-summary__address {
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+/* #endif */
 .route-summary__next-address {
   min-width: 0;
   font-size: var(--mobile-type-body);
@@ -226,5 +234,14 @@ const trip = computed(() => [
 .route-summary__station, .route-summary__time { color: var(--mobile-workspace-muted); }
 .route-summary__time--scheduled { color: var(--mobile-workspace-accent); font-weight: 700; }
 .route-summary__label { font-size: var(--mobile-type-label, 13px); }
+/* #endif */
+/* #ifdef APP-HARMONY && VUE3-VAPOR */
+.route-summary { --mobile-route-meta-row-gap: 0px; }
+.route-summary__identity, .route-summary__number, .route-summary__label, .route-summary__time { line-height: 1.35; }
+.route-summary__label, .route-summary__number, .route-summary__time { font-size: var(--mobile-type-caption, 12px); }
+.route-summary--compact { --route-summary-row-gap: 6px; }
+.route-summary__head, .route-summary__cargo { margin-bottom: var(--route-summary-row-gap, 8px); }
+.route-summary__list-row { margin-bottom: 6px; }
+.route-summary__when { --mobile-inline-label-size: 12px; }
 /* #endif */
 </style>

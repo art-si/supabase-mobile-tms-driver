@@ -122,4 +122,8 @@ uni-scroll-view .uni-scroll-view {
 .driver-card { margin-bottom: 12px; }
 .section-title { margin-bottom: 8px; }
 /* #endif */
+
+@if meta.mixin-exists('glass-panels', 'workspace') {
+  @include workspace.glass-panels('driver', '.mobile-card-surface');
+}
 </style>

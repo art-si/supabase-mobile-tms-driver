@@ -82,7 +82,8 @@ export async function useAuditFixture(context, base) {
     { id: pendingId, waybillNo: 'YD20261116002', status: 'pending' },
     { id: completedId, waybillNo: 'YD20261116003', status: 'completed' },
   ].map(order => ({ ...routeDetails, ...order, tenantId: 'tenant-audit', vehicle, driver, carrier }))
-  const expenseRecord = { id: 'expense-1', costNo: 'BX20261116001', expenseItemId: 'item-1', expenseItemName: '高速通行费', amount: 240.5, occurredOn: '2026-11-16', auditStatus: lifecycle ? 'rejected' : 'pending_review', settlementStatus: 'unsettled', attachments: [proof] }
+  const expenseOcr = process.env.TMS_AUDIT_PHASE === 'expense-ocr'
+  const expenseRecord = { id: 'expense-1', costNo: 'BX20261116001', expenseItemId: 'item-1', expenseItemName: '高速通行费', amount: 240.5, occurredOn: '2026-11-16', auditStatus: lifecycle || expenseOcr ? 'rejected' : 'pending_review', settlementStatus: 'unsettled', attachments: [proof] }
   const expenseRecords = [expenseRecord]
   if (dense) {
     Object.assign(vehicle, { brandModel: '长途重型牵引车 DX-ROADMASTER-LONG-CHASSIS-2026-SPECIAL', plateNo: '鄂 A·90836' })
@@ -231,7 +232,7 @@ export async function useAuditFixture(context, base) {
         break
       }
       case 'tms_get_driver_mobile_profile':
-        data = { driver, carrier, vehicle: empty ? null : vehicle, completedCount: empty ? 0 : 1, rating: 4.8 }
+        data = { driver, carrier, vehicle: empty ? null : vehicle, completedCount: empty ? 0 : 1, totalMileageKm: empty ? 0 : 86.5, rating: 4.8 }
         break
       case 'tms_get_driver_mobile_certification':
         if (process.env.TMS_AUDIT_PHASE === 'services') certificationRequests++
@@ -251,7 +252,7 @@ export async function useAuditFixture(context, base) {
           failCompletedFilter = true
           await new Promise(resolve => setTimeout(resolve, 800))
         }
-        if (failCompletedFilter && input.p_group === 'completed' && input.p_limit === 1000) {
+        if (failCompletedFilter && input.p_group === 'completed' && input.p_limit == null) {
           failCompletedFilter = false
           return route.fulfill({ status: 503, headers, json: { message: '已完成任务同步失败，请重试' } })
         }
@@ -336,7 +337,14 @@ export async function useAuditFixture(context, base) {
       case 'tms_get_driver_waybill_expense_context':
         data = {
           waybill: order, canReport: true,
-          expenseItems: [{ id: 'item-1', itemCode: 'toll', itemName: '高速通行费', parentName: '运输费用' }],
+          expenseItems: [
+            { id: 'item-1', itemCode: 'toll', itemName: '高速通行费', parentName: '运输费用' },
+            ...(process.env.TMS_AUDIT_EXPENSE_SEARCH === '1'
+              ? ['信息费','技术服务费','维修保养','过路费','能源费','充电费','加气费','其他运输费用','燃油费','其他费用'].map((itemName,i) => ({
+                id:'item-'+(i+2), itemCode:'expense-'+i, itemName, parentName:'运输成本'
+              }))
+              : []),
+          ],
           records: empty ? [] : expenseRecords,
           stats: { reportCount: empty ? 0 : expenseRecords.length, totalAmount: empty ? 0 : expenseRecords.reduce((sum, entry) => sum + entry.amount, 0), pendingCount: empty ? 0 : expenseRecords.filter(entry => entry.auditStatus === 'pending_review').length, approvedAmount: 0 },
         }
@@ -353,7 +361,13 @@ export async function useAuditFixture(context, base) {
         break
       }
       case 'get_effective_ai_feature_configs':
-        data = [{ feature: 'waybill_expense_ocr', enabled: false }]
+        data = [{ feature: 'waybill_expense_ocr', enabled: expenseOcr }]
+        break
+      case 'ai-waybill-expense-ocr':
+        data = {
+          confidence: 0.98, summary: '高速通行费 278.00 元，收费站出具电子凭证。', warnings: [],
+          expense: { amount: 278, occurredOn: '2026-11-15', invoiceNo: '29181233', paymentChannel: '现金', providerName: '武汉东收费站' },
+        }
         break
       default: data = []
     }
