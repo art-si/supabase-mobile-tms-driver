@@ -1,3 +1,4 @@
+import { UserFacingError } from '@mobile-core/user-facing-error'
 import { ApiRequestError, getUserFacingErrorMessage, rpc } from './supabase'
 
 export type DriverExceptionType = 'delay' | 'damage' | 'lost' | 'detained'
@@ -21,7 +22,7 @@ export interface DriverExceptionWorkspace {
 export async function getDriverExceptionWorkspace(token: string) {
   const result = await rpc<DriverExceptionWorkspace>(token, 'tms_get_driver_mobile_exception_workspace', {})
   if (!Array.isArray(result?.records) || !Array.isArray(result?.waybills)) {
-    throw new Error('报备数据不完整，请刷新重试。')
+    throw new UserFacingError('报备数据不完整，请刷新重试。')
   }
   return result
 }

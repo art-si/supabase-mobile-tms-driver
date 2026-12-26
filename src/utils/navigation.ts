@@ -37,10 +37,11 @@ export function openWaybillNavigation(
     return
   }
   // #ifdef H5
-  const title = encodeURIComponent(name || address || '目的地')
   const url = point
-    ? `https://apis.map.qq.com/uri/v1/routeplan?type=drive&to=${title}&tocoord=${point.latitude},${point.longitude}&policy=1&referer=tms-driver`
-    : `https://apis.map.qq.com/uri/v1/search?keyword=${encodeURIComponent(address)}&referer=tms-driver`
+    ? mapUrl('routeplan', {
+      type: 'drive', to: name || address || '目的地', tocoord: `${point.latitude},${point.longitude}`, policy: '1'
+    })
+    : mapUrl('search', { keyword: address })
   openWebMapUrl(url)
   // #endif
 
@@ -58,8 +59,7 @@ export function openWaybillNavigation(
 export function openCoordinateOnMap(point: Pick<ValidRoutePoint, 'latitude' | 'longitude'>, address = '') {
   // #ifdef H5
   const coordinates = `${point.latitude},${point.longitude}`
-  const url = `https://apis.map.qq.com/uri/v1/geocoder?coord=${encodeURIComponent(coordinates)}&referer=tms-driver`
-  openWebMapUrl(url, true)
+  openWebMapUrl(mapUrl('geocoder', { coord: coordinates }), true)
   // #endif
 
   // #ifndef H5
@@ -96,6 +96,11 @@ export async function launchDeviceMap(
 }
 
 // #ifdef H5
+function mapUrl(endpoint: 'routeplan' | 'search' | 'geocoder', values: Record<string, string>) {
+  const params = new URLSearchParams({ ...values, referer: 'tms-driver' })
+  return `https://apis.map.qq.com/uri/v1/${endpoint}?${params}`
+}
+
 function openWebMapUrl(url: string, preserveDraft = false) {
   if (isAndroidApp()) {
     void openAndroidMap(url, preserveDraft)

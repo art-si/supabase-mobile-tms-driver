@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { UserFacingError } from "@mobile-core/user-facing-error";
 import { showMobileNotice } from "@mobile-core/mobile-notice";
 import MobileSectionHeading from '@mobile-core/components/MobileSectionHeading.vue'
 import MobileWorkspace from '@mobile-core/components/MobileWorkspace.vue'
@@ -215,7 +216,7 @@ async function load() {
   state.loading = true;
   try {
     current.value = await waybillStore.loadWaybill(id.value);
-    if (!current.value) throw new Error("找不到此运单，请返回任务列表重新打开");
+    if (!current.value) throw new UserFacingError("找不到此运单，请返回任务列表重新打开");
     context.value = await auth.withFreshAccess((token) =>
       getCargoOperationContext(token, id.value, operationType.value),
     );
@@ -259,7 +260,7 @@ let checkInRevision = 0;
 let returnTimer: ReturnType<typeof setTimeout> | undefined;
 
 function requestOutsideReason(distance: number): Promise<string> {
-  if (!checkInActive || pendingOutsideReason) return Promise.reject(new Error("已取消打卡"));
+  if (!checkInActive || pendingOutsideReason) return Promise.reject(new CheckInCancelled());
   outsideReason.value = "";
   outsideReasonError.value = "";
   outsideDistance.value = Math.round(distance);
@@ -275,7 +276,7 @@ function settleOutsideReason(reason?: string) {
   outsideReasonOpen.value = false;
   if (!request) return;
   if (reason) request.resolve(reason);
-  else request.reject(new Error("已取消打卡"));
+  else request.reject(new CheckInCancelled());
 }
 
 function submitOutsideReason() {
@@ -305,7 +306,7 @@ async function resolveOutsideReason(location: CargoOperationLocation) {
   const distance = distanceMeters(location);
   if (distance === null || distance <= target.radiusM) return null;
   if (!target.allowOutsideCheckIn) {
-    throw new Error(`当前不在${title.value}地围栏内，请到达现场后重新打卡`);
+    throw new UserFacingError(`当前不在${title.value}地围栏内，请到达现场后重新打卡`);
   }
   return await requestOutsideReason(distance);
 }
@@ -340,11 +341,12 @@ function clearCheckInError() {
   state.locationPermissionDenied = false;
 }
 
+class CheckInCancelled extends Error {}
 function setCheckInError(error: unknown) {
+  if (error instanceof CheckInCancelled) return;
   const message = error instanceof LocationError && error.message !== error.code
     ? error.message
     : getUserFacingErrorMessage(error, "打卡未完成，请重试。");
-  if (message === "已取消打卡") return;
   state.checkInError = message;
   state.locationPermissionDenied = error instanceof LocationPermissionError;
 }

@@ -5,6 +5,7 @@ import type {
   DriverExpenseSubmitPayload,
 } from "./types";
 import {
+  isRejectedAttachmentWrite,
   removeStorageObjects,
   request,
   rpc,
@@ -132,10 +133,16 @@ export function getDriverExpenseObjectPath(url: string) {
   const marker = `/storage/v1/object/public/${EXPENSE_BUCKET}/`;
   const markerIndex = url.indexOf(marker);
   if (markerIndex < 0) return null;
-  const objectPath = decodeURIComponent(
-    url.slice(markerIndex + marker.length).split("?")[0] || "",
-  );
-  return objectPath.startsWith(`${EXPENSE_ROOT}/`) ? objectPath : null;
+  try {
+    const objectPath = decodeURIComponent(
+      url.slice(markerIndex + marker.length).split("?")[0] || "",
+    );
+    if (objectPath.split("/").some((part) => !part || part === "." || part === "..")) return null;
+    return objectPath.startsWith(`${EXPENSE_ROOT}/`) ? objectPath : null;
+  } catch {
+    // A malformed historical URL must not turn a committed expense into a retry.
+    return null;
+  }
 }
 
 export function removeDriverExpenseFiles(
@@ -149,7 +156,28 @@ export function removeDriverExpenseFiles(
   );
 }
 
-export function submitDriverExpense(
+export async function submitDriverExpense(
+  token: string,
+  payload: DriverExpenseSubmitPayload,
+  receipts: { disposable?: boolean }[] = [],
+) {
+  // Protect both OCR and manual uploads before dispatch, including during dismissal.
+  const drafts = receipts.filter((item) => item.disposable);
+  drafts.forEach((item) => { item.disposable = false; });
+  try {
+    return await writeDriverExpense(token, payload);
+  } catch (error) {
+    if (isRejectedAttachmentWrite(error)) {
+      drafts.forEach((item) => { item.disposable = true; });
+      throw error;
+    }
+    // The first write may have committed. A later rejection cannot disprove it.
+    if (!payload.idempotencyKey) throw error;
+    return writeDriverExpense(token, payload);
+  }
+}
+
+function writeDriverExpense(
   token: string,
   payload: DriverExpenseSubmitPayload,
 ) {

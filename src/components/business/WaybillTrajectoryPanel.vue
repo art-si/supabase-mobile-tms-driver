@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { validCoordinates } from "@mobile-core/coordinates";
+import { hasMapService } from "@/api/map";
 import { computed } from "vue";
 import type { Waybill, WaybillEvent } from "@/api/types";
 import { formatDateTime } from "@/utils/format";
@@ -33,7 +34,7 @@ const props = withDefaults(
 let useNodeMap = false;
 let mapRouteAvailable = true;
 // #ifndef H5
-mapRouteAvailable = Boolean(import.meta.env.VITE_AMAP_WEB_SERVICE_KEY);
+mapRouteAvailable = hasMapService;
 // #endif
 // #ifdef APP-HARMONY
 // Vapor cannot render the native map component on this target.

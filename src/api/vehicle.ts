@@ -1,3 +1,4 @@
+import { UserFacingError } from '@mobile-core/user-facing-error'
 import { keysToCamel, request, restPath, SUPABASE_URL } from './supabase'
 import type { Vehicle } from './types'
 
@@ -10,14 +11,14 @@ export async function getVehicleDocumentUrl(token: string, file: string) {
   const parts = file.split('/')
   if (parts[0] === documentBucket) parts.shift()
   if (!parts.length || parts.some(part => !part || part === '.' || part === '..')) {
-    throw new Error('无效的车辆证件路径')
+    throw new UserFacingError('无效的车辆证件路径')
   }
   const key = parts.map(part => encodeURIComponent(part)).join('/')
   const path = '/object/sign/' + documentBucket + '/' + key
   const result = await request<{ signedURL: string }>('/storage/v1' + path, {
     token, method: 'POST', body: { expiresIn: 300 }
   })
-  if (!result.signedURL?.startsWith(path + '?')) throw new Error('未能获取车辆证件预览地址')
+  if (!result.signedURL?.startsWith(path + '?')) throw new UserFacingError('未能获取车辆证件预览地址')
   return SUPABASE_URL.replace(/\/$/, '') + '/storage/v1' + result.signedURL
 }
 

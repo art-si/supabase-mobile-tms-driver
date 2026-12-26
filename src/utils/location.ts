@@ -1,13 +1,22 @@
+import { UserFacingError } from '@mobile-core/user-facing-error'
 import { locationFailure } from '@mobile-core/location-error'
 import { captureBrowserGcj02, captureCapacitorGcj02, captureNativeGcj02, type LocationCoordinates } from '@mobile-core/location'
 import { distanceMeters } from '@mobile-core/coordinates'
 import type { CargoOperationLocation } from '@/api/types'
 import { isAndroidApp } from '@mobile-core/platform'
+// #ifdef H5
+import { reverseAddress } from '@/api/map'
+// #endif
 
-export async function getCurrentGcj02Location(locationText?: string): Promise<CargoOperationLocation> {
+export async function getCurrentGcj02Location(
+  locationText?: string,
+  preferredAddress?: (longitude: number, latitude: number) => Promise<string | undefined>
+): Promise<CargoOperationLocation> {
   // #ifdef H5
-  if (isAndroidApp()) return getAndroidGcj02Location(locationText)
-  return withBrowserAddress(await captureBrowserGcj02(), locationText)
+  const position = await (isAndroidApp() ? getAndroidGcj02Location() : captureBrowserGcj02())
+  const { longitude, latitude } = position
+  const label = locationText?.trim() || await preferredAddress?.(longitude, latitude)
+  return { ...position, locationText: label || formatLocationAddress(await reverseAddress(longitude, latitude)) }
   // #endif
 
   // #ifndef H5
@@ -21,33 +30,23 @@ export async function getCurrentGcj02Location(locationText?: string): Promise<Ca
 }
 
 // #ifdef H5
-async function getAndroidGcj02Location(locationText?: string): Promise<CargoOperationLocation> {
+async function getAndroidGcj02Location(): Promise<LocationCoordinates> {
   try {
     const { Geolocation } = await import('@capacitor/geolocation')
     // Approximate Android location can be several kilometers from the check-in point.
-    const coordinates = await captureCapacitorGcj02(Geolocation, {
+    return await captureCapacitorGcj02(Geolocation, {
       requirePrecise: true, timeout: 15000, maximumAge: 5000
     })
-    return withBrowserAddress(coordinates, locationText)
   } catch (error) {
     const reason = locationFailure(error)
     if (reason === 'denied') {
-      throw new Error('请在 Android 系统设置中允许应用访问精确位置后重试')
+      throw new UserFacingError('请在 Android 系统设置中允许应用访问精确位置后重试')
     }
-    if (reason === 'timeout') throw new Error('定位超时，请移至开阔区域后重试')
-    throw new Error('暂时无法获取位置，请开启手机定位服务后重试')
+    if (reason === 'timeout') throw new UserFacingError('定位超时，请移至开阔区域后重试')
+    throw new UserFacingError('暂时无法获取位置，请开启手机定位服务后重试')
   }
 }
 
-async function withBrowserAddress(
-  coordinates: LocationCoordinates,
-  locationText?: string
-): Promise<CargoOperationLocation> {
-  return {
-    ...coordinates,
-    locationText: locationText?.trim() || (await reverseGeocodeAmap(coordinates.longitude, coordinates.latitude))
-  }
-}
 // #endif
 
 function formatLocationAddress(address: unknown) {
@@ -67,34 +66,6 @@ function formatLocationAddress(address: unknown) {
   ].filter((item): item is string => typeof item === 'string' && Boolean(item.trim()))
   return parts.join('') || undefined
 }
-
-// #ifdef H5
-async function reverseGeocodeAmap(longitude: number, latitude: number) {
-  const key = import.meta.env.VITE_AMAP_WEB_SERVICE_KEY
-  if (!key) return undefined
-  try {
-    const params = new URLSearchParams({
-      key,
-      location: `${longitude},${latitude}`,
-      extensions: 'base',
-      roadlevel: '0'
-    })
-    const response = await fetch(`https://restapi.amap.com/v3/geocode/regeo?${params}`)
-    if (!response.ok) return undefined
-    const payload: unknown = await response.json()
-    if (!payload || typeof payload !== 'object') return undefined
-    const data = payload as Record<string, unknown>
-    if (data.status !== '1' || !data.regeocode || typeof data.regeocode !== 'object') {
-      return undefined
-    }
-    return formatLocationAddress(data.regeocode)
-  } catch (error) {
-    console.warn('reverse geocoding failed', error)
-    return undefined
-  }
-}
-
-// #endif
 
 export function calculateDistanceMeters(
   location: Pick<CargoOperationLocation, 'longitude' | 'latitude'>,

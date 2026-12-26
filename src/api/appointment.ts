@@ -1,3 +1,4 @@
+import { UserFacingError } from '@mobile-core/user-facing-error'
 import { ApiRequestError, getUserFacingErrorMessage, rpc } from './supabase'
 
 export type AppointmentKind = 'pickup' | 'delivery'
@@ -33,7 +34,7 @@ export async function getDriverAppointmentContext(token: string, kind: Appointme
     p_kind: kind, p_offset: offset
   })
   if (!Array.isArray(result?.records) || !Array.isArray(result?.eligibleWaybills)) {
-    throw new Error('预约数据不完整，请刷新重试。')
+    throw new UserFacingError('预约数据不完整，请刷新重试。')
   }
   return result
 }

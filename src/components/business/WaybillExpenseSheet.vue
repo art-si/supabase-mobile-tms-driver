@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { UserFacingError } from "@mobile-core/user-facing-error";
 import { showMobileNotice } from "@mobile-core/mobile-notice";
 import { validCoordinates } from "@mobile-core/coordinates";
 import { localIsoCalendarDate } from "@mobile-core/iso-calendar-date";
@@ -322,7 +323,7 @@ async function removeAttachment(index: number) {
 
 async function uploadPendingAttachments() {
   if (!props.waybill || !auth.user?.id) {
-    throw new Error("登录信息不完整，请重新登录后重试");
+    throw new UserFacingError("登录信息不完整，请重新登录后重试");
   }
   const pending = attachments.value.filter(
     (item): item is ExpenseAttachmentDraft & { localPath: string } =>
@@ -366,7 +367,7 @@ async function analyzeAttachments() {
     const imageUrls = attachments.value
       .map((item) => item.remoteUrl)
       .filter((url): url is string => Boolean(url));
-    if (!imageUrls.length) throw new Error("票据尚未上传完成，请重试");
+    if (!imageUrls.length) throw new UserFacingError("票据尚未上传完成，请重试");
     ocrResult.value = await analyzeDriverExpenseByAi(auth.token, imageUrls);
     appliedOcrResult.value = undefined;
     showMobileNotice({ title: "票据识别完成，请核对结果", icon: "success" });
@@ -508,38 +509,26 @@ async function submit() {
     return;
   }
 
-  const localPaths = attachments.value
-    .map((item) => item.localPath)
-    .filter((path): path is string => Boolean(path));
-  let uploaded: Awaited<ReturnType<typeof uploadDriverExpenseFiles>> = [];
+  const token = auth.token;
+  const waybillId = props.waybill.id;
+  const submission = idempotencyKey.value;
   submitError.value = "";
   state.submitting = true;
   try {
-    if (localPaths.length) {
-      state.uploading = true;
-      uploaded = await uploadDriverExpenseFiles(
-        auth.token,
-        auth.user.id,
-        props.waybill.id,
-        localPaths,
-      );
-      state.uploading = false;
-    }
+    await uploadPendingAttachments();
+    if (props.waybill?.id !== waybillId || idempotencyKey.value !== submission || !props.modelValue) return;
+    if (auth.token !== token) throw new UserFacingError("登录信息已更新，请重试");
 
     const retainedRemoteUrls = attachments.value
       .map((item) => item.remoteUrl)
       .filter((url): url is string => Boolean(url));
-    const finalUrls = [
-      ...retainedRemoteUrls,
-      ...uploaded.map((item) => item.url),
-    ];
     const payload = {
-      waybillId: props.waybill.id,
+      waybillId,
       expenseItemId: form.expenseItemId,
       amount,
       occurredOn: formatLocalDate(form.occurredAt),
-      attachments: finalUrls,
-      idempotencyKey: idempotencyKey.value,
+      attachments: retainedRemoteUrls,
+      idempotencyKey: submission,
       costId: props.record?.id || null,
       providerName: form.providerName.trim() || null,
       payeeName: form.providerName.trim() || null,
@@ -552,22 +541,12 @@ async function submit() {
         form.longitude === null || form.latitude === null ? null : form.coordinateSystem,
       remark: form.remark.trim() || null,
     } as const;
-    let costId: string;
-    try {
-      costId = await submitDriverExpense(auth.token, payload);
-    } catch (firstError) {
-      // The RPC is idempotent. A single retry prevents a committed financial
-      // record from losing its uploaded receipts after a late network timeout.
-      try {
-        costId = await submitDriverExpense(auth.token, payload);
-      } catch {
-        throw firstError;
-      }
-    }
+    const costId = await submitDriverExpense(token, payload, attachments.value);
+    if (props.waybill?.id !== waybillId || idempotencyKey.value !== submission || !props.modelValue) return;
 
     if (appliedOcrResult.value) {
       try {
-        await reviewDriverExpenseOcrArtifact(auth.token, {
+        await reviewDriverExpenseOcrArtifact(token, {
           artifactId: appliedOcrResult.value.artifactId,
           costId,
           finalPayload: buildOcrFinalPayload(),
@@ -577,10 +556,7 @@ async function submit() {
       }
     }
 
-    attachments.value.forEach((item) => {
-      item.disposable = false;
-    });
-
+    if (idempotencyKey.value !== submission) return;
     const retained = new Set(retainedRemoteUrls);
     const removedPaths = initialRemoteUrls.value
       .filter((url) => !retained.has(url))
@@ -588,25 +564,17 @@ async function submit() {
       .filter((path): path is string => Boolean(path));
     if (removedPaths.length) {
       try {
-        await removeDriverExpenseFiles(auth.token, removedPaths);
+        await removeDriverExpenseFiles(token, removedPaths);
       } catch (cleanupError) {
         console.warn("failed to clean up replaced expense files", cleanupError);
       }
     }
 
+    if (idempotencyKey.value !== submission) return;
     closeSheet();
     emit("success", costId);
   } catch (error) {
-    if (uploaded.length) {
-      try {
-        await removeDriverExpenseFiles(
-          auth.token,
-          uploaded.map((item) => item.objectPath),
-        );
-      } catch (cleanupError) {
-        console.warn("failed to clean up rejected expense uploads", cleanupError);
-      }
-    }
+    if (idempotencyKey.value !== submission) return;
     submitError.value = getUserFacingErrorMessage(error, "费用暂未确认提交，请重试。");
   } finally {
     state.uploading = false;

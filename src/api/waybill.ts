@@ -1,6 +1,8 @@
+import { UserFacingError } from '@mobile-core/user-facing-error'
 import { readRecordPages } from '@mobile-core/record-pages'
 import { validCoordinates } from '@mobile-core/coordinates'
 import {
+  isRejectedAttachmentWrite,
   keysToCamel,
   keysToSnake,
   removeStorageObjects,
@@ -274,7 +276,7 @@ async function updateWaybillProgressively(
   let updated: Waybill | null = waybill
   for (const status of forwardStatusFlow.slice(currentIndex + 1, targetIndex + 1)) {
     updated = await updateWaybill(token, waybill.id, status === patch.status ? patch : { status })
-    if (!updated) throw new Error('运单状态同步失败')
+    if (!updated) throw new UserFacingError('运单状态同步失败')
   }
   return updated
 }
@@ -413,6 +415,7 @@ export async function getWaybill(token: string, id: string) {
     p_waybill_id: id
   })
   if (!waybill) return null
+  if (waybill.id !== id) throw new UserFacingError('运单信息不匹配，请刷新后重试')
   return enrichWaybillRouteFromOrder(token, waybill)
 }
 
@@ -534,12 +537,7 @@ export async function uploadWaybillProofFiles(
 
   for (const filePath of filePaths) {
     const objectPath = createObjectPath(waybill.id, proofType, filePath)
-    let uploaded: Awaited<ReturnType<typeof uploadFileToStorage>>
-    try {
-      uploaded = await uploadFileToStorage('attachments', objectPath, filePath, token)
-    } catch (error) {
-      throw new Error(error instanceof Error ? `上传照片失败：${error.message}` : '上传照片失败')
-    }
+    const uploaded = await uploadFileToStorage('attachments', objectPath, filePath, token)
     const file: ProofFile = {
       name: getFileName(filePath, proofType),
       url: uploaded.publicUrl,
@@ -549,14 +547,13 @@ export async function uploadWaybillProofFiles(
       await createWaybillProof(token, waybill, proofType, file, uploaderName)
       files.push(file)
     } catch (error) {
+      if (!isRejectedAttachmentWrite(error)) throw error
       try {
         await removeStorageObjects('attachments', [uploaded.path], token)
       } catch (cleanupError) {
         console.warn('failed to clean up untracked waybill proof', cleanupError)
       }
-      throw new Error(
-        error instanceof Error ? `保存照片记录失败：${error.message}` : '保存照片记录失败'
-      )
+      throw error
     }
   }
 

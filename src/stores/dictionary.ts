@@ -29,10 +29,10 @@ export const useDictionaryStore = defineStore('dictionary', {
       return this.entries.reduce<Record<string, Record<string, DictionaryEntry>>>((map, item) => {
         const typeCode = codesById.get(item.typeId)
         if (!typeCode || !item.value) return map
-        map[typeCode] = map[typeCode] || {}
+        map[typeCode] ??= Object.create(null)
         map[typeCode][item.value] = item
         return map
-      }, {})
+      }, Object.create(null))
     }
   },
   actions: {

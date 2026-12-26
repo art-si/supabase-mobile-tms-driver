@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { UserFacingError } from "@mobile-core/user-facing-error";
 import MobileSectionHeading from '@mobile-core/components/MobileSectionHeading.vue'
 import MobileWorkspace from '@mobile-core/components/MobileWorkspace.vue'
 import { computed, inject, reactive, ref } from "vue";
@@ -148,7 +149,7 @@ async function load() {
       auth.withFreshAccess((token) => getWaybillExecutionContext(token, id.value)),
       refreshDriverProfile(),
     ]);
-    if (!item) throw new Error("找不到此运单，请返回任务列表重新打开");
+    if (!item) throw new UserFacingError("找不到此运单，请返回任务列表重新打开");
     current.value = item;
     executionContext.value = context;
     const record = context.record;

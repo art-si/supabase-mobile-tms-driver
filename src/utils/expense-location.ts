@@ -3,12 +3,11 @@ import { getCurrentGcj02Location } from './location'
 
 /** Capture the position first; a missing address must never discard its coordinates. */
 export async function getExpenseLocation(): Promise<CargoOperationLocation> {
-  let location = await getCurrentGcj02Location()
-
-  // #ifdef H5
-  const place = await reversePlaceName(location.longitude, location.latitude)
-  location = { ...location, locationText: place || location.locationText }
-  // #endif
+  let location = await getCurrentGcj02Location(
+    // #ifdef H5
+    undefined, reversePlaceName
+    // #endif
+  )
 
   // WeChat's getLocation returns coordinates but normally no address. Its native
   // picker can provide a POI without shipping a map service secret in the client.

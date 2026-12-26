@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { UserFacingError } from '@mobile-core/user-facing-error'
 import MobileSectionHeading from '@mobile-core/components/MobileSectionHeading.vue'
 import { computed, ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
@@ -60,7 +61,7 @@ async function load() {
   error.value = ''
   try {
     const current = await waybillStore.loadWaybill(id.value)
-    if (!current) throw new Error('找不到此运单，请返回运单列表重新选择。')
+    if (!current) throw new UserFacingError('找不到此运单，请返回运单列表重新选择。')
     waybill.value = current
     await Promise.all(stops.map(({ type }) => loadSection(current.id, type)))
   } catch (cause) {

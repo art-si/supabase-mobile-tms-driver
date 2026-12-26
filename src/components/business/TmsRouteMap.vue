@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
 import type { Waybill } from '@/api/types'
+import { hasMapService, requestDrivingPath } from '@/api/map'
 import { calculateDistanceMeters } from '@/utils/location'
 import { getWaybillRoutePoints } from '@/utils/route'
 // #ifdef H5
@@ -47,7 +48,7 @@ const routeNotice = ref('')
 const nativeRoadPath = ref<RoutePoint[]>([])
 let nativeMapUnavailable = false
 // #ifndef H5
-nativeMapUnavailable = !Boolean(import.meta.env.VITE_AMAP_WEB_SERVICE_KEY)
+nativeMapUnavailable = !hasMapService
 // #endif
 // #ifdef H5
 let amap: RouteMap | undefined
@@ -131,53 +132,6 @@ function withTimeout<T>(task: Promise<T>, message: string, timeout = 6000) {
     })
   ]).finally(() => {
     if (timer) clearTimeout(timer)
-  })
-}
-
-function parsePolyline(polyline?: string): RouteCoordinate[] {
-  if (!polyline) return []
-  return polyline
-    .split(';')
-    .map((item) => item.split(',').map(Number))
-    .filter(
-      (coordinate): coordinate is RouteCoordinate =>
-        coordinate.length === 2 &&
-        Number.isFinite(coordinate[0]) &&
-        Number.isFinite(coordinate[1])
-    )
-}
-
-function requestDrivingPath(start: RoutePoint, end: RoutePoint) {
-  const key = import.meta.env.VITE_AMAP_WEB_SERVICE_KEY
-  if (!key) return Promise.reject(new RouteConfigurationError('地图 Web 服务密钥未配置'))
-
-  return new Promise<RouteCoordinate[]>((resolve, reject) => {
-    uni.request({
-      url: 'https://restapi.amap.com/v3/direction/driving',
-      method: 'GET',
-      data: {
-        origin: `${start.longitude},${start.latitude}`,
-        destination: `${end.longitude},${end.latitude}`,
-        key,
-        extensions: 'base',
-        strategy: 0
-      },
-      success: (response) => {
-        const data = response.data as {
-          status?: string
-          info?: string
-          route?: { paths?: Array<{ steps?: Array<{ polyline?: string }> }> }
-        }
-        const steps = data?.route?.paths?.[0]?.steps || []
-        const path = steps.flatMap((step) => parsePolyline(step.polyline))
-        if (data?.status === '1' && path.length >= 2) {
-          resolve(path)
-          return
-        }
-        reject(new Error(data?.info || '路线规划失败'))
-      },
-      fail: () => reject(new Error('路线服务连接失败'))
-    })
   })
 }
 
@@ -314,7 +268,7 @@ async function searchDrivingPathWithFallback(
   try {
     return await withTimeout(searchDrivingPath(AMap, start, end), '驾车路线规划超时', timeout)
   } catch (error) {
-    if (!import.meta.env.VITE_AMAP_WEB_SERVICE_KEY) throw error
+    if (!hasMapService) throw error
     return requestDrivingPath(start, end)
   }
 }
@@ -326,7 +280,7 @@ function planDrivingSegment(
   hasDriving: boolean
 ) {
   if (hasDriving) return searchDrivingPathWithFallback(AMap, start, end, 6000)
-  if (import.meta.env.VITE_AMAP_WEB_SERVICE_KEY) return requestDrivingPath(start, end)
+  if (hasMapService) return requestDrivingPath(start, end)
   return Promise.reject(new Error('地图驾车插件不可用'))
 }
 
@@ -416,7 +370,7 @@ async function renderDrivingRoute() {
     routeReady.value = true
   } catch (error) {
     if (seq !== renderSeq) return
-    console.warn('render driving route failed', error)
+    console.warn('render driving route failed')
     routeRetryable.value = !(error instanceof RouteConfigurationError)
     routeError.value = routeRetryable.value
       ? '车行路线暂时无法规划，请稍后重试'
@@ -458,7 +412,7 @@ async function renderNativeDrivingRoute() {
     routeReady.value = true
   } catch (error) {
     if (seq !== renderSeq) return
-    console.warn('render native driving route failed', error)
+    console.warn('render native driving route failed')
     routeRetryable.value = !(error instanceof RouteConfigurationError)
     routeError.value = routeRetryable.value
       ? '车行路线暂时无法规划，请稍后重试'
@@ -489,8 +443,8 @@ watch(points, () => {
 })
 
 onBeforeUnmount(() => {
-  // #ifdef H5
   renderSeq += 1
+  // #ifdef H5
   driving?.clear?.()
   driving = undefined
   amap?.destroy?.()

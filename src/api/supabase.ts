@@ -11,10 +11,16 @@ export const SUPABASE_URL =
 export const SUPABASE_KEY = import.meta.env.VITE_SUPABASE_KEY
 
 const client = createSupabaseRest<Session>(SUPABASE_URL, SUPABASE_KEY)
-export const { request, rpc, refreshToken, getStoragePublicUrl, removeStorageObjects } = client
+export const { request, rpc, refreshToken, signOut, getStoragePublicUrl, removeStorageObjects } = client
 
-export function signOut(token: string, localOnly = false) {
-  return localOnly ? request('/auth/v1/logout?scope=local', { method: 'POST', token }) : client.signOut(token)
+// Only an explicit permission, validation or transaction rejection proves an
+// uploaded attachment was not linked. A lost response can follow a commit.
+export function isRejectedAttachmentWrite(error: unknown) {
+  if (!(error instanceof ApiRequestError) || !error.code) return false
+  if (error.status === 401 || error.status === 403) {
+    return ['42501', 'PGRST301', 'PGRST302', 'PGRST303'].includes(error.code)
+  }
+  return error.status === 400 && ['P0001', '22P02', '23502', '23514'].includes(error.code)
 }
 
 export async function driverPasswordLogin(account: string, password: string) {

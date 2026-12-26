@@ -1,4 +1,4 @@
-import { createAmapSdkLoader } from '@mobile-core/amap-js'
+import { createAmapSdkLoader, prepareAmapProxy } from '@mobile-core/amap-js'
 import type { MapLngLat, MapPoint, MobileMapInstance, MobileMapSdk } from '@mobile-core/map'
 
 export type RouteMap = MobileMapInstance & { clearMap(): void }
@@ -27,11 +27,5 @@ export const loadAmap = createAmapSdkLoader<DriverAmap>({
   key: import.meta.env.VITE_AMAP_KEY || '',
   plugins: ['Driving', 'Geocoder'],
   readSdk: () => window.AMap,
-  prepare() {
-    const serviceHost = import.meta.env.VITE_AMAP_SERVICE_HOST?.trim()
-    const securityJsCode = import.meta.env.VITE_AMAP_SECURITY_JS_CODE
-    if (!window._AMapSecurityConfig && (serviceHost || securityJsCode)) {
-      window._AMapSecurityConfig = serviceHost ? { serviceHost } : { securityJsCode }
-    }
-  }
+  prepare: () => prepareAmapProxy(import.meta.env.VITE_AMAP_SERVICE_HOST)
 })

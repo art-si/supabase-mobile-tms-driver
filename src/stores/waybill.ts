@@ -1,4 +1,6 @@
+import { UserFacingError } from "@mobile-core/user-facing-error";
 import { defineStore } from "pinia";
+import { ref, watch } from "vue";
 import { createLatestRequest } from "@mobile-core/latest-request";
 import {
   acceptAssignedWaybill,
@@ -17,89 +19,96 @@ import type {
 import { useAuthStore } from "./auth";
 import { useDictionaryStore } from "./dictionary";
 
-interface WaybillState {
-  current: Waybill | null;
-  events: WaybillEvent[];
-  proofs: WaybillProof[];
-  actionLoading: boolean;
-}
+export const useWaybillStore = defineStore("waybill", () => {
+  const auth = useAuthStore();
+  const current = ref<Waybill | null>(null);
+  const events = ref<WaybillEvent[]>([]);
+  const proofs = ref<WaybillProof[]>([]);
+  const actionLoading = ref(false);
+  const detailRequests = createLatestRequest();
+  const actionRequests = createLatestRequest();
 
-const detailRequests = createLatestRequest();
+  function resetDetail() {
+    current.value = null;
+    events.value = [];
+    proofs.value = [];
+  }
 
-export const useWaybillStore = defineStore("waybill", {
-  state: (): WaybillState => ({
-    current: null,
-    events: [],
-    proofs: [],
-    actionLoading: false,
-  }),
-  actions: {
-    async ensureSession() {
-      const auth = useAuthStore();
-      if (!(await auth.ensureValidSession())) throw new Error("请先登录");
-      return auth;
-    },
-    async loadList(group: WaybillStatusGroup) {
-      const auth = await this.ensureSession();
-      return auth.withFreshAccess((token) => listWaybills(token, { group }));
-    },
-    async loadHomeTask() {
-      const auth = await this.ensureSession();
-      for (const group of ["active", "pending", "all"] as const) {
-        const [task] = await auth.withFreshAccess((token) => listWaybills(token, { group, limit: 1 }));
-        if (task) return task;
-      }
-      return null;
-    },
-    async loadWaybill(id: string) {
-      const auth = await this.ensureSession();
-      return auth.withFreshAccess((token) => getWaybill(token, id));
-    },
-    async loadDetail(id: string, isCurrentPage: () => boolean) {
-      const isLatest = detailRequests.start();
-      const isCurrent = () => isLatest() && isCurrentPage();
-      const auth = await this.ensureSession();
-      if (!isCurrent()) return null;
-      this.current = null;
-      this.events = [];
-      this.proofs = [];
-      await useDictionaryStore().load(auth.withFreshAccess);
-      if (!isCurrent()) return null;
-      const detail = await auth.withFreshAccess((token) => getWaybill(token, id));
-      if (!isCurrent()) return null;
-      const [events, proofs] = detail
-        ? await Promise.all([
-            auth.withFreshAccess((token) => listWaybillEvents(token, id)),
-            auth.withFreshAccess((token) => listWaybillProofs(token, id)),
-          ])
-        : [[], []];
-      if (!isCurrent()) return null;
-      this.current = detail;
-      this.events = events;
-      this.proofs = proofs;
-      return detail;
-    },
-    async acceptCurrent() {
-      const id = this.current?.id;
-      if (!id) throw new Error("运单不存在");
-      const auth = await this.ensureSession();
-      this.actionLoading = true;
-      try {
-        await acceptAssignedWaybill(auth.token, id);
-      } finally {
-        this.actionLoading = false;
-      }
-    },
-    async cancelCurrent(reason: string) {
-      const id = this.current?.id;
-      if (!id) throw new Error("运单不存在");
-      const auth = await this.ensureSession();
-      this.actionLoading = true;
-      try {
-        await cancelAssignedWaybill(auth.token, id, reason);
-      } finally {
-        this.actionLoading = false;
-      }
-    },
-  },
+  // Invalidate even a fresh sign-in by the same employee, before any next request.
+  watch(() => auth.sessionRevision, () => {
+    detailRequests.invalidate();
+    actionRequests.invalidate();
+    actionLoading.value = false;
+    resetDetail();
+  }, { flush: "sync" });
+
+  async function ensureSession() {
+    const owner = auth.sessionRevision;
+    if (!(await auth.ensureValidSession())) throw new UserFacingError("请先登录");
+    if (auth.sessionRevision !== owner) throw new UserFacingError("登录状态已变更，请重试");
+  }
+
+  async function loadList(group: WaybillStatusGroup) {
+    await ensureSession();
+    return auth.withFreshAccess((token) => listWaybills(token, { group }));
+  }
+
+  async function loadHomeTask() {
+    await ensureSession();
+    for (const group of ["active", "pending", "all"] as const) {
+      const [task] = await auth.withFreshAccess((token) => listWaybills(token, { group, limit: 1 }));
+      if (task) return task;
+    }
+    return null;
+  }
+
+  async function loadWaybill(id: string) {
+    await ensureSession();
+    return auth.withFreshAccess((token) => getWaybill(token, id));
+  }
+
+  async function loadDetail(id: string, isCurrentPage: () => boolean) {
+    const isLatest = detailRequests.start();
+    const isCurrent = () => isLatest() && isCurrentPage();
+    await ensureSession();
+    if (!isCurrent()) return null;
+    resetDetail();
+    await useDictionaryStore().load(auth.withFreshAccess);
+    if (!isCurrent()) return null;
+    const detail = await auth.withFreshAccess((token) => getWaybill(token, id));
+    if (!isCurrent() || !detail) return null;
+    const [tracking, files] = await Promise.all([
+      auth.withFreshAccess((token) => listWaybillEvents(token, id)),
+      auth.withFreshAccess((token) => listWaybillProofs(token, id)),
+    ]);
+    if (!isCurrent()) return null;
+    current.value = detail;
+    events.value = tracking;
+    proofs.value = files;
+    return detail;
+  }
+
+  async function updateCurrent(write: (token: string, id: string) => Promise<unknown>) {
+    if (actionLoading.value) throw new UserFacingError("运单正在处理，请稍候");
+    const id = current.value?.id;
+    if (!id) throw new UserFacingError("运单不存在");
+    const active = actionRequests.start();
+    actionLoading.value = true;
+    try {
+      await ensureSession();
+      // Recheck after any token renewal. Mutations are never automatically replayed.
+      await auth.withFreshAccess((token) => {
+        if (!active() || current.value?.id !== id) throw new UserFacingError("运单已切换，请刷新后重试");
+        return write(token, id);
+      }, false);
+    } finally {
+      if (active()) actionLoading.value = false;
+    }
+  }
+
+  return {
+    current, events, proofs, actionLoading, loadList, loadHomeTask, loadWaybill, loadDetail,
+    acceptCurrent: () => updateCurrent(acceptAssignedWaybill),
+    cancelCurrent: (reason: string) => updateCurrent((token, id) => cancelAssignedWaybill(token, id, reason)),
+  };
 });

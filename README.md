@@ -75,11 +75,13 @@ VITE_SUPABASE_URL=https://your-project.supabase.co
 VITE_SUPABASE_MP_URL=
 VITE_SUPABASE_KEY=your-publishable-or-anon-key
 VITE_AMAP_KEY=
-VITE_AMAP_SECURITY_JS_CODE=
 VITE_AMAP_SERVICE_HOST=
+VITE_AMAP_WEB_SERVICE_HOST=
 ```
 
-正式 H5 的地图和地点解析可使用 `VITE_AMAP_SERVICE_HOST` 指向已部署的高德 JS 安全代理；安全密钥保存在代理服务端。未配置或解析失败时，费用定位仍保留坐标，地点名称可手动填写。
+H5 的高德 JS 安全代理默认使用同源 `/_AMapService`，跨域部署时使用 `VITE_AMAP_SERVICE_HOST` 指定完整 HTTPS 地址。可选的 `VITE_AMAP_WEB_SERVICE_HOST` 指向自有 HTTPS 服务根地址，代理 `/v3/direction/driving` 和 `/v3/geocode/regeo`，由服务端添加 Web 服务密钥并返回对应高德响应。微信需登记该请求域名。
+
+原先配置的 `VITE_AMAP_SECURITY_JS_CODE` 和 `VITE_AMAP_WEB_SERVICE_KEY` 请迁移到代理服务端并从客户端环境删除。代理不可用时费用定位仍保留坐标，地点名称可手动填写，运单可使用系统地图导航。
 
 微信小程序开发与生产构建：
 
