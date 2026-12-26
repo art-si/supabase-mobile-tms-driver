@@ -13,6 +13,7 @@ import MobileAction from '@mobile-core/components/MobileAction.vue'
 import MobileInlineLabel from '@mobile-core/components/MobileInlineLabel.vue'
 import MobileSearch from '@mobile-core/components/MobileSearch.vue'
 import MobileListFooter from '@mobile-core/components/MobileListFooter.vue'
+import MobileSectionHeading from '@mobile-core/components/MobileSectionHeading.vue'
 import MobileSegmented from '@mobile-core/components/MobileSegmented.vue'
 import MobileTopBar from '@mobile-core/components/MobileTopBar.vue'
 import TmsPageSkeleton from '@mobile-core/components/TmsPageSkeleton.vue'
@@ -68,7 +69,8 @@ const rows = computed(() => {
 })
 const visibleRows = computed(() => rows.value.slice(0, visibleCount.value))
 const hasMore = computed(() => visibleCount.value < rows.value.length)
-const title = computed(() => service.value === 'weighbridge' ? '过磅记录' : service.value === 'expense' ? '在途费用' : '运输任务')
+const title = computed(() => service.value === 'weighbridge' ? '过磅记录' : service.value === 'expense' ? '在途费用' : '运单')
+const resultTitle = computed(() => pending.value ? '正在更新任务…' : `${keyword.value ? '找到' : '共'} ${rows.value.length} 项任务`)
 const requests = createLatestRequest()
 let scrollTop = 0
 let returnScroll: number | undefined
@@ -208,16 +210,16 @@ const sceneMotion = useSceneMotion(() => 'waybill')
       <view :style="sceneMotion" class="mobile-tab-body driver-content" :class="{ 'driver-content--tabbed': !service }" role="main">
         <text v-if="service" class="driver-copy waybill-service-note">{{ service === 'weighbridge' ? '选择运单，查看装卸货称重和磅单。' : '选择运单，查看费用和审核状态。' }}</text>
         <view class="waybill-filters driver-stack" :class="{ 'waybill-filters--primary': !service }">
-          <MobileSearch v-model="search" name="waybill-search" label="搜索运单号、货物或地点"
-            placeholder="单号/货物/地点" :debounce="120" liquid dismiss-on-submit fit-keyboard
-            @keyboard="onSearchKeyboard"
-            @search="applySearch" @clear="applySearch('')" />
           <MobileSegmented :key="statusFilterKey" single-row class="waybill-status-options"
             :model-value="active"
             :options="filters"
             label="运单状态筛选"
             @update:model-value="switchGroup"
           />
+          <MobileSearch v-model="search" name="waybill-search" label="搜索运单号、货物或地点"
+            placeholder="搜索运单号、货物或地点" :debounce="120" liquid dismiss-on-submit fit-keyboard
+            @keyboard="onSearchKeyboard"
+            @search="applySearch" @clear="applySearch('')" />
         </view>
 
         <MobileLoadError v-if="loadError && currentResult" inline title="运单刷新失败"
@@ -230,7 +232,9 @@ const sceneMotion = useSceneMotion(() => 'waybill')
           @retry="refreshList"
         />
         <view v-else-if="rows.length" :key="active" class="driver-stack mobile-results" :aria-busy="pending">
-          <text class="driver-copy waybill-count" role="status">{{ pending ? '正在更新任务…' : keyword ? `找到 ${rows.length} 项任务` : `共 ${rows.length} 项任务` }}</text>
+          <view class="waybill-count" role="status">
+            <MobileSectionHeading :title="resultTitle" :icon="keyword ? 'search' : 'waybill'" />
+          </view>
           <TmsRouteCard
             v-for="item in visibleRows"
             :key="item.id"
@@ -269,14 +273,13 @@ const sceneMotion = useSceneMotion(() => 'waybill')
 <style scoped lang="scss">
 @use '@mobile-core/styles/native-layout.scss' as native-layout;
 
-.waybill-filters { min-width: 0; @include native-layout.gap(8px); }
-
-.waybill-count { margin-inline: 2px; }
+.waybill-filters { min-width: 0; @include native-layout.gap(12px); }
+.waybill-count { margin-top: 4px; font-variant-numeric: tabular-nums; }
 /* #ifdef APP && VUE3-VAPOR */
 .waybill-service-note { margin-bottom: 16px; }
 .waybill-filters--primary { margin-top: -8px; }
-.waybill-status-options { margin-top: 8px; }
-.waybill-count { margin-top: 12px; margin-left: 2px; }
+.waybill-status-options { margin-bottom: 12px; }
+.waybill-count { margin-top: 16px; --mobile-section-heading-gap: 0px; }
 .waybill-list-card { margin-top: 10px; }
 /* #endif */
 </style>

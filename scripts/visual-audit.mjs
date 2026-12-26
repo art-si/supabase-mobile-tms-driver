@@ -93,8 +93,9 @@ page.on('response', async response => {
 
 async function capture(name, path) {
   if (path) {
-    await page.goto(new URL(`#${path}`, base).href, { waitUntil: 'domcontentloaded' })
-    await page.reload({ waitUntil: 'domcontentloaded' })
+    const destination = new URL(`#${path}`, base)
+    destination.searchParams.set('auditVisit', name)
+    await page.goto(destination.href, { waitUntil: 'domcontentloaded' })
   }
   if (readySelectors[name]) {
     await page.waitForSelector(readySelectors[name], { timeout: 20000 }).catch(() => {

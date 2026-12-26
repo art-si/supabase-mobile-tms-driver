@@ -49,22 +49,27 @@ const metrics = computed(() => [
   { label: '服务评分', value: profile.summary?.rating ?? '—' }
 ])
 
-const serviceGroups: readonly { title: string; shortcuts?: boolean; services: readonly { label: string; icon: MobileIconName; open: () => void }[] }[] = [
+const serviceGroups: readonly { title: string; icon: MobileIconName; services: readonly { label: string; icon: MobileIconName; open: () => void }[] }[] = [
   {
-    title: '常用服务', shortcuts: true,
+    title: '提送货预约', icon: 'calendar3',
     services: [
-      { label: '提货预约', icon: 'schedule', open: () => openPage('/pages/appointment/index?kind=pickup') },
-      { label: '送货预约', icon: 'location', open: () => openPage('/pages/appointment/index?kind=delivery') },
+      { label: '提货预约', icon: 'box', open: () => openPage('/pages/appointment/index?kind=pickup') },
+      { label: '送货预约', icon: 'flag', open: () => openPage('/pages/appointment/index?kind=delivery') },
+    ],
+  },
+  {
+    title: '运输服务', icon: 'vehicle',
+    services: [
       { label: '异常报备', icon: 'warning', open: () => openPage('/pages/mine/exception') },
       { label: '在途费用', icon: 'expense', open: () => openService('expense') },
-      { label: '过磅记录', icon: 'document', open: () => openService('weighbridge') },
+      { label: '过磅记录', icon: 'clipboard', open: () => openService('weighbridge') },
       { label: '电子回单', icon: 'receipt', open: openCompletedWaybills },
     ],
   },
   {
-    title: '司机服务',
+    title: '司机服务', icon: 'user',
     services: [
-      { label: '司机认证', icon: 'user', open: () => openPage('/pages/mine/certification') },
+      { label: '司机认证', icon: 'shield-check', open: () => openPage('/pages/mine/certification') },
       { label: '联系车队', icon: 'phone', open: contactCarrier },
       { label: '使用说明', icon: 'help', open: () => { helpVisible.value = true } },
     ],
@@ -136,31 +141,31 @@ const sceneMotion = useSceneMotion(() => 'mine')
             <template #services>
               <view class="mine-services">
                 <TmsVehicleSummary :vehicle="profile.vehicle" documents />
-                <view v-for="group in serviceGroups" :key="group.title" class="mobile-group-section">
-                  <MobileSectionHeading :title="group.title" />
-                  <view class="mobile-group" :class="{ 'mine-shortcuts': group.shortcuts }">
+                <view v-for="group in serviceGroups" :key="group.title" class="mobile-group-section mine-service-group">
+                  <MobileSectionHeading :title="group.title" :icon="group.icon" />
+                  <view class="mobile-group">
                     <MobileAction v-for="(service, index) in group.services" :key="service.label"
-                      :class="group.shortcuts ? 'mine-shortcut' : ['mobile-row mobile-business-account__row', { 'mobile-row--divided': index > 0 }]"
+                      class="mobile-row mobile-business-account__row"
                       :aria-label="service.label" @click="service.open">
-                      <view :class="group.shortcuts ? 'mobile-icon-box mobile-shortcut-icon mine-shortcut__icon' : 'mobile-row__icon'" aria-hidden="true">
-                        <MobileIcon :name="service.icon" :size="group.shortcuts ? '23px' : '20px'" tone="accent" />
+                      <!-- #ifdef APP && VUE3-VAPOR -->
+                      <view v-if="index > 0" class="mobile-row__divider" aria-hidden="true" />
+                      <!-- #endif -->
+                      <view class="mobile-row__icon" aria-hidden="true">
+                        <MobileIcon :name="service.icon" size="20px" tone="accent" />
                       </view>
-                      <text v-if="group.shortcuts" class="mine-shortcut__name">{{ service.label }}</text>
-                      <template v-else>
-                        <view class="mobile-row__body"><text class="mobile-row__label">{{ service.label }}</text></view>
-                        <MobileIcon class="mobile-row__chevron" name="chevron" size="14px" tone="muted" aria-hidden="true" />
-                      </template>
+                      <view class="mobile-row__body"><text class="mobile-row__label">{{ service.label }}</text></view>
+                      <MobileIcon class="mobile-row__chevron" name="chevron" size="14px" tone="muted" aria-hidden="true" />
                     </MobileAction>
                   </view>
                 </view>
 
                 <view class="mobile-group-section">
-                  <MobileSectionHeading title="履约表现" />
+                  <MobileSectionHeading title="履约表现" icon="speedometer2" />
                   <MobileMetricGrid :items="metrics" />
                 </view>
 
                 <view class="mobile-group-section">
-                  <MobileSectionHeading title="账户信息" />
+                  <MobileSectionHeading title="账户信息" icon="person-card" />
                   <view class="mobile-group">
                     <view class="mobile-row mobile-row--static">
                       <view class="mobile-row__body"><text class="mobile-row__label">手机号</text></view>
@@ -238,51 +243,6 @@ const sceneMotion = useSceneMotion(() => 'mine')
   margin-top: var(--mobile-business-account-stack, 16px);
   @include native-layout.gap(var(--mobile-business-account-stack));
 }
-
-.mine-shortcuts {
-  display: flex;
-  flex-direction: row;
-  flex-wrap: wrap;
-  padding: 6px;
-}
-.mine-shortcut.mobile-action {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  flex: 1 0 33.333%;
-  box-sizing: border-box;
-  min-width: 0;
-  min-height: 76px;
-  color: var(--mobile-workspace-accent);
-  padding: 8px 4px;
-  border-radius: var(--mobile-control-radius);
-  /* #ifndef APP */
-  min-width: min(100%, 5em);
-  font-size: var(--mobile-type-name);
-  /* #endif */
-  /* #ifdef H5 */
-  @supports (width: 1ic) { min-width: min(100%, 5ic); }
-  /* #endif */
-}
-.mine-shortcut__icon {
-  width: 38px;
-  height: 38px;
-  border-radius: 14px;
-  background-color: var(--mobile-workspace-accent-surface);
-}
-.mine-shortcut__name {
-  margin-top: 6px;
-  color: var(--mobile-workspace-ink);
-  font-size: var(--mobile-type-name);
-  font-weight: 500;
-  line-height: 1.4;
-  text-align: center;
-}
-.mine-shortcut.mobile-action:active { background: var(--mobile-workspace-accent-surface); }
-/* #ifdef H5 */
-.mine-shortcut.mobile-action:focus-visible { outline-offset: -3px; }
-/* #endif */
 
 .mine-help__panel {
   @include native-layout.sheet-content-insets(16px, 20px);

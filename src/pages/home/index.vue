@@ -8,6 +8,7 @@ import { onShow } from '@dcloudio/uni-app'
 import TmsBottomNav from '@/components/business/TmsBottomNav.vue'
 import TmsVehicleSummary from '@/components/business/TmsVehicleSummary.vue'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
+import MobileIcon from '@mobile-core/components/MobileIcon.vue'
 import MobileInlineLabel from '@mobile-core/components/MobileInlineLabel.vue'
 import MobileLoadError from '@mobile-core/components/MobileLoadError.vue'
 import MobileSectionHeading from '@mobile-core/components/MobileSectionHeading.vue'
@@ -23,6 +24,7 @@ import { useWaybillStore } from '@/stores/waybill'
 import type { Waybill } from '@/api/types'
 import { getUserFacingErrorMessage } from '@/api/supabase'
 import { usePageTheme } from '@/composables/usePageTheme'
+import { appointmentTypes } from '../appointment/shared'
 
 const tab = ref<'home' | 'waybill' | 'mine'>('home')
 const searchKeyboard = ref(false)
@@ -78,6 +80,13 @@ const todoList = computed(() => {
   return [...pending, ...supplements].slice(0, 3)
 })
 const archived = computed(() => task.value?.status === 'completed' || task.value?.status === 'cancelled')
+const services = computed(() => {
+  const status = task.value?.status
+  const kind = status === 'accepted' ? 'pickup' : status === 'transporting' ? 'delivery' : undefined
+  const items = [{ label: '异常报备', icon: 'warning', url: '/pages/mine/exception' }]
+  if (kind) items.unshift({ label: appointmentTypes[kind].title, icon: 'schedule', url: '/pages/appointment/index?kind=' + kind })
+  return items
+})
 const taskAction = computed(() => {
   if (!task.value) return null
   const id = encodeURIComponent(task.value.id)
@@ -125,6 +134,10 @@ function openDetail(id?: string) {
   uni.navigateTo({ url: `/pages/waybill/detail?id=${encodeURIComponent(id)}` })
 }
 
+function openService(url: string) {
+  uni.navigateTo({ url })
+}
+
 function openWaybillList() {
   // #ifdef APP-ANDROID && VUE3-VAPOR
   selectTab('waybill')
@@ -152,7 +165,7 @@ function openHomeAction() {
 function handleTaskAction() {
   if (taskAction.value) uni.navigateTo({ url: taskAction.value.url })
 }
-const sceneMotion = useSceneMotion(() => tab.value)
+const sceneMotion = useSceneMotion(() => tab.value === 'home' ? 'home' : '')
 </script>
 
 <template>
@@ -163,7 +176,7 @@ const sceneMotion = useSceneMotion(() => tab.value)
       :refresh-disabled="actionsOpen" @refresh="pullHome">
       <template #header>
       <MobileTopBar v-if="tab === 'home'"
-        capsule="always" title="工作台" :subtitle="driverIdentity"
+        capsule="always" title="任务" :subtitle="driverIdentity"
         :show-back="!!returnToWorkspace" :back-action="returnToWorkspace" back-label="返回工作台"
         show-menu
         :menu-label="returnToWorkspace ? '工作台操作' : '外观设置'" @menu="openHomeAction"
@@ -208,6 +221,17 @@ const sceneMotion = useSceneMotion(() => tab.value)
             </view>
           </view>
 
+          <view class="mobile-group-section home-tasks">
+            <MobileSectionHeading icon="clipboard" title="常用服务" />
+            <view class="mobile-group">
+              <MobileAction v-for="(service, index) in services" :key="service.url" class="mobile-row"
+                :class="{ 'mobile-row--divided': index > 0 }" @click="openService(service.url)">
+                <view class="mobile-row__icon" aria-hidden="true"><MobileIcon :name="service.icon" :size="20" tone="accent" /></view>
+                <view class="mobile-row__body"><text class="mobile-row__label">{{ service.label }}</text></view>
+                <MobileIcon class="mobile-row__chevron" name="chevron" size="14px" tone="muted" aria-hidden="true" />
+              </MobileAction>
+            </view>
+          </view>
           <TmsVehicleSummary v-if="profile.vehicle" :vehicle="profile.vehicle" />
         </template>
       </view>

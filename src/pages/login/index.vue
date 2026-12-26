@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { showMobileNotice } from '@mobile-core/mobile-notice'
 import { brandAsset } from '@mobile-core/static-asset'
 import { computed, ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
@@ -45,7 +46,7 @@ function openHome() {
     fail: () => {
       takeHomeTask()
       restoring.value = false
-      uni.showToast({ title: '暂时无法打开工作台，请重试', icon: 'none' })
+      showMobileNotice({ title: '暂时无法打开工作台，请重试', icon: 'none' })
     }
   })
 }
@@ -70,7 +71,7 @@ onLoad(async () => {
     else restoring.value = false
   } catch (error) {
     restoring.value = false
-    uni.showToast({ title: getUserFacingErrorMessage(error, '暂时无法加载司机档案，请重试'), icon: 'none' })
+    showMobileNotice({ title: getUserFacingErrorMessage(error, '暂时无法加载司机档案，请重试'), icon: 'none' })
   }
 })
 

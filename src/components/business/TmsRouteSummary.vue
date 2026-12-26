@@ -28,6 +28,7 @@ const duration = computed(() => finished.value ? undefined : getEstimatedDuratio
 const distance = computed(() => finished.value ? undefined : getRouteDistanceKm(props.waybill))
 const distanceLabel = computed(() => Number.isFinite(props.waybill.remainingDistanceKm) ? '剩余' : '约')
 const prominent = computed(() => props.variant === 'task' || props.variant === 'detail')
+const task = computed(() => props.variant === 'task')
 const nextStop = computed(() => prominent.value && props.navigation?.address ? props.navigation : null)
 const schedule = computed(() => {
   const { plannedLoadTime, plannedUnloadTime } = props.waybill
@@ -56,13 +57,17 @@ const trip = computed(() => [
 
 <template>
   <view class="route-summary" :class="`route-summary--${variant}`">
-    <view v-if="heading || variant === 'detail'" class="route-summary__identity route-summary__identity--top">
-      <text v-if="heading" class="route-summary__label">{{ heading }}</text>
+    <view v-if="task" class="route-summary__identity route-summary__identity--top">
+      <MobileIcon name="waybill" :size="19" tone="accent" aria-hidden="true" />
+      <text class="route-summary__label">{{ heading }}</text>
+      <TmsStatusTag v-if="showStatus" :status="waybill.status" />
+      <MobileIcon name="chevron" size="14px" tone="muted" aria-hidden="true" />
+    </view>
+    <view v-else-if="variant === 'detail'" class="route-summary__identity route-summary__identity--top">
       <text class="route-summary__number" translate="no">{{ waybill.waybillNo || '暂无运单号' }}</text>
-      <MobileIcon v-if="heading" name="chevron" size="14px" tone="muted" aria-hidden="true" />
     </view>
 
-    <view class="route-summary__head mobile-card-identity" :class="{ 'route-summary__list-row': variant === 'list' }">
+    <view v-if="!task" class="route-summary__head mobile-card-identity" :class="{ 'route-summary__list-row': variant === 'list' }">
       <view class="route-summary__route mobile-card-identity__main">
         <MobileRoute :origin="origin" :destination="destination" emphasis="subtitle" />
       </view>
@@ -86,7 +91,11 @@ const trip = computed(() => [
         <text class="route-summary__address">{{ delivery }}</text>
       </view>
     </view>
-    <MobileRouteMeta v-if="prominent && !nextStop && schedule.length" :items="schedule" />
+    <MobileRouteMeta v-if="(prominent || variant === 'list') && !nextStop && schedule.length" :items="schedule" />
+    <view v-if="task" class="route-summary__identity route-summary__task-route">
+      <MobileRoute :origin="origin" :destination="destination" />
+      <text class="route-summary__number" translate="no">{{ waybill.waybillNo || '暂无运单号' }}</text>
+    </view>
 
     <slot name="operations" />
 
@@ -137,7 +146,15 @@ const trip = computed(() => [
   font-weight: 500;
   line-height: 1.35;
 }
-.route-summary__label { color: var(--mobile-workspace-accent); font-weight: 700; }
+.route-summary__label {
+  flex: 1;
+  min-width: 0;
+  color: var(--mobile-workspace-ink);
+  font-size: var(--mobile-type-subtitle, 16px);
+  font-weight: 700;
+}
+.route-summary__task-route { justify-content: space-between; }
+.route-summary__task-route .route-summary__number { flex: 0 1 auto; }
 .route-summary__number {
   flex: 1 1 104px;
   min-width: 0;
@@ -151,8 +168,8 @@ const trip = computed(() => [
   @include native-layout.grid-flow;
   min-width: 0;
   @include native-layout.gap(4px);
-  padding: 8px 10px;
-  border-radius: var(--mobile-control-radius);
+  padding: 12px 14px;
+  border-radius: 16px;
   background: var(--mobile-workspace-accent-surface);
 }
 .route-summary__when {
@@ -230,15 +247,15 @@ const trip = computed(() => [
   margin-left: 6px;
 }
 .route-summary__cargo-name { margin-right: 8px; flex-shrink: 1; }
-.route-summary__label { margin-right: 8px; }
+.route-summary__label { margin: 0 8px; }
+.route-summary__task-route { margin-bottom: 8px; }
 .route-summary__station, .route-summary__time { color: var(--mobile-workspace-muted); }
 .route-summary__time--scheduled { color: var(--mobile-workspace-accent); font-weight: 700; }
-.route-summary__label { font-size: var(--mobile-type-label, 13px); }
 /* #endif */
 /* #ifdef APP-HARMONY && VUE3-VAPOR */
 .route-summary { --mobile-route-meta-row-gap: 0px; }
 .route-summary__identity, .route-summary__number, .route-summary__label, .route-summary__time { line-height: 1.35; }
-.route-summary__label, .route-summary__number, .route-summary__time { font-size: var(--mobile-type-caption, 12px); }
+.route-summary__number, .route-summary__time { font-size: var(--mobile-type-caption, 12px); }
 .route-summary--compact { --route-summary-row-gap: 6px; }
 .route-summary__head, .route-summary__cargo { margin-bottom: var(--route-summary-row-gap, 8px); }
 .route-summary__list-row { margin-bottom: 6px; }

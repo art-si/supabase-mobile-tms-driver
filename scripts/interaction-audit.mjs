@@ -61,14 +61,17 @@ page.on('dialog', async dialog => {
 })
 page.on('pageerror', error => pageErrors.push(error.message))
 
+let visitId = 0
 async function visit(path, ready) {
   const closePreview = page.getByRole('button', { name: '关闭预览', exact: true })
   if (await closePreview.isVisible()) {
     await closePreview.click()
     await closePreview.waitFor({ state: 'hidden' })
   }
-  await page.goto(new URL(`#${path}`, base).href, { waitUntil: 'domcontentloaded' })
-  await page.reload({ waitUntil: 'domcontentloaded' })
+  // Navigate once. Reloading during a hash change can race Uni's route transition.
+  const destination = new URL(`#${path}`, base)
+  destination.searchParams.set('auditVisit', String(++visitId))
+  await page.goto(destination.href, { waitUntil: 'domcontentloaded' })
   if (ready) await page.waitForSelector(ready, { timeout: 25000 })
   await page.waitForTimeout(180)
   if (path.startsWith('/pages/waybill/detail')) {
@@ -218,14 +221,14 @@ try {
     await visit('/pages/mine/index', '.vehicle-documents')
     await step('vehicle-in-account', async () => {
       const tabs = await page.locator('.bottom-nav__item').evaluateAll(nodes => nodes.map(node => node.getAttribute('aria-label')))
-      if (tabs.join() !== '首页,运单,我的' || await button('AI 助手').count()) throw new Error('Unexpected account navigation')
+      if (tabs.join() !== '任务,运单,我的' || await button('AI 助手').count()) throw new Error('Unexpected account navigation')
     })
     if (state === 'slow') {
       // Hold the signing responses while a second tap, a switch or a back action occurs.
       const first = button('预览行驶证')
       const second = button('预览运输证')
       const progress = page.locator('.mobile-loading-status__indicator:visible')
-      const geometry = () => page.locator('.vehicle-documents, .mine-shortcuts, .mobile-row[aria-label^="预览"]').evaluateAll(rows =>
+      const geometry = () => page.locator('.vehicle-documents, .mine-service-group, .mobile-row[aria-label^="预览"]').evaluateAll(rows =>
         rows.filter(node => node.clientHeight).map(node => {
           const { x, y, width, height } = node.getBoundingClientRect()
           return [x, y, width, height]
@@ -896,7 +899,7 @@ try {
   for (const [label, destination] of [
     ['我的', 'mine'],
     ['运单', 'waybill'],
-    ['首页', 'home'],
+    ['任务', 'home'],
   ]) {
     await step(`bottom-nav-${destination}`, async () => {
       await page.locator(`.bottom-nav__item[aria-label="${label}"]`).click()
@@ -1131,8 +1134,9 @@ try {
   if (phase === 'all' || phase === 'forms' || phase === 'mine') {
   if (fixtureMode) await step('tab-header-consistency', async () => {
     const headers = []
-    for (const tab of ['home', 'waybill', 'mine']) {
+    for (const [tab, title] of [['home', '任务'], ['waybill', '运单'], ['mine', '我的']]) {
       await visit(`/pages/${tab}/index`, '.top-bar__title')
+      assert.equal(await page.locator('.top-bar__title:visible').last().innerText(), title)
       headers.push(await page.locator('.top-bar__title:visible').last().evaluate(el => {
         const { fontSize, fontWeight, lineHeight } = getComputedStyle(el)
         const { left, top } = el.getBoundingClientRect()
@@ -1146,6 +1150,17 @@ try {
     assert.ok(Math.abs(home.top - tasks.top) <= 2)
   })
   await visit('/pages/mine/index', '.mine-page__content')
+  await step('mine-service-groups', async () => {
+    const groups = await page.locator('.mine-service-group').evaluateAll(sections => sections.map(section => ({
+      title: section.querySelector('[role="heading"]')?.textContent,
+      rows: Array.from(section.querySelectorAll('.mobile-row'), row => row.getAttribute('aria-label')),
+    })))
+    assert.deepEqual(groups, [
+      { title: '提送货预约', rows: ['提货预约', '送货预约'] },
+      { title: '运输服务', rows: ['异常报备', '在途费用', '过磅记录', '电子回单'] },
+      { title: '司机服务', rows: ['司机认证', '联系车队', '使用说明'] },
+    ])
+  })
   await step('mine-refresh', async () => {
     assert.equal(await page.locator('.top-bar__icon--trailing:visible').count(), 0)
     const request = page.waitForRequest(item => item.url().includes('tms_get_driver_mobile_profile'))

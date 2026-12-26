@@ -26,6 +26,7 @@ import MobileConfirmDialog from "@mobile-core/components/MobileConfirmDialog.vue
 import MobileEvidence from "@mobile-core/components/MobileEvidence.vue";
 import MobileField from "@mobile-core/components/MobileField.vue";
 import MobileLoadError from "@mobile-core/components/MobileLoadError.vue";
+import MobileSectionHeading from "@mobile-core/components/MobileSectionHeading.vue";
 import MobileSegmented from "@mobile-core/components/MobileSegmented.vue";
 import MobileTopBar from "@mobile-core/components/MobileTopBar.vue";
 import TmsPageSkeleton from "@mobile-core/components/TmsPageSkeleton.vue";
@@ -450,7 +451,7 @@ const proofEvidence = ref<InstanceType<typeof MobileEvidence>>();
 <template>
   <wd-config-provider :theme="themeName">
     <MobileWorkspace :workbench-preset="theme.preset" :container-class="['mobile-compact', 'page driver-page', screenClass, current && isPending ? 'mobile-workspace--sticky-dock' : '']">
-      <MobileTopBar title="任务详情" show-back capsule="always" back-fallback="/pages/waybill/index" />
+      <MobileTopBar title="运单详情" show-back capsule="always" back-fallback="/pages/waybill/index" />
 
       <view class="driver-content" :class="{ 'driver-content--docked': current && isPending }" role="main">
         <template v-if="current">
@@ -501,32 +502,33 @@ const proofEvidence = ref<InstanceType<typeof MobileEvidence>>();
             </template>
           </TmsRouteCard>
 
-          <view>
-            <text class="mobile-group-title" role="heading" aria-level="2">站点与联系人</text>
+          <view class="mobile-group-section detail-section">
+            <MobileSectionHeading title="站点与联系人" icon="person-card" />
             <view class="mobile-group">
               <view v-for="(row, index) in stationRows" :class="{ 'mobile-row--divided': index > 0 }" :key="row.label" class="mobile-row mobile-row--static detail-station">
-                <view class="mobile-row__icon" aria-hidden="true">
-                  <MobileIcon :name="index === 0 ? 'location' : 'flag'" tone="accent" size="18px" />
-                </view>
                 <view class="mobile-row__body">
-                  <text class="detail-station__kind">{{ row.label }}</text>
+                  <view class="detail-station__heading">
+                    <MobileInlineLabel :icon="index === 0 ? 'location' : 'flag'" :label="row.label" label-tone="accent" icon-size="16px" />
+                    <text v-if="row.schedule" class="mobile-row__detail detail-station__time">计划 {{ formatDateTime(row.schedule) }}</text>
+                  </view>
                   <text v-if="row.station" class="mobile-row__label">{{ row.station }}</text>
                   <text class="mobile-row__detail">{{ row.address || '地址待补充' }}</text>
-                  <text v-if="row.schedule" class="mobile-row__detail">计划 {{ formatDateTime(row.schedule) }}</text>
-                  <text v-if="row.name || row.phone" class="mobile-row__detail">{{ [row.name, row.phone ? maskPhone(row.phone) : ''].filter(Boolean).join(' · ') }}</text>
+                  <view v-if="row.name || row.phone" class="detail-station__contact">
+                    <text class="mobile-row__detail detail-station__person">{{ [row.name, row.phone ? maskPhone(row.phone) : ''].filter(Boolean).join(' · ') }}</text>
+                    <MobileAction
+                      v-if="row.phone"
+                      class="detail-phone" variant="icon"
+                      :aria-label="'拨打' + row.label + '电话'"
+                      @click="callPhone(row.phone)"
+                    ><MobileIcon name="phone" size="18px" tone="accent" aria-hidden="true" /></MobileAction>
+                  </view>
                 </view>
-                <MobileAction
-                  v-if="row.phone"
-                  class="detail-phone" variant="icon"
-                  :aria-label="'拨打' + row.label + '电话'"
-                  @click="callPhone(row.phone)"
-                ><MobileIcon name="phone" size="31rpx" tone="accent" aria-hidden="true" /></MobileAction>
               </view>
             </view>
           </view>
 
-          <view v-if="cargoRows.length" class="detail-section">
-            <text class="mobile-group-title" role="heading" aria-level="2">货物信息</text>
+          <view v-if="cargoRows.length" class="mobile-group-section detail-section">
+            <MobileSectionHeading title="货物信息" icon="box" />
             <view class="mobile-group">
               <view v-for="(row, index) in cargoRows" :class="{ 'mobile-row--divided': index > 0 }" :key="row.label" class="mobile-row mobile-row--static detail-info-row">
                 <text class="driver-copy detail-info-row__key">{{ row.label }}</text>
@@ -535,9 +537,9 @@ const proofEvidence = ref<InstanceType<typeof MobileEvidence>>();
             </view>
           </view>
 
-          <view v-if="proofUrls.length" class="detail-section">
+          <view v-if="proofUrls.length" class="mobile-group-section detail-section">
             <view class="driver-heading">
-              <text class="mobile-group-title" role="heading" aria-level="2">运输单据</text>
+              <MobileSectionHeading title="运输单据" icon="files" />
               <text class="driver-copy">{{ proofUrls.length }} 份</text>
             </view>
             <view class="driver-card">
@@ -546,9 +548,9 @@ const proofEvidence = ref<InstanceType<typeof MobileEvidence>>();
           </view>
           <view v-if="!isPending && current.status !== 'cancelled'" class="mobile-group">
             <MobileAction class="mobile-row" @click="openWeighbridge">
-              <view class="mobile-row__icon"><MobileIcon name="document" size="17px" /></view>
+              <view class="mobile-row__icon"><MobileIcon name="clipboard" size="20px" tone="accent" /></view>
               <view class="mobile-row__body"><text class="mobile-row__label">过磅记录</text></view>
-              <MobileIcon class="mobile-row__chevron" name="chevron" size="14px" />
+              <MobileIcon class="mobile-row__chevron" name="chevron" size="14px" tone="muted" />
             </MobileAction>
           </view>
 
@@ -672,25 +674,43 @@ const proofEvidence = ref<InstanceType<typeof MobileEvidence>>();
   --mobile-action-link-active-background: var(--tms-red-soft);
 }
 
-.detail-info-row { @include native-layout.grid-flow(row); grid-template-columns: minmax(0, auto) minmax(0, 1fr); }
+.detail-info-row {
+  @include native-layout.grid-flow(row);
+  grid-template-columns: minmax(0, auto) minmax(0, 1fr);
+  @include native-layout.gap(20px);
+}
 .detail-info-row__key, .detail-info-row__value { min-width: 0; }
 .detail-info-row__value {
   color: var(--mobile-workspace-ink);
   font-size: var(--mobile-type-name);
-  font-weight: 650;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
   text-align: end;
 }
 .detail-phone.mobile-action {
-  border-radius: var(--mobile-control-radius);
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  border-radius: 22px;
   color: var(--mobile-workspace-accent);
-  background: var(--tms-primary-soft);
+  background-color: var(--mobile-workspace-accent-surface);
 }
-.detail-station__kind { color: var(--mobile-workspace-accent); font-size: var(--mobile-type-label); font-weight: 700; }
+.detail-station__heading, .detail-station__contact {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+  @include native-layout.gap(4px 12px);
+}
+.detail-station__heading { flex-wrap: wrap; font-size: var(--mobile-type-name); font-weight: 600; }
+.detail-station__time { font-variant-numeric: tabular-nums; font-weight: 400; }
+.detail-station__person { min-width: 0; flex: 1; color: var(--mobile-workspace-ink); font-variant-numeric: tabular-nums; }
 /* #ifndef APP */
-.detail-station.mobile-row { padding-block: 12px; }
-.detail-station .mobile-row__body { gap: 4px; }
+.detail-section { margin-top: 8px; }
+.detail-station.mobile-row { padding: 16px; }
+.detail-station .mobile-row__body { gap: 6px; }
 /* #endif */
 
 .pending-footer {
@@ -706,16 +726,13 @@ const proofEvidence = ref<InstanceType<typeof MobileEvidence>>();
 .pending-footer__money { font-size: var(--mobile-type-subtitle); font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 
 /* #ifdef APP && VUE3-VAPOR */
-.detail-info-row__value { flex: 1; margin-left: 8px; }
-/* #endif */
-
-/* #ifdef APP && VUE3-VAPOR */
-.detail-section { margin-top: 16px; }
+.detail-info-row__value { flex: 1; margin-left: 20px; }
+.detail-station__heading { margin-bottom: 6px; }
+.detail-station__contact { margin-top: 4px; }
+.detail-phone.mobile-action { margin-left: 12px; }
 .detail-view-tabs { margin-top: 8px; margin-bottom: 8px; }
 .pending-footer__charge { flex: 1 1 44px; margin-right: 12px; }
 .pending-footer__money { margin-top: 2px; }
 .detail-sync-warning { margin-bottom: 8px; }
-.detail-station__kind { margin-bottom: 4px; }
-.detail-station .mobile-row__detail { margin-top: 3px; }
 /* #endif */
 </style>
