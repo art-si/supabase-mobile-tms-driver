@@ -5,12 +5,12 @@ import MobileEmptyState from '@mobile-core/components/MobileEmptyState.vue'
 import MobileLoadError from '@mobile-core/components/MobileLoadError.vue'
 import { computed } from 'vue'
 import { useDriverProfile } from '@/composables/useDriverProfile'
-import TmsVehicleDocuments from '@/components/business/TmsVehicleDocuments.vue'
+import TmsVehicleDocuments from '@/components/business/vehicle/TmsVehicleDocuments/index.vue'
 import MobileMetricGrid from '@mobile-core/components/MobileMetricGrid.vue'
 import MobileStatusTag from '@mobile-core/components/MobileStatusTag.vue'
-import TmsPageSkeleton from '@mobile-core/components/TmsPageSkeleton.vue'
+import MobilePageSkeleton from '@mobile-core/components/MobilePageSkeleton.vue'
 import MobileTopBar from '@mobile-core/components/MobileTopBar.vue'
-import TmsVehicleVisual from '@/components/business/TmsVehicleVisual.vue'
+import TmsVehicleVisual from '@/components/business/vehicle/TmsVehicleVisual/index.vue'
 import { useDictionaryStore } from '@/stores/dictionary'
 import { formatMeters, normalizeVehicleLoadTon } from '@/utils/format'
 import { usePageTheme } from '@/composables/usePageTheme'
@@ -58,7 +58,7 @@ const vehicleFacts = computed(() => [
     <MobileWorkspace :workbench-preset="theme.preset" :container-class="['mobile-compact', 'page driver-page', screenClass]">
       <MobileTopBar title="车辆详情" show-back back-fallback="/pages/mine/index" capsule="always" />
       <view class="driver-content" role="main">
-        <TmsPageSkeleton
+        <MobilePageSkeleton
           v-if="showSkeleton"
           label="正在同步车辆档案…"
           :error="loadError"
@@ -82,13 +82,16 @@ const vehicleFacts = computed(() => [
             <view>
               <text class="mobile-group-title" role="heading" aria-level="2">车辆信息</text>
               <view class="mobile-group vehicle-specs">
-                <view class="mobile-row mobile-row--static">
+                <view class="mobile-row mobile-row--static driver-document-row">
                   <view class="mobile-row__icon"><MobileIcon name="shield" tone="accent" size="18px" /></view>
                 <view class="mobile-row__body"><text class="mobile-row__label">审核状态</text></view>
                   <MobileStatusTag :label="auditStatusLabel"
                     :tone="vehicle.auditStatus === 'approved' ? 'green' : vehicle.auditStatus === 'rejected' ? 'red' : 'gray'" />
                 </view>
-                <view v-for="fact in vehicleFacts" :key="fact.label" class="mobile-row mobile-row--static mobile-row--divided">
+                <view v-for="fact in vehicleFacts" :key="fact.label" class="mobile-row mobile-row--static mobile-row--divided driver-document-row">
+                  <!-- #ifdef APP-HARMONY && VUE3-VAPOR -->
+                  <view class="mobile-row__divider" aria-hidden="true" />
+                  <!-- #endif -->
                   <view class="mobile-row__icon"><MobileIcon :name="fact.icon" tone="accent" size="18px" /></view>
                   <view class="mobile-row__body"><text class="mobile-row__label">{{ fact.label }}</text></view>
                   <text class="mobile-row__trailing mobile-row__detail mobile-row__value">{{ fact.value }}</text>

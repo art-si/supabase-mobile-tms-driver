@@ -1,7 +1,7 @@
 import { computed, ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import { getUserFacingErrorMessage } from '@/api/supabase'
-import { getDriverProfile } from '@/api/profile'
+import { getDriverProfile } from '@/api/fleet/profile'
 import { useAuthStore } from '@/stores/auth'
 import { useDictionaryStore } from '@/stores/dictionary'
 import { useProfileStore } from '@/stores/profile'

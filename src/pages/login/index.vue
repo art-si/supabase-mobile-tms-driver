@@ -1,40 +1,51 @@
 <script setup lang="ts">
 import { showMobileNotice } from '@mobile-core/mobile-notice'
 import { brandAsset } from '@mobile-core/static-asset'
+import { name as driverName } from '../../manifest.json'
 import { computed, ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
 import MobileAuthMark from '@mobile-core/components/MobileAuthMark.vue'
 import MobileConfirmDialog from '@mobile-core/components/MobileConfirmDialog.vue'
 import MobileLogin from '@mobile-core/components/MobileLogin.vue'
-import MobileLoadingStatus from '@mobile-core/components/MobileLoadingStatus.vue'
+// #ifndef MP-WEIXIN
+import MobileHuaweiLogin from '@mobile-core/components/MobileHuaweiLogin.vue'
+// #endif
+// #ifdef H5
+import { hasMobileOAuthCallback } from '@mobile-core/mobile-oauth'
+// #endif
+import MobileStartup from '@mobile-core/components/MobileStartup.vue'
 import MobileWorkspaceLogin from '@mobile-core/components/MobileWorkspaceLogin.vue'
 import { workspaceAccount } from '@mobile-core/workspace-account'
-import { driverWorkspaceReturn } from '@/utils/workspace-return'
+import { driverWorkspaceReturn } from '@/utils/navigation/workspace-return'
 import MobileWorkspace from '@mobile-core/components/MobileWorkspace.vue'
 import { isWechatPhoneLoginEnabled, wechatPhoneLoginError } from '@mobile-core/wechat-phone-login'
-import { getUserFacingErrorMessage } from '@/api/supabase'
-import { DriverProfileDenied } from '@/api/profile'
+import { getUserFacingErrorMessage, SUPABASE_KEY, SUPABASE_URL } from '@/api/supabase'
+import { DriverProfileDenied } from '@/api/fleet/profile'
 import { prepareHome, takeHomeTask } from '@/utils/home-startup'
 import { usePageTheme } from '@/composables/usePageTheme'
 import { useAuthStore } from '@/stores/auth'
-// #ifdef APP-HARMONY
-import TmsDriverPrivacy from '@/components/business/TmsDriverPrivacy.vue'
+// #ifdef APP-HARMONY || H5
+import TmsDriverPrivacy from '@/components/business/layout/TmsDriverPrivacy/index.vue'
 const privacyVisible = ref(false)
 // #endif
 
 const brandBase = brandAsset('')
+const driverMark = brandBase + 'driver-mark.png'
 
 const { theme, themeName, screenClass } = usePageTheme()
 const accountHelpVisible = ref(false)
 const auth = useAuthStore()
 const restoring = ref(false)
 const fromWorkspace = workspaceAccount()
+// #ifdef H5
+const receivingOAuth = hasMobileOAuthCallback()
+// #endif
 const useDriverLogin = ref(false)
 const returnToWorkspace = driverWorkspaceReturn()
 
 const brand = computed(() => ({
-  name: 'TMS 司机端',
+  name: driverName,
   badge: '',
   title: useDriverLogin.value ? '司机账号登录' : '账号登录',
   description: useDriverLogin.value ? '当前账号无法访问司机档案。请用车队已开通的司机账号登录。' : ''
@@ -57,6 +68,9 @@ function handleLocalError(cause: unknown) {
 
 onLoad(async () => {
   if (fromWorkspace) return
+  // #ifdef H5
+  if (receivingOAuth) return
+  // #endif
   auth.hydrate()
   if (!auth.isLoggedIn) return
   // Avoid mounting password fields and triggering autofill during session recovery.
@@ -91,11 +105,8 @@ function explainError(error: unknown, channel?: 'phone') {
 
 <template>
   <MobileWorkspace :workbench-preset="theme.preset" :container-class="['mobile-compact', 'mobile-page', 'driver-page', 'mobile-workbench-auth', themeName, screenClass]" scroll-body-id="driver-login-body" protect-weixin-capsule>
-    <view v-if="restoring" class="driver-restore">
-      <MobileAuthMark :fallback="brandBase + 'driver-mark.png'" />
-      <MobileLoadingStatus block label="正在恢复登录…" />
-    </view>
-    <MobileWorkspaceLogin v-else-if="fromWorkspace && !useDriverLogin" name="司机端" :mark="brandBase + 'driver-mark.png'"
+    <MobileStartup v-if="restoring" full-mark :name="driverName" :mark="driverMark" />
+    <MobileWorkspaceLogin v-else-if="fromWorkspace && !useDriverLogin" :name="driverName" :mark="driverMark"
       :enter="auth.enterFromWorkspace" @local-error="handleLocalError" @success="openHome" />
     <MobileLogin v-else
       :theme-name="themeName"
@@ -112,9 +123,14 @@ function explainError(error: unknown, channel?: 'phone') {
       @success="openHome"
     >
       <template #logo>
-        <MobileAuthMark :fallback="brandBase + 'driver-mark.png'" />
+        <MobileAuthMark :fallback="driverMark" />
       </template>
       <template #login-options>
+        <!-- #ifndef MP-WEIXIN -->
+        <MobileHuaweiLogin v-if="!fromWorkspace" app="tms-driver"
+          :api="SUPABASE_URL" :public-key="SUPABASE_KEY" callback="com.artsi.tms.driver://auth/callback"
+          :accept="auth.loginWithHuawei" @success="openHome" />
+        <!-- #endif -->
         <view class="driver-login-links">
           <MobileAction variant="link" @click="accountHelpVisible = true">
             <text class="driver-login-links__label">如何开通账号？</text>
@@ -122,35 +138,24 @@ function explainError(error: unknown, channel?: 'phone') {
           <MobileAction v-if="returnToWorkspace" variant="link" @click="returnToWorkspace">
             <text class="driver-login-links__label">返回工作台</text>
           </MobileAction>
-          <!-- #ifdef APP-HARMONY -->
+          <!-- #ifdef APP-HARMONY || H5 -->
           <MobileAction variant="link" @click="privacyVisible = true">
             <text class="driver-login-links__label">隐私政策</text>
           </MobileAction>
           <!-- #endif -->
         </view>
-        <MobileConfirmDialog v-model="accountHelpVisible" title="开通司机账号"
+        <MobileConfirmDialog v-model="accountHelpVisible" title="开通司机账号" native-notice
           message="请联系车队管理员开通账号，再用登记的手机号或邮箱登录。"
           confirm-text="知道了" :show-cancel="false" :destructive="false" />
       </template>
     </MobileLogin>
-    <!-- #ifdef APP-HARMONY -->
+    <!-- #ifdef APP-HARMONY || H5 -->
     <TmsDriverPrivacy v-model="privacyVisible" />
     <!-- #endif -->
   </MobileWorkspace>
 </template>
 
 <style scoped>
-.driver-restore {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-}
 .driver-login-links {
   display: flex;
   flex-direction: row;
@@ -158,9 +163,15 @@ function explainError(error: unknown, channel?: 'phone') {
   align-items: center;
   justify-content: center;
   margin-top: var(--mobile-space-3);
+  /* #ifdef H5 */
+  gap: var(--mobile-space-2);
+  /* #endif */
 }
 .driver-login-links__label {
   font-size: var(--mobile-type-label);
+  /* #ifdef APP-HARMONY */
+  font-weight: 700;
+  /* #endif */
   color: var(--mobile-auth-link, var(--mobile-workspace-accent));
 }
 </style>

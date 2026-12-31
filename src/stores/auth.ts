@@ -3,7 +3,7 @@ import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { useBusinessAuth } from '@mobile-core/business-auth'
 import { bindDriverWechatPhone, driverPasswordLogin, driverWechatPhoneLogin, refreshToken, signOut, SUPABASE_URL } from '@/api/supabase'
-import { getDriverProfile } from '@/api/profile'
+import { getDriverProfile } from '@/api/fleet/profile'
 import { useProfileStore } from './profile'
 import { useDictionaryStore } from './dictionary'
 

@@ -26,25 +26,25 @@
       }
     },
     {
-      "path": "pages/waybill/detail",
+      "path": "pages/waybill/Detail",
       "style": {
         "navigationStyle": "custom"
       }
     },
     {
-      "path": "pages/waybill/cargo-operation",
+      "path": "pages/waybill/CargoOperation",
       "style": {
         "navigationStyle": "custom"
       }
     },
     {
-      "path": "pages/waybill/execution-operation",
+      "path": "pages/waybill/ExecutionOperation",
       "style": {
         "navigationStyle": "custom"
       }
     },
     {
-      "path": "pages/waybill/expense",
+      "path": "pages/waybill/Expense",
       "style": {
         "navigationStyle": "custom",
         "enablePullDownRefresh": true
@@ -57,7 +57,7 @@
       }
     },
     {
-      "path": "pages/waybill/weighbridge",
+      "path": "pages/waybill/Weighbridge",
       "style": {
         "navigationStyle": "custom"
       }
@@ -70,13 +70,13 @@
       }
     },
     {
-      "path": "pages/mine/certification",
+      "path": "pages/mine/Certification",
       "style": {
         "navigationStyle": "custom"
       }
     },
     {
-      "path": "pages/mine/exception",
+      "path": "pages/mine/Exception",
       "style": {
         "navigationStyle": "custom",
         "enablePullDownRefresh": true
@@ -90,7 +90,7 @@
       }
     },
     {
-      "path": "pages/appointment/apply",
+      "path": "pages/appointment/Apply",
       "style": {
         "navigationStyle": "custom"
       }

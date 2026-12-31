@@ -9,8 +9,11 @@ import {
   listWaybillEvents,
   listWaybillProofs,
   listWaybills,
+  readWaybillPage,
+  type WaybillCursor,
+  type WaybillQuery,
   type WaybillStatusGroup,
-} from "@/api/waybill";
+} from "@/api/operations/waybill";
 import type {
   Waybill,
   WaybillEvent,
@@ -51,6 +54,11 @@ export const useWaybillStore = defineStore("waybill", () => {
   async function loadList(group: WaybillStatusGroup) {
     await ensureSession();
     return auth.withFreshAccess((token) => listWaybills(token, { group }));
+  }
+
+  async function loadPage(query: WaybillQuery, cursor: WaybillCursor | null, limit: number) {
+    await ensureSession();
+    return auth.withFreshAccess(token => readWaybillPage(token, query, cursor, limit));
   }
 
   async function loadHomeTask() {
@@ -107,7 +115,7 @@ export const useWaybillStore = defineStore("waybill", () => {
   }
 
   return {
-    current, events, proofs, actionLoading, loadList, loadHomeTask, loadWaybill, loadDetail,
+    current, events, proofs, actionLoading, loadList, loadPage, loadHomeTask, loadWaybill, loadDetail,
     acceptCurrent: () => updateCurrent(acceptAssignedWaybill),
     cancelCurrent: (reason: string) => updateCurrent((token, id) => cancelAssignedWaybill(token, id, reason)),
   };

@@ -12,3 +12,4 @@
 - Expected MCP URL: `https://mcp.supabase.com/mcp?project_ref=ckbftoopuyophiebamwy&features=database,debugging,development,docs`.
 - Prefer Supabase MCP `search_docs`, `execute_sql`, and `get_advisors` for database work. Verify every DDL/DML change with a read query.
 - If Supabase MCP tools are unavailable, check `https://mcp.supabase.com/mcp` reachability. A `401` means the hosted MCP server is reachable; authenticate with Supabase OAuth and reload or start a new Codex task. Use the Supabase CLI only as a fallback.
+- Android 和鸿蒙只用 uni-app x Vapor。分别运行 `pnpm build:android` 和 `pnpm build:harmony` 导出原生资源，构建失败时直接报错，不回退到 H5 或 Capacitor。

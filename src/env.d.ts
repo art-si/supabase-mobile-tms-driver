@@ -10,7 +10,7 @@ declare module '*.vue' {
 declare module '*.scss'
 
 interface Window {
-  AMap?: import('./utils/amap').DriverAmap
+  AMap?: import('./utils/map/amap').DriverAmap
 }
 
 interface ImportMetaEnv {

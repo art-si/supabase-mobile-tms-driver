@@ -111,3 +111,9 @@ pnpm build:mp-weixin
 - [`art-supabase-tms`](https://gitee.com/wangyanghub/art-supabase-tms)：运输管理、调度、监控与签收管理端。
 - [`art-supabase-pro`](https://gitee.com/wangyanghub/art-supabase-pro)：统一认证、租户、权限、审批与平台能力。
 - [`art-supabase-doc`](https://gitee.com/wangyanghub/art-supabase-doc)：完整使用、开发、部署与运维文档。
+
+## Android 与鸿蒙原生构建
+
+Android 和鸿蒙只使用 uni-app x Vapor。配置 `HBUILDERX_ROOT` 后，运行 `pnpm build:android` 或 `pnpm build:harmony` 导出对应平台的原生资源。`pnpm build:native:android` 和 `pnpm build:native:harmony` 是同一组命令的别名。
+
+核对本次导出的 `dist/uni-app-x/app-android-last-build.json` 或 `dist/uni-app-x/app-harmony-last-build.json`，确认 `compiler.mode` 为 `Vapor`。安装前还需用对应平台的 SDK 装配宿主并签名。

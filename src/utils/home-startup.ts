@@ -1,4 +1,4 @@
-import { getDriverProfile } from '@/api/profile'
+import { getDriverProfile } from '@/api/fleet/profile'
 import type { Waybill } from '@/api/types'
 import { useAuthStore } from '@/stores/auth'
 import { useProfileStore } from '@/stores/profile'

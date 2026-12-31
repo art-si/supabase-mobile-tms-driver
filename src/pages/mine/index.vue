@@ -3,10 +3,13 @@ import { useSceneMotion } from '@mobile-core/native-motion'
 import MobileWorkspace from '@mobile-core/components/MobileWorkspace.vue'
 import { computed, onMounted, ref } from 'vue'
 import { onPageShow } from '@dcloudio/uni-app'
-import TmsVehicleSummary from '@/components/business/TmsVehicleSummary.vue'
+// #ifdef H5
+import { onHide, onShow } from '@dcloudio/uni-app'
+// #endif
+import TmsVehicleSummary from '@/components/business/vehicle/TmsVehicleSummary/index.vue'
 import { useDriverProfile } from '@/composables/useDriverProfile'
-import { usePullDownRefresh } from '@mobile-core/pull-down-refresh'
-import TmsBottomNav from '@/components/business/TmsBottomNav.vue'
+import { runNativePull, usePullDownRefresh } from '@mobile-core/pull-down-refresh'
+import TmsBottomNav from '@/components/business/layout/TmsBottomNav/index.vue'
 import MobileIcon from '@mobile-core/components/MobileIcon.vue'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
 import MobileBottomSheet from '@mobile-core/components/MobileBottomSheet.vue'
@@ -16,21 +19,28 @@ import { isWechatPhoneLoginEnabled } from '@mobile-core/wechat-phone-login'
 import MobileSectionHeading from '@mobile-core/components/MobileSectionHeading.vue'
 import MobileSignOutDialog from '@mobile-core/components/MobileSignOutDialog.vue'
 import MobileConfirmDialog from '@mobile-core/components/MobileConfirmDialog.vue'
-import MobileTopBar from '@mobile-core/components/MobileTopBar.vue'
+import DriverRootHeader from '@/components/business/layout/DriverRootHeader/index.vue'
+import DriverRootMenu from '@/components/business/layout/DriverRootMenu/index.vue'
 import type { MobileIconName } from '@mobile-core/icons'
 import MobileMetricGrid from '@mobile-core/components/MobileMetricGrid.vue'
-import TmsPageSkeleton from '@mobile-core/components/TmsPageSkeleton.vue'
+import MobilePageSkeleton from '@mobile-core/components/MobilePageSkeleton.vue'
 import { useAuthStore } from '@/stores/auth'
 import { maskIdCard, maskPhone } from '@/utils/format'
 import { usePageTheme } from '@/composables/usePageTheme'
 import { themePreset } from '@mobile-core/theme'
-// #ifdef APP-HARMONY
-import TmsDriverPrivacy from '@/components/business/TmsDriverPrivacy.vue'
+// #ifdef APP-HARMONY || H5
+import TmsDriverPrivacy from '@/components/business/layout/TmsDriverPrivacy/index.vue'
 const privacyVisible = ref(false)
 // #endif
 
 defineOptions({ options: { styleIsolation: 'apply-shared' } })
 const props = defineProps<{ embedded?: boolean }>()
+const emit = defineEmits<{ rootMenu: [] }>()
+const actionsOpen = ref(false)
+function openMenu() {
+  if (props.embedded) emit('rootMenu')
+  else actionsOpen.value = true
+}
 const { theme, themeName, screenClass } = usePageTheme()
 const selectedTheme = computed(() => themePreset(theme.preset))
 const auth = useAuthStore()
@@ -60,16 +70,16 @@ const serviceGroups: readonly { title: string; icon: MobileIconName; services: r
   {
     title: '运输服务', icon: 'vehicle',
     services: [
-      { label: '异常报备', icon: 'warning', open: () => openPage('/pages/mine/exception') },
+      { label: '异常报备', icon: 'warning', open: () => openPage('/pages/mine/Exception') },
       { label: '在途费用', icon: 'expense', open: () => openService('expense') },
       { label: '过磅记录', icon: 'clipboard', open: () => openService('weighbridge') },
-      { label: '电子回单', icon: 'receipt', open: openCompletedWaybills },
+      { label: '电子回单', icon: 'receipt', open: () => openService('receipt') },
     ],
   },
   {
     title: '司机服务', icon: 'user',
     services: [
-      { label: '司机认证', icon: 'shield-check', open: () => openPage('/pages/mine/certification') },
+      { label: '司机认证', icon: 'shield-check', open: () => openPage('/pages/mine/Certification') },
       { label: '联系车队', icon: 'phone', open: contactCarrier },
       { label: '使用说明', icon: 'help', open: () => { helpVisible.value = true } },
     ],
@@ -81,6 +91,12 @@ const displayName = computed(
 )
 
 const dialogOpen = computed(() => helpVisible.value || logoutConfirmVisible.value || contactNoticeVisible.value)
+const pulling = ref(false)
+function pullProfile() {
+  return runNativePull(pulling, () => {
+    if (!syncing.value && !dialogOpen.value) return load()
+  })
+}
 if (props.embedded) {
   onMounted(load)
   onPageShow(load)
@@ -88,14 +104,35 @@ if (props.embedded) {
   usePullDownRefresh(load, () => !syncing.value && !dialogOpen.value)
 }
 
-function openService(service: 'expense' | 'weighbridge') {
+function openService(service: 'expense' | 'weighbridge' | 'receipt') {
   openPage(`/pages/waybill/index?service=${service}`)
 }
 
-function openPage(url: string) { uni.navigateTo({ url }) }
+// #ifdef H5
+let returnScroll: number | undefined
+let restoreFrame = 0
+onShow(() => {
+  if (returnScroll === undefined) return
+  const position = returnScroll
+  returnScroll = undefined
+  // The H5 router resets the body after showing the previous page.
+  restoreFrame = requestAnimationFrame(() => {
+    restoreFrame = requestAnimationFrame(() => { document.body.scrollTop = position })
+  })
+})
+onHide(() => cancelAnimationFrame(restoreFrame))
+// #endif
 
-function openCompletedWaybills() {
-  uni.reLaunch({ url: '/pages/waybill/index?group=completed' })
+function openPage(url: string) {
+  // #ifdef H5
+  returnScroll = document.body.scrollTop
+  // #endif
+  uni.navigateTo({
+    url,
+    // #ifdef H5
+    fail() { returnScroll = undefined }
+    // #endif
+  })
 }
 
 function contactCarrier() {
@@ -108,7 +145,7 @@ function contactCarrier() {
 }
 
 function openSettings() {
-  uni.navigateTo({ url: '/pages/settings/index' })
+  openPage('/pages/settings/index')
 }
 
 async function confirmLogout() {
@@ -122,11 +159,11 @@ const sceneMotion = useSceneMotion(() => 'mine')
   <wd-config-provider :theme="themeName">
     <MobileWorkspace :workbench-preset="theme.preset" :container-class="['mobile-compact', 'page driver-page mobile-page mobile-business-account', screenClass]"
       :scroll-body-id="embedded ? 'driver-account' : undefined" :refreshable="embedded"
-      :refreshing="syncing && !showSkeleton" :refresh-disabled="dialogOpen" @refresh="load">
-      <MobileTopBar title="我的" capsule="always" />
+      :refreshing="pulling" :refresh-disabled="dialogOpen" @refresh="pullProfile">
+      <DriverRootHeader tab="mine" title="我的" @menu="openMenu" />
 
       <view :style="sceneMotion" class="mobile-tab-body driver-content driver-content--tabbed" role="main">
-        <TmsPageSkeleton
+        <MobilePageSkeleton
           v-if="showSkeleton"
           label="正在同步司机档案…"
           :error="loadError"
@@ -185,11 +222,14 @@ const sceneMotion = useSceneMotion(() => 'mine')
             </template>
             <template #settings>
               <MobileWechatPhoneBinding v-if="isWechatPhoneLoginEnabled && auth.isLoggedIn" :key="auth.user?.id" :bind-phone="auth.bindWechatPhone" />
-              <!-- #ifdef APP-HARMONY -->
-              <MobileAction class="mobile-row" @click="privacyVisible = true">
-                <view class="mobile-row__icon" aria-hidden="true"><MobileIcon name="document" size="17px" /></view>
+              <!-- #ifdef APP-HARMONY || H5 -->
+              <MobileAction class="mobile-row mobile-business-account__row" @click="privacyVisible = true">
+                <!-- #ifdef APP && VUE3-VAPOR -->
+                <view class="mobile-row__divider" aria-hidden="true" />
+                <!-- #endif -->
+                <view class="mobile-row__icon" aria-hidden="true"><MobileIcon name="document" size="17px" tone="accent" /></view>
                 <view class="mobile-row__body"><text class="mobile-row__label">隐私政策</text></view>
-                <MobileIcon class="mobile-row__chevron" name="chevron" size="14px" aria-hidden="true" />
+                <MobileIcon class="mobile-row__chevron" name="chevron" size="14px" tone="muted" aria-hidden="true" />
               </MobileAction>
               <!-- #endif -->
             </template>
@@ -199,11 +239,12 @@ const sceneMotion = useSceneMotion(() => 'mine')
 
       <template #overlay>
         <TmsBottomNav v-if="!embedded" active="mine" />
-        <!-- #ifdef APP-HARMONY -->
+        <DriverRootMenu v-if="!embedded" v-model="actionsOpen" tab="mine" native-hosted />
+        <!-- #ifdef APP-HARMONY || H5 -->
         <TmsDriverPrivacy v-model="privacyVisible" />
         <!-- #endif -->
 
-        <MobileBottomSheet v-model="helpVisible" resizable title="使用说明" close-label="关闭使用说明" :z-index="60" material="glass">
+        <MobileBottomSheet v-model="helpVisible" resizable content-insets title="使用说明" close-label="关闭使用说明" :z-index="60" material="glass">
           <view class="mine-help__panel">
             <view class="mine-help__steps">
               <view class="mine-help__step"><text class="mine-help__number">1</text><text class="mine-help__copy">在运单列表核对站点与货物信息，接受任务。</text></view>
@@ -282,8 +323,14 @@ const sceneMotion = useSceneMotion(() => 'mine')
 
 /* #ifdef APP && VUE3-VAPOR */
 .mobile-row__value.mine-document-number { flex-basis: 56%; }
-.mine-help__copy { flex: 1; }
-.mine-help__step { margin-bottom: 12px; }
+.mine-help__number { margin-right: 8px; font-size: var(--mobile-type-body, 16px); }
+.mine-help__copy {
+  flex: 1;
+  color: var(--mobile-workspace-muted, #566174);
+  font-size: var(--mobile-type-body, 16px);
+  line-height: 1.5;
+}
+.mine-help__step { margin-bottom: 18px; }
 .mine-modal-action.mobile-action { align-items: center; justify-content: center; }
 /* #endif */
 </style>

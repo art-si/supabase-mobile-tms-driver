@@ -1,0 +1,672 @@
+<script setup lang="ts">
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import MobileAction from '@mobile-core/components/MobileAction.vue'
+import type { Waybill } from '@/api/types'
+import { hasMapService, requestDrivingPath } from '@/api/map'
+import { calculateDistanceMeters } from '@/utils/map/location'
+import { getWaybillRoutePoints } from '@/utils/map/route'
+// #ifdef H5
+import { loadAmap, type DriverAmap, type DrivingResult, type DrivingService, type RoadPoint, type RouteMap } from '@/utils/map/amap'
+import { ensureAmapPlugin } from '@mobile-core/amap-js'
+// #endif
+import { useThemeStore } from '@/stores/theme'
+import MobileIcon from '@mobile-core/components/MobileIcon.vue'
+
+defineOptions({ options: { styleIsolation: 'shared' } })
+
+interface RoutePoint {
+  longitude: number
+  latitude: number
+}
+
+const props = withDefaults(
+  defineProps<{
+    waybill?: Waybill | null
+    embedded?: boolean
+    routeMode?: 'driving' | 'nodes'
+    pointsOverride?: RoutePoint[]
+  }>(),
+  {
+    embedded: false,
+    routeMode: 'driving',
+    pointsOverride: () => []
+  }
+)
+
+const emit = defineEmits<{
+  back: []
+}>()
+const theme = useThemeStore()
+// Map SDK callouts need literal colors. Use a dark endpoint fill for the white 12px label.
+const destinationFill = '#92400e'
+
+const amapMapId = `route-amap-${Math.random().toString(36).slice(2)}`
+const routeReady = ref(false)
+const routeError = ref('')
+const routeRetryable = ref(true)
+const routeNotice = ref('')
+const nativeRoadPath = ref<RoutePoint[]>([])
+let nativeMapUnavailable = false
+// #ifndef H5
+nativeMapUnavailable = !hasMapService
+// #endif
+// #ifdef H5
+let amap: RouteMap | undefined
+let driving: DrivingService | undefined
+// #endif
+let renderSeq = 0
+
+const points = computed(() =>
+  props.pointsOverride.length ? props.pointsOverride : getWaybillRoutePoints(props.waybill)
+)
+
+const center = computed(() => points.value[0])
+
+const markers = computed(() => {
+  const first = points.value[0]
+  const last = points.value[points.value.length - 1]
+  const source = props.routeMode === 'nodes' ? points.value : [first, last]
+  return source
+    .filter((point): point is RoutePoint => Boolean(point))
+    .map((point, index) => ({
+      id: index + 1,
+      longitude: point.longitude,
+      latitude: point.latitude,
+      width: 24,
+      height: 24,
+      callout: {
+        content:
+          props.routeMode === 'nodes' ? String(index + 1) : index === 0 ? '起' : '终',
+        color: '#ffffff',
+        fontSize: 12,
+        borderRadius: 14,
+        bgColor: index > 0 && index === source.length - 1 ? destinationFill : theme.mapColor,
+        padding: 6,
+        display: 'ALWAYS'
+      }
+    }))
+})
+
+const polyline = computed(() => {
+  if (nativeRoadPath.value.length < 2) return []
+  return [
+    {
+      points: nativeRoadPath.value,
+      color: theme.mapColor,
+      width: 8,
+      dottedLine: false,
+      arrowLine: true,
+      borderColor: '#ffffff',
+      borderWidth: 3
+    }
+  ]
+})
+
+function back() {
+  emit('back')
+}
+
+type RouteCoordinate = [number, number]
+const MIN_DRIVING_SEGMENT_METERS = 30
+
+class RouteConfigurationError extends Error {}
+
+function getDrivingWaypoints(routePoints: RoutePoint[]) {
+  const waypoints: RoutePoint[] = []
+  for (const point of routePoints) {
+    const previous = waypoints[waypoints.length - 1]
+    const distance = previous
+      ? calculateDistanceMeters(previous, point.longitude, point.latitude)
+      : null
+    if (distance === null || distance >= MIN_DRIVING_SEGMENT_METERS) waypoints.push(point)
+  }
+  return waypoints
+}
+
+function withTimeout<T>(task: Promise<T>, message: string, timeout = 6000) {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  return Promise.race([
+    task,
+    new Promise<T>((_, reject) => {
+      timer = setTimeout(() => reject(new Error(message)), timeout)
+    })
+  ]).finally(() => {
+    if (timer) clearTimeout(timer)
+  })
+}
+
+async function requestDrivingPathThroughNodes(routePoints: RoutePoint[]) {
+  const path: RouteCoordinate[] = []
+  for (let index = 0; index < routePoints.length - 1; index += 1) {
+    const start = routePoints[index]
+    const end = routePoints[index + 1]
+    if (!start || !end) continue
+    const segment = await requestDrivingPath(start, end)
+    path.push(...(path.length ? segment.slice(1) : segment))
+  }
+  if (path.length < 2) throw new Error('路线规划结果为空')
+  return path
+}
+
+// #ifdef H5
+
+function extractDrivingPath(result?: DrivingResult) {
+  const steps = result?.routes?.[0]?.steps || []
+  return steps.flatMap(step => step.path || [])
+}
+
+async function waitForMapContainer() {
+  for (let index = 0; index < 30; index += 1) {
+    const container = document.getElementById(amapMapId)
+    const rect = container?.getBoundingClientRect?.()
+    if (container instanceof HTMLDivElement && rect?.width && rect.height) return container
+    await new Promise((resolve) => window.requestAnimationFrame(resolve))
+  }
+  throw new Error('地图容器未就绪')
+}
+
+function createRouteMarker(
+  AMap: DriverAmap,
+  point: RoutePoint,
+  label: string,
+  type: 'start' | 'node' | 'end'
+) {
+  const color = type === 'end' ? destinationFill : theme.mapColor
+  return new AMap.Marker({
+    position: [point.longitude, point.latitude],
+    offset: new AMap.Pixel(-15, -15),
+    content: `<div style="width:27px;height:27px;border:2px solid #fff;border-radius:50%;background:${color};color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;box-shadow:0 4px 11px rgba(31,41,55,.18);">${label}</div>`
+  })
+}
+
+function routeMarkers(AMap: DriverAmap, routePoints: RoutePoint[], numberedNodes: boolean) {
+  return routePoints.map((point, index) =>
+    createRouteMarker(
+      AMap,
+      point,
+      numberedNodes ? String(index + 1) : index === 0 ? '起' : '终',
+      index === 0 ? 'start' : index === routePoints.length - 1 ? 'end' : 'node'
+    )
+  )
+}
+
+function drawRouteMarkers(AMap: DriverAmap, routePoints: RoutePoint[], numberedNodes = false) {
+  if (!amap) return
+  amap.clearMap?.()
+  const nodeMarkers = routeMarkers(AMap, routePoints, numberedNodes)
+  amap.add(nodeMarkers)
+  amap.setFitView(nodeMarkers, false, [54, 34, 42, 34], 10)
+}
+
+function drawDrivingPath(
+  AMap: DriverAmap,
+  path: RoadPoint[],
+  routePoints: RoutePoint[],
+  numberedNodes = false
+) {
+  if (!amap) return
+  amap.clearMap?.()
+  const shadow = new AMap.Polyline({
+    path,
+    strokeColor: '#ffffff',
+    strokeWeight: 14,
+    strokeOpacity: 0.95,
+    lineJoin: 'round',
+    lineCap: 'round',
+    zIndex: 10
+  })
+  const routeLine = new AMap.Polyline({
+    path,
+    strokeColor: theme.mapColor,
+    strokeWeight: 9,
+    strokeOpacity: 0.95,
+    lineJoin: 'round',
+    lineCap: 'round',
+    showDir: true,
+    zIndex: 11
+  })
+  const nodeMarkers = routeMarkers(AMap, routePoints, numberedNodes)
+  amap.add([shadow, routeLine, ...nodeMarkers])
+  amap.setFitView([routeLine, ...nodeMarkers], false, [54, 34, 42, 34], 10)
+  const renderedMap = amap
+  setTimeout(() => {
+    if (amap !== renderedMap || amap.getZoom() >= 6) return
+    amap.setZoom(6)
+  }, 0)
+}
+
+function searchDrivingPath(AMap: DriverAmap, start: RoutePoint, end: RoutePoint) {
+  driving?.clear?.()
+  if (!AMap.Driving) throw new Error('地图驾车插件不可用')
+  const service = new AMap.Driving({
+    policy: AMap.DrivingPolicy.LEAST_TIME,
+    showTraffic: false
+  })
+  driving = service
+  return new Promise<RoadPoint[]>((resolve, reject) => {
+    service.search(
+      [start.longitude, start.latitude],
+      [end.longitude, end.latitude],
+      (status, result) => {
+        const path = extractDrivingPath(result)
+        if (status === 'complete' && path.length >= 2) {
+          resolve(path)
+          return
+        }
+        reject(new Error(result?.info || '路线规划失败'))
+      }
+    )
+  })
+}
+
+async function searchDrivingPathWithFallback(
+  AMap: DriverAmap,
+  start: RoutePoint,
+  end: RoutePoint,
+  timeout: number
+) {
+  try {
+    return await withTimeout(searchDrivingPath(AMap, start, end), '驾车路线规划超时', timeout)
+  } catch (error) {
+    if (!hasMapService) throw error
+    return requestDrivingPath(start, end)
+  }
+}
+
+function planDrivingSegment(
+  AMap: DriverAmap,
+  start: RoutePoint,
+  end: RoutePoint,
+  hasDriving: boolean
+) {
+  if (hasDriving) return searchDrivingPathWithFallback(AMap, start, end, 6000)
+  if (hasMapService) return requestDrivingPath(start, end)
+  return Promise.reject(new Error('地图驾车插件不可用'))
+}
+
+async function planDrivingPathThroughNodes(
+  AMap: DriverAmap,
+  routePoints: RoutePoint[],
+  hasDriving: boolean
+) {
+  const path: RoadPoint[] = []
+  for (let index = 0; index < routePoints.length - 1; index += 1) {
+    const start = routePoints[index]
+    const end = routePoints[index + 1]
+    if (!start || !end) continue
+    const segment = await planDrivingSegment(AMap, start, end, hasDriving)
+    path.push(...(path.length ? segment.slice(1) : segment))
+  }
+  if (path.length < 2) throw new Error('路线规划结果为空')
+  return path
+}
+
+async function renderDrivingRoute() {
+  const seq = (renderSeq += 1)
+  await nextTick()
+  if (seq !== renderSeq) return
+  if (points.value.length < 2) {
+    driving?.clear()
+    amap?.destroy()
+    driving = undefined
+    amap = undefined
+    return
+  }
+  routeReady.value = false
+  routeError.value = ''
+  routeRetryable.value = true
+  routeNotice.value = ''
+
+  try {
+    const container = await waitForMapContainer()
+    if (!window.AMap && !import.meta.env.VITE_AMAP_KEY) throw new RouteConfigurationError('地图 JS API 密钥未配置')
+    const AMap = await withTimeout(loadAmap(), '高德地图加载超时')
+    if (seq !== renderSeq) return
+    amap?.destroy?.()
+
+    const start = points.value[0]
+    const end = points.value[points.value.length - 1]
+    if (!start || !end) return
+
+    amap = new AMap.Map(container, {
+      zoom: 8,
+      center: [start.longitude, start.latitude],
+      resizeEnable: true,
+      dragEnable: true,
+      zoomEnable: true,
+      scrollWheel: true,
+      doubleClickZoom: true,
+      viewMode: '2D',
+      features: ['bg', 'road', 'point'],
+      mapStyle: 'amap://styles/normal'
+    })
+    amap.setStatus?.({
+      dragEnable: true,
+      zoomEnable: true,
+      scrollWheel: true,
+      doubleClickZoom: true
+    })
+
+    const hasDriving = await ensureAmapPlugin(AMap, 'Driving', 2500).catch(() => false)
+    if (seq !== renderSeq) return
+    const routePoints = props.routeMode === 'nodes' ? points.value : [start, end]
+    drawRouteMarkers(AMap, routePoints, props.routeMode === 'nodes')
+    const waypoints = getDrivingWaypoints(routePoints)
+    if (waypoints.length < 2) {
+      routeNotice.value = '业务节点位于同一地点，无需规划车行路线'
+      routeReady.value = true
+      return
+    }
+    const path =
+      props.routeMode === 'nodes'
+        ? await withTimeout(
+            planDrivingPathThroughNodes(AMap, waypoints, hasDriving),
+            '途经点车行路线规划超时',
+            15000
+          )
+        : await planDrivingSegment(AMap, start, end, hasDriving)
+    if (seq !== renderSeq) return
+    drawDrivingPath(AMap, path, routePoints, props.routeMode === 'nodes')
+    routeReady.value = true
+  } catch (error) {
+    if (seq !== renderSeq) return
+    console.warn('render driving route failed')
+    routeRetryable.value = !(error instanceof RouteConfigurationError)
+    routeError.value = routeRetryable.value
+      ? '车行路线暂时无法规划，请稍后重试'
+      : '地图路线服务未配置，请联系管理员'
+  }
+}
+// #endif
+
+// #ifndef H5
+async function renderNativeDrivingRoute() {
+  const seq = (renderSeq += 1)
+  routeReady.value = false
+  routeError.value = ''
+  routeRetryable.value = true
+  routeNotice.value = ''
+  nativeRoadPath.value = []
+  if (points.value.length < 2) return
+  if (nativeMapUnavailable) return
+  try {
+    const routePoints =
+      props.routeMode === 'nodes'
+        ? points.value
+        : [points.value[0], points.value[points.value.length - 1]].filter(
+            (point): point is RoutePoint => Boolean(point)
+          )
+    const waypoints = getDrivingWaypoints(routePoints)
+    if (waypoints.length < 2) {
+      routeNotice.value = '业务节点位于同一地点，无需规划车行路线'
+      routeReady.value = true
+      return
+    }
+    const path = await withTimeout(
+      requestDrivingPathThroughNodes(waypoints),
+      '车行路线规划超时',
+      15000
+    )
+    if (seq !== renderSeq) return
+    nativeRoadPath.value = path.map(([longitude, latitude]) => ({ longitude, latitude }))
+    routeReady.value = true
+  } catch (error) {
+    if (seq !== renderSeq) return
+    console.warn('render native driving route failed')
+    routeRetryable.value = !(error instanceof RouteConfigurationError)
+    routeError.value = routeRetryable.value
+      ? '车行路线暂时无法规划，请稍后重试'
+      : '地图路线服务未配置，请联系管理员'
+  }
+}
+// #endif
+
+function retryRoute() {
+  // #ifdef H5
+  void renderDrivingRoute()
+  // #endif
+  // #ifndef H5
+  void renderNativeDrivingRoute()
+  // #endif
+}
+
+onMounted(retryRoute)
+
+watch(points, () => {
+  // #ifdef H5
+  routeReady.value = false
+  routeError.value = ''
+  routeRetryable.value = true
+  routeNotice.value = ''
+  // #endif
+  retryRoute()
+})
+
+onBeforeUnmount(() => {
+  renderSeq += 1
+  // #ifdef H5
+  driving?.clear?.()
+  driving = undefined
+  amap?.destroy?.()
+  amap = undefined
+  // #endif
+})
+</script>
+
+<template>
+  <view
+    class="route-map"
+    :class="{
+      'route-map--empty': points.length < 2,
+      'route-map--embedded': embedded
+    }"
+  >
+    <MobileAction v-if="!embedded" class="route-map__back" variant="icon" glass-material="clear" aria-label="返回" @click="back">
+      <MobileIcon name="back" size="38rpx" />
+    </MobileAction>
+
+    <!-- #ifdef H5 -->
+    <div
+      :id="amapMapId"
+      class="route-map__canvas route-map__amap"
+    />
+    <!-- #endif -->
+
+    <!-- #ifndef H5 -->
+    <map
+      v-if="!nativeMapUnavailable && center && points.length >= 2"
+      class="route-map__canvas"
+      :latitude="center.latitude"
+      :longitude="center.longitude"
+      :markers="markers"
+      :polyline="polyline"
+      :scale="8"
+      enable-scroll
+      enable-zoom
+      enable-rotate
+      show-location
+    />
+    <view v-else-if="points.length >= 2" class="route-map__empty" role="status">
+      <view class="route-map__empty-icon mobile-icon-box">
+        <MobileIcon name="location" size="34rpx" />
+      </view>
+      <text class="route-map__empty-title">路线地图暂不可用</text>
+      <text class="route-map__empty-hint">地图服务尚未配置，可在下方查看业务定位节点</text>
+    </view>
+    <!-- #endif -->
+
+    <view
+      v-if="points.length >= 2 && !nativeMapUnavailable && (!routeReady || routeNotice)"
+      class="route-map__planning"
+      :class="{ 'route-map__planning--error': routeError }"
+      role="status"
+    >
+      <text class="route-map__planning-label">{{ routeNotice || routeError || '正在规划车行路线…' }}</text>
+      <MobileAction v-if="routeError && routeRetryable" class="route-map__retry" variant="link" @click="retryRoute">
+        重试
+      </MobileAction>
+    </view>
+
+    <view v-if="points.length < 2" class="route-map__empty">
+      <view class="route-map__empty-icon mobile-icon-box">
+        <MobileIcon name="location" size="34rpx" />
+      </view>
+      <text class="route-map__empty-title">路线待补充</text>
+      <text class="route-map__empty-hint">暂无可用经纬度，可继续查看站点地址</text>
+    </view>
+  </view>
+</template>
+
+<style scoped lang="scss">
+@use '@mobile-core/styles/native-layout.scss' as native-layout;
+
+.route-map {
+  position: relative;
+  height: 520rpx;
+  overflow: hidden;
+  background: var(--tms-surface-soft);
+}
+
+.route-map--empty {
+  height: 360rpx;
+  background:
+    radial-gradient(circle at 78% 20%, rgba(var(--tms-primary-rgb), 0.12), transparent 42%),
+    var(--tms-surface-soft);
+}
+
+.route-map--embedded {
+  height: 440rpx;
+  border-radius: var(--mobile-control-radius);
+}
+
+.route-map__canvas {
+  width: 100%;
+  height: 100%;
+}
+
+.route-map__amap {
+  position: relative;
+}
+
+.route-map__planning {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 2;
+  transform: translate(-50%, -50%);
+  padding: 12rpx 22rpx;
+  border-radius: 999rpx;
+  color: var(--mobile-workspace-muted);
+  background: var(--mobile-workspace-surface);
+  font-size: var(--mobile-type-caption);
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  @include native-layout.gap(12rpx);
+  box-shadow: 0 8rpx 22rpx rgba(31, 41, 55, 0.08);
+}
+
+.route-map__planning--error {
+
+/* #ifndef APP && VUE3-VAPOR */
+width: max-content;
+/* #endif */
+
+/* #ifdef APP && VUE3-VAPOR */
+align-self: center;
+/* #endif */
+
+  max-width: calc(100% - 32px);
+  border-radius: var(--mobile-control-radius);
+  color: var(--tms-orange-strong);
+  background: var(--tms-orange-soft);
+  text-align: center;
+  white-space: normal;
+}
+
+.route-map__planning-label {
+  min-width: 0;
+}
+
+.route-map__retry {
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+}
+
+:deep(.route-map-amap-marker) {
+  width: 54rpx;
+  height: 54rpx;
+  border: 4rpx solid #fff;
+  border-radius: 50%;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--mobile-type-caption);
+  font-weight: 700;
+  box-shadow: 0 8rpx 22rpx rgba(31, 41, 55, 0.18);
+}
+
+:deep(.route-map-amap-marker--start) {
+  background: #20c7a7;
+}
+
+:deep(.route-map-amap-marker--end) {
+  background: #ff944d;
+}
+
+.route-map__back.mobile-action {
+  position: absolute;
+  left: 28rpx;
+  top: max(calc(34rpx + var(--mobile-safe-top, 0px)), var(--mobile-capsule-top, 0px));
+  z-index: 3;
+  border-radius: 50%;
+  color: var(--mobile-workspace-ink);
+  background: var(--mobile-workspace-surface);
+  box-shadow: 0 8rpx 24rpx rgba(31, 41, 55, 0.12);
+}
+
+/* #ifdef H5 */
+/* The button remains above the map when the shared lens positions its canvas. */
+.route-map__back.mobile-action[data-glass-host] { position: absolute !important; }
+.route-map__back.mobile-action[data-glass-paint] { box-shadow: none; }
+/* #endif */
+
+.route-map__empty {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 2;
+  width: 430rpx;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  @include native-layout.gap(8rpx);
+  color: var(--mobile-workspace-muted);
+  text-align: center;
+}
+
+.route-map__empty-icon {
+  width: 68rpx;
+  height: 68rpx;
+  margin-bottom: 4rpx;
+  border: 1rpx solid rgba(var(--tms-primary-rgb), 0.14);
+  border-radius: var(--mobile-control-radius);
+  color: var(--tms-primary);
+  background: var(--mobile-workspace-surface);
+  box-shadow: 0 10rpx 26rpx rgba(var(--tms-primary-rgb), 0.1);
+}
+
+.route-map__empty-title {
+  color: var(--mobile-workspace-ink);
+  font-size: var(--mobile-type-name);
+  font-weight: 700;
+}
+
+.route-map__empty-hint {
+  font-size: var(--mobile-type-caption);
+  line-height: 1.45;
+}
+</style>

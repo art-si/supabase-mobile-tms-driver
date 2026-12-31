@@ -1,4 +1,11 @@
 {
+  "nativeTypography": "tms-sc",
+  "androidDebug": {
+    "bundle": "com.artsi.tms.driver.debug",
+    "icon": "src/static/brand/driver-mark.png",
+    "authScheme": "com.artsi.tms.driver",
+    "location": true
+  },
   "harmonySystemText": true,
   "harmonyServices": true,
   "nativeGlass": true,
@@ -10,9 +17,9 @@
     "app-harmony"
   ],
   "harmonyLocation": true,
-  "nativeLinks": ["app-harmony"],
+  "nativeLinks": ["app-android", "app-harmony"],
   "manifest": {
-    "name": "TMS 司机端",
+    "name": "TMS司机端",
     "uni-app-x": {
       "vapor": true
     },

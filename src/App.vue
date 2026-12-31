@@ -18,6 +18,8 @@ const appearanceAuth = useAuthStore()
 useBusinessAppearance(() => appearanceAuth.session, SUPABASE_URL, SUPABASE_KEY)
 // #ifdef H5
 import { useAndroidWindowTheme } from '@mobile-core/android-window'
+import { isAndroidApp } from '@mobile-core/platform'
+if (isAndroidApp() && window.self === window.top) document.documentElement.classList.add('driver-android')
 useAndroidWindowTheme()
 // #endif
 </script>
@@ -31,8 +33,13 @@ useAndroidWindowTheme()
 @use '@mobile-core/styles/control-reset.scss';
 @use '@mobile-core/styles/form.scss' as form;
 
+/* #ifdef MP-WEIXIN */
+@include mobile.apply('tms', $embed-body-font: false);
+/* #endif */
+/* #ifndef MP-WEIXIN */
 @include mobile.apply('tms');
-@include workspace.apply('driver');
+/* #endif */
+@include workspace.apply('driver', $glass-error-panels: true);
 @include grouped-list.styles();
 
 page {
@@ -66,12 +73,24 @@ page {
 }
 
 /* #ifdef H5 */
+/* Only body should scroll. Clipping keeps a card shadow from creating an
+   extra vertical scroll port inside uni-page-body and consuming the first swipe. */
+uni-page-body {
+  overflow-x: clip;
+}
+
 html,
 body {
   min-width: 320px;
   margin: 0;
   overflow-x: hidden;
   background: var(--tms-bg);
+}
+
+/* This shell scrolls body. Keep it as the drawer's scroll-lock target
+   so the content behind the sheet stays at the same offset. */
+html body:has(.glass-sheet) {
+  overflow: hidden auto;
 }
 
 @media (pointer: fine) {
@@ -126,4 +145,49 @@ uni-scroll-view .uni-scroll-view {
 @if meta.mixin-exists('glass-panels', 'workspace') {
   @include workspace.glass-panels('driver', '.mobile-card-surface');
 }
+
+/* #ifdef APP-HARMONY && VUE3-VAPOR */
+/* Native text does not inherit tracking or weight from the page and heading views. */
+.driver-page { --mobile-empty-description-spacing: 0.15px; }
+.section-title {
+  --mobile-section-description-weight: 700;
+  --mobile-section-description-spacing: -0.16px;
+}
+/* The compact shell uses 12px. Driver operation cards on H5 keep a 16px
+   inset plus the transparent 1px edge, including the glass variant. */
+.driver-card {
+  padding: 16px;
+  border-width: 1px;
+  border-color: transparent;
+}
+/* MobileWorkspace supplies concrete heading, label and picker sizes on Vapor. */
+.driver-operation-form {
+  --mobile-heading-weight: 650;
+  --mobile-field-label-line-height: 1.43;
+  --mobile-field-label-weight: 500;
+  --mobile-auth-field-inner-gap: 8px;
+  --mobile-field-inset: 19px;
+  --mobile-picker-inner-height: 46px;
+}
+.driver-operation-heading { margin-bottom: 12px; }
+.driver-evidence-heading { --mobile-section-heading-gap: 0px; margin-bottom: 12px; }
+.driver-evidence-title { margin-bottom: 0; }
+.driver-evidence-copy { margin-bottom: 12px; }
+/* Keep the same text and divider origins as a 12px web inset plus the
+   compact card edge. The absolute divider leaves the row height intact. */
+.driver-document-row,
+.driver-service-option {
+  --mobile-row-inset: 13px;
+  position: relative;
+  padding-left: 13px;
+  padding-right: 13px;
+  border-top-width: 0;
+}
+.mobile-group-title {
+  margin-left: 10px;
+  color: var(--mobile-workspace-muted);
+  font-size: var(--mobile-type-name, 14px);
+  font-weight: 600;
+}
+/* #endif */
 </style>

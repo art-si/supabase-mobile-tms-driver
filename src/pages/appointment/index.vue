@@ -13,12 +13,12 @@ import MobileLoadError from '@mobile-core/components/MobileLoadError.vue'
 import MobileStatusTag from '@mobile-core/components/MobileStatusTag.vue'
 import MobileTopBar from '@mobile-core/components/MobileTopBar.vue'
 import MobileWorkspace from '@mobile-core/components/MobileWorkspace.vue'
-import TmsPageSkeleton from '@mobile-core/components/TmsPageSkeleton.vue'
-import { appointmentError, getDriverAppointmentContext, type AppointmentKind, type DriverAppointment } from '@/api/appointment'
+import MobilePageSkeleton from '@mobile-core/components/MobilePageSkeleton.vue'
+import { appointmentError, getDriverAppointmentContext, type AppointmentKind, type DriverAppointment } from '@/api/operations/appointment'
 import { usePageTheme } from '@/composables/usePageTheme'
 import { useAuthStore } from '@/stores/auth'
 import { formatDateTime } from '@/utils/format'
-import { appointmentKind, appointmentStates, appointmentTypes, watchAppointmentQuery } from './shared'
+import { appointmentKind, appointmentStates, appointmentTypes, watchAppointmentQuery } from '../../utils/appointment'
 
 const { theme, themeName, screenClass } = usePageTheme()
 const auth = useAuthStore()
@@ -88,7 +88,7 @@ async function load(append = false) {
 
 function openApplication() {
   if (!eligible.value || error.value || loading.value || loadingMore.value) return
-  uni.navigateTo({ url: `/pages/appointment/apply?kind=${kind.value}` })
+  uni.navigateTo({ url: `/pages/appointment/Apply?kind=${kind.value}` })
 }
 </script>
 
@@ -97,11 +97,11 @@ function openApplication() {
     <MobileWorkspace :workbench-preset="theme.preset" :container-class="['mobile-compact', 'page driver-page', screenClass]">
       <MobileTopBar :title="info.title" show-back capsule="always" back-fallback="/pages/mine/index" />
       <view class="driver-content" role="main">
-        <TmsPageSkeleton v-if="!records" label="正在同步预约记录…" :error="error" @retry="load()" />
+        <MobilePageSkeleton v-if="!records" label="正在同步预约记录…" :error="error" @retry="load()" />
         <template v-else>
           <view class="driver-card driver-stack appointment-action">
-            <MobileSectionHeading class="section-title" icon="vehicle" title="车辆入场申请"
-              :description="eligible ? `有 ${eligible} 张运单可预约，入场时间由调度确认。` : info.scope" />
+            <MobileSectionHeading class="section-title driver-operation-heading" icon="vehicle" title="车辆入场申请"
+              :description="eligible ? `有 ${eligible >= 100 ? '100 张及以上' : eligible + ' 张'}运单可预约，入场时间由调度确认。` : info.scope" />
             <MobileAction v-if="eligible" class="tms-primary-action" :disabled="loading || loadingMore || !!error" @click="openApplication">
               <text class="mobile-action__label">申请入场</text>
             </MobileAction>
@@ -110,7 +110,7 @@ function openApplication() {
 
           <view class="driver-stack" :aria-busy="loading || loadingMore">
             <view class="driver-heading appointment-records__heading">
-              <text class="mobile-group-title" role="heading" aria-level="2">入场预约记录</text>
+              <text class="mobile-group-title appointment-records__title" role="heading" aria-level="2">入场预约记录</text>
             </view>
             <MobileLoadError v-if="error" title="预约记录刷新失败" :message="error" @retry="load()" />
             <template v-if="records.length">
@@ -147,6 +147,9 @@ function openApplication() {
 
 .appointment-action__notice { padding-top: 8px; border-top: 1px solid var(--mobile-workspace-line); }
 .appointment-records__heading .mobile-group-title { min-width: 0; margin: 0; overflow-wrap: anywhere; }
+/* #ifdef APP-HARMONY && VUE3-VAPOR */
+.appointment-records__title { min-width: 0; margin: 0; }
+/* #endif */
 .appointment-record { @include native-layout.grid-flow; min-width: 0; @include native-layout.gap(6px); overflow-wrap: anywhere; }
 .appointment-record__no { min-width: 0; color: var(--mobile-workspace-muted); font-size: var(--mobile-type-label); font-weight: 650; }
 .appointment-record__head { flex-wrap: wrap; @include native-layout.gap(6px); }
