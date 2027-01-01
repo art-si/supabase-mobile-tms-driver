@@ -89,7 +89,7 @@ const vehicleFacts = computed(() => [
                     :tone="vehicle.auditStatus === 'approved' ? 'green' : vehicle.auditStatus === 'rejected' ? 'red' : 'gray'" />
                 </view>
                 <view v-for="fact in vehicleFacts" :key="fact.label" class="mobile-row mobile-row--static mobile-row--divided driver-document-row">
-                  <!-- #ifdef APP-HARMONY && VUE3-VAPOR -->
+                  <!-- #ifdef APP && VUE3-VAPOR -->
                   <view class="mobile-row__divider" aria-hidden="true" />
                   <!-- #endif -->
                   <view class="mobile-row__icon"><MobileIcon :name="fact.icon" tone="accent" size="18px" /></view>

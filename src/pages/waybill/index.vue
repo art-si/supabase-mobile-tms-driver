@@ -273,8 +273,8 @@ const sceneMotion = useSceneMotion(() => 'waybill')
 
       <view :style="sceneMotion" class="mobile-tab-body driver-content" :class="{ 'driver-content--tabbed': !service }" role="main">
         <text v-if="service" class="driver-copy waybill-service-note">{{ service === 'receipt' ? '选择签收运单，查看电子回单和签收凭证。' : service === 'weighbridge' ? '选择运单，查看装卸货称重和磅单。' : '选择运单，查看费用和审核状态。' }}</text>
-        <!-- ArkUI clips the search shadow at a stack's last child. Keep the lens in the page's flex column. -->
-        <!-- #ifndef APP-HARMONY -->
+        <!-- Vapor clips the search shadow at a stack's last child. Keep the lens in the page's flex column. -->
+        <!-- #ifndef APP && VUE3-VAPOR -->
         <view class="waybill-filters driver-stack" :class="{ 'waybill-filters--primary': !service }">
         <!-- #endif -->
           <MobileSegmented surface="hybrid" :key="statusFilterKey" single-row class="waybill-status-options"
@@ -287,7 +287,7 @@ const sceneMotion = useSceneMotion(() => 'waybill')
             placeholder="搜索运单号、货物或地点" :debounce="120" liquid separate-clear dismiss-on-submit fit-keyboard
             @keyboard="onSearchKeyboard"
             @search="applySearch" @clear="applySearch('')" />
-        <!-- #ifndef APP-HARMONY -->
+        <!-- #ifndef APP && VUE3-VAPOR -->
         </view>
         <!-- #endif -->
 
@@ -349,13 +349,7 @@ const sceneMotion = useSceneMotion(() => 'waybill')
 .waybill-service-note { margin-bottom: 16px; }
 .waybill-status-options { margin-bottom: 12px; }
 .waybill-count { margin-top: 16px; --mobile-section-heading-gap: 0px; }
-/* #ifndef APP-HARMONY */
-.waybill-filters--primary { margin-top: -8px; }
-.waybill-list-card { margin-top: 10px; }
-/* #endif */
-/* #ifdef APP-HARMONY */
 .waybill-list-card { margin-top: 12px; }
 .waybill-empty { margin-top: 12px; margin-bottom: 0; }
-/* #endif */
 /* #endif */
 </style>

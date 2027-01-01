@@ -13,13 +13,13 @@ const layout = source.slice(source.indexOf('const expenseLayout ='), source.inde
 function mount(platform = 'APP_HARMONY') {
   const insets = ref({ '--mobile-window-width': '359px', '--mobile-type-input': '16px' })
   const glass = ref(true)
-  const flags = { APP_HARMONY: platform === 'APP_HARMONY', VUE3_VAPOR: platform !== 'H5' }
+  const flags = { APP: platform.startsWith('APP_'), [platform]: true, VUE3_VAPOR: platform !== 'H5' }
   const setup = Function('computed', 'insets', 'glass', preprocess(layout, flags, { type: 'js' }) + '\nreturn expenseLayout')
   return { insets: insets.value, glass, styles: setup(computed, insets, glass) }
 }
 
-test('both expense pairs use the rendered card width and keep full-width fields flush after wrapping', () => {
-  const { insets, styles } = mount()
+for (const platform of ['APP_HARMONY', 'APP_ANDROID']) test(platform + ' both expense pairs use the rendered card width and keep full-width fields flush after wrapping', () => {
+  const { insets, styles } = mount(platform)
   assert.equal(source.match(/:style="expenseLayout\?\.row"/g)?.length, 2)
   assert.equal(source.match(/:style="expenseLayout\?\.cell"/g)?.length, 4)
   assert.match(source, /field="expense-invoice"[^>]*:style="expenseLayout\?\.invoice"/)
@@ -57,8 +57,8 @@ test('both expense pairs use the rendered card width and keep full-width fields 
   assert.equal(styles.value.remarkHeight, 132)
 })
 
-test('Harmony uses the grouped web label, picker, note and submit dimensions without adding a keyboard inset', () => {
-  const { sections, remarkHeight, footer, submitLabel } = mount().styles.value
+for (const platform of ['APP_HARMONY', 'APP_ANDROID']) test(platform + ' uses the grouped web label, picker, note and submit dimensions without adding a keyboard inset', () => {
+  const { sections, remarkHeight, footer, submitLabel } = mount(platform).styles.value
   assert.equal(sections.paddingTop, '16px')
   assert.equal(sections['--mobile-field-label-size'], '14px')
   assert.equal(sections['--mobile-field-label-line-height'], '20px')
@@ -87,8 +87,10 @@ test('the three expense cards keep the web gap only between sections on Vapor', 
 })
 
 test('other renderers and glass-off retain the original expense form layout', () => {
-  for (const target of ['H5', 'APP_ANDROID']) assert.equal(mount(target).styles.value, undefined)
-  const { glass, styles } = mount()
-  glass.value = false
-  assert.equal(styles.value, undefined)
+  assert.equal(mount('H5').styles.value, undefined)
+  for (const platform of ['APP_HARMONY', 'APP_ANDROID']) {
+    const { glass, styles } = mount(platform)
+    glass.value = false
+    assert.equal(styles.value, undefined)
+  }
 })

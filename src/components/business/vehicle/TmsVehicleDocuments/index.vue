@@ -73,7 +73,7 @@ async function preview(label: string, keys: string[]) {
         :aria-label="failed === item.label ? '重试预览' + item.label : item.files.length ? '预览' + item.label : item.label + '待上传'"
         :aria-busy="opening === item.label" :disabled="!item.files.length" @click="preview(item.label, item.files)"
       >
-        <!-- #ifdef APP-HARMONY && VUE3-VAPOR -->
+        <!-- #ifdef APP && VUE3-VAPOR -->
         <view v-if="!compact && index > 0" class="mobile-row__divider" aria-hidden="true" />
         <!-- #endif -->
         <view :class="compact ? 'vehicle-document__icon' : 'mobile-row__icon'" aria-hidden="true">
@@ -139,12 +139,10 @@ async function preview(label: string, keys: string[]) {
 /* #ifdef APP && VUE3-VAPOR */
 .vehicle-document__name { color: var(--mobile-workspace-accent); }
 .vehicle-document__name--missing { color: var(--mobile-workspace-muted); }
-/* #ifdef APP-HARMONY */
 /* Vapor adds the vertical insets to the 48px minimum on the action.
    Inset the label instead so a second line can still grow the row. */
 .vehicle-document.mobile-action { padding: 0 8px; }
 .vehicle-document__count { margin-right: 12px; }
 .vehicle-document__body { padding-top: 8px; padding-bottom: 8px; }
-/* #endif */
 /* #endif */
 </style>

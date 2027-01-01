@@ -201,11 +201,11 @@ const panels = useTabPanels(() => tab.value, ['home', 'waybill', 'mine'] as cons
               </MobileAction>
             </TmsRouteCard>
             <template v-else>
-              <!-- #ifdef APP-HARMONY && VUE3-VAPOR -->
+              <!-- #ifdef APP && VUE3-VAPOR -->
               <MobileEmptyState class="driver-card home-task-empty" icon="waybill" title="当前没有运输任务"
                 action-label="查看运单" @action="openWaybillList" />
               <!-- #endif -->
-              <!-- #ifndef APP-HARMONY && VUE3-VAPOR -->
+              <!-- #ifndef APP && VUE3-VAPOR -->
               <MobileEmptyState class="driver-card" icon="waybill" title="当前没有运输任务">
                 <MobileAction variant="link" class="driver-inline" @click="openWaybillList">查看运单</MobileAction>
               </MobileEmptyState>
@@ -227,7 +227,7 @@ const panels = useTabPanels(() => tab.value, ['home', 'waybill', 'mine'] as cons
             <view class="mobile-group">
               <MobileAction v-for="(service, index) in services" :key="service.url" class="mobile-row driver-service-option"
                 :class="{ 'mobile-row--divided': index > 0 }" @click="openService(service.url)">
-                <!-- #ifdef APP-HARMONY && VUE3-VAPOR -->
+                <!-- #ifdef APP && VUE3-VAPOR -->
                 <view v-if="index > 0" class="mobile-row__divider" aria-hidden="true" />
                 <!-- #endif -->
                 <view class="mobile-row__icon" aria-hidden="true"><MobileIcon :name="service.icon" :size="20" tone="accent" /></view>
@@ -257,7 +257,7 @@ const panels = useTabPanels(() => tab.value, ['home', 'waybill', 'mine'] as cons
 /* #ifndef APP */
 .home-tasks { gap: 0; }
 /* #endif */
-/* #ifdef APP-HARMONY && VUE3-VAPOR */
+/* #ifdef APP && VUE3-VAPOR */
 .home-page__content { --mobile-group-section-gap: 12px; }
 /* The group supplies the external gap. The card owns the space before its link. */
 .home-task-empty { margin-bottom: 0; }

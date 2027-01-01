@@ -7,7 +7,7 @@ import { computed, reactive, ref, watch } from "vue";
 // #ifdef APP && VUE3-VAPOR
 import { nextTick } from "vue";
 // #endif
-// #ifdef APP-HARMONY && VUE3-VAPOR
+// #ifdef APP && VUE3-VAPOR
 import { inject } from "vue";
 import { useControlGlass } from "@mobile-core/display-settings";
 import { systemInsetsKey, useSystemInsets } from "@mobile-core/system-insets";
@@ -118,12 +118,12 @@ const discardVisible = ref(false);
 const { adjustPosition, keyboardHeight, bodyScrollTarget, fieldKeyboard } =
   useSheetFieldKeyboard(() => props.modelValue);
 
-// #ifdef APP-HARMONY && VUE3-VAPOR
+// #ifdef APP && VUE3-VAPOR
 const insets = inject(systemInsetsKey, useSystemInsets, true);
 const glass = useControlGlass();
 // #endif
 const expenseLayout = computed(() => {
-  // #ifdef APP-HARMONY && VUE3-VAPOR
+  // #ifdef APP && VUE3-VAPOR
   if (glass.value) {
     const tokens = insets.value;
     const width = Number.parseFloat(tokens["--mobile-window-width"]) || 0;
@@ -714,13 +714,13 @@ async function submit() {
 
       <view class="expense-field mobile-card-surface" :class="{ 'expense-field--glass': !!expenseLayout }">
         <view class="expense-field__heading" :class="{ 'expense-field__evidence-heading': !!expenseLayout }">
-          <!-- #ifdef APP-HARMONY && VUE3-VAPOR -->
+          <!-- #ifdef APP && VUE3-VAPOR -->
           <view class="expense-field__evidence-title" role="heading" aria-level="3" aria-label="费用凭证，必填">
             <text class="expense-field__evidence-label">费用凭证</text>
             <text class="expense-field__required" aria-hidden="true">*</text>
           </view>
           <!-- #endif -->
-          <!-- #ifndef APP-HARMONY && VUE3-VAPOR -->
+          <!-- #ifndef APP && VUE3-VAPOR -->
           <text class="expense-field__title" role="heading" aria-level="3">费用凭证 <text class="required-mark">*</text></text>
           <!-- #endif -->
           <text class="expense-field__help" :class="{ 'expense-field__help--flush': !!expenseLayout }">{{ attachments.length }}/5 张</text>
@@ -865,11 +865,11 @@ async function submit() {
           :disabled="!canSubmit"
           @click="submit"
         >
-          <!-- #ifdef APP-HARMONY && VUE3-VAPOR -->
+          <!-- #ifdef APP && VUE3-VAPOR -->
           <text class="expense-sheet__submit-label" :style="expenseLayout?.submitLabel">
           <!-- #endif -->
           {{ state.uploading ? "正在上传凭证…" : state.submitting ? "正在提交…" : isEditing ? "重新提交" : "提交审批" }}
-          <!-- #ifdef APP-HARMONY && VUE3-VAPOR -->
+          <!-- #ifdef APP && VUE3-VAPOR -->
           </text>
           <!-- #endif -->
         </MobileAction>
@@ -998,8 +998,6 @@ async function submit() {
 .expense-field__help { margin-bottom: 8px; }
 .expense-location__result, .expense-ocr__result { margin-top: 8px; }
 .expense-location__address, .expense-location__coordinates, .expense-location__note { margin-top: 4px; }
-/* #endif */
-/* #ifdef APP-HARMONY && VUE3-VAPOR */
 .expense-field--glass { border-width: 1px; border-color: transparent; }
 .mobile-form-pair__cell, .expense-field__invoice { box-sizing: border-box; }
 .expense-field__help--flush { margin-bottom: 0; }

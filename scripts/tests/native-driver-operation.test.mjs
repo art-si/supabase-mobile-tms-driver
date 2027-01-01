@@ -31,6 +31,7 @@ const appointment = page('pages/appointment/Apply')
 const exception = page('pages/mine/Exception')
 const expense = page('pages/waybill/Expense')
 const harmony = { APP: true, APP_HARMONY: true, VUE3_VAPOR: true }
+const android = { APP: true, APP_ANDROID: true, VUE3_VAPOR: true }
 const web = { H5: true }
 
 function section(source, platform, type = 'css') {
@@ -82,7 +83,7 @@ test('the operation dock follows the web top corners and keeps the native safe i
   const mixin = source.slice(source.indexOf('@mixin operation-pages'), source.indexOf('@mixin shades'))
   const dock = flags => section('<style>' + mixin + '</style>', flags).match(/\.mobile-dock--sticky\s*\{([^}]+)\}/)?.[1]
   assert.match(dock(web), /border-radius:\s*24px 24px 0 0/)
-  for (const [flags, platform] of [[harmony, 'APP_HARMONY'], [{ APP: true, APP_ANDROID: true, VUE3_VAPOR: true }, 'APP_ANDROID']]) {
+  for (const [flags, platform] of [[harmony, 'APP_HARMONY'], [android, 'APP_ANDROID']]) {
     const css = dock(flags)
     assert.match(css, /border-top-left-radius:\s*24px/)
     assert.match(css, /border-top-right-radius:\s*24px/)
@@ -110,14 +111,15 @@ test('the driver H5 drawer can lock the body without replacing its scroll port',
   assert.doesNotMatch(section(app, { MP_WEIXIN: true }), scroller)
 })
 
-test('Harmony lets the waybill search shadow extend into the gap above the results', () => {
+test('Vapor lets the waybill search shadow extend into the gap above the results', () => {
   const list = page('pages/waybill/index')
   const filters = flags => section(list, flags, 'html').split('role="main">')[1].split('<MobileLoadError')[0]
   const native = filters(harmony)
+  assert.equal(filters(android), native)
   assert.doesNotMatch(native, /<\/?view\b/)
   assert.match(native, /<MobileSegmented\b[\s\S]*?\/>\s*<MobileSearch\b[\s\S]*?fit-keyboard/)
   assert.equal(styles(list)('waybill-status-options', 'margin-bottom'), 12)
-  for (const flags of [web, { APP: true, APP_ANDROID: true, VUE3_VAPOR: true }, { MP_WEIXIN: true }]) {
+  for (const flags of [web, { MP_WEIXIN: true }]) {
     assert.match(filters(flags), /<view class="waybill-filters driver-stack"[\s\S]*<MobileSegmented\b[\s\S]*<MobileSearch\b[\s\S]*<\/view>/)
   }
 })
@@ -192,7 +194,7 @@ test('Vapor reserves the heading gap only when the refresh ring precedes the add
 
 function weightGrid(platform = 'APP_HARMONY') {
   const source = cargo.slice(cargo.indexOf('const weightCells ='), cargo.indexOf('const waybillStore ='))
-  const flags = { APP_HARMONY: platform === 'APP_HARMONY', VUE3_VAPOR: platform !== 'H5' }
+  const flags = { APP: platform.startsWith('APP_'), [platform]: true, VUE3_VAPOR: platform !== 'H5' }
   const setup = Function('computed', 'insets', preprocess(source, flags, { type: 'js' }) + '\nreturn weightCells')
   const insets = ref({ '--mobile-type-input': '16px' })
   const cells = setup(computed, insets)
@@ -202,8 +204,8 @@ function weightGrid(platform = 'APP_HARMONY') {
   }
 }
 
-test('gross and tare weights need two minimum widths and exactly one gutter inside the card', () => {
-  const at = weightGrid()
+for (const platform of ['APP_HARMONY', 'APP_ANDROID']) test(platform + ' gross and tare weights need two minimum widths and exactly one gutter inside the card', () => {
+  const at = weightGrid(platform)
   for (const [width, overrides, basis] of [
     [320, {}, '100%'], [349, {}, '100%'], [350, {}, '136px'], [359, {}, '136px'],
     [359, { '--mobile-safe-left': '26px' }, '100%'],
@@ -272,7 +274,7 @@ test('detail actions reserve 8px only when a trip summary follows', () => {
 })
 
 test('H5 keeps its original grid, slot link, text flow and compact card edges', () => {
-  for (const platform of ['H5', 'APP_ANDROID']) assert.equal(weightGrid(platform)(359), undefined)
+  assert.equal(weightGrid('H5')(359), undefined)
   for (const source of [app, card, summary, cargo, execution, detail, appointment, exception, home, expense]) {
     assert.doesNotMatch(section(source, web),
       /--mobile-field-label-weight|--mobile-picker-inner-height|--mobile-route-meta-row-gap|--route-summary-row-gap|\.driver-evidence-title\b|\.home-task-empty\b|\.detail-actions--before-trip\b/)
@@ -284,27 +286,32 @@ test('H5 keeps its original grid, slot link, text flow and compact card edges', 
   assert.match(section(card, web), /\.route-card--compact\s*\{\s*border:\s*0;/)
 })
 
-test('driver service lists separate adjacent Harmony rows without a first-row or compact divider', () => {
+test('driver service lists separate adjacent Vapor rows without a first-row or compact divider', () => {
   const picker = page('components/business/layout/DriverServicePicker/index')
   const documents = page('components/business/vehicle/TmsVehicleDocuments/index')
   const native = section(picker, harmony, 'html')
+  for (const source of [picker, home, documents]) {
+    const dividers = flags => section(source, flags, 'html').match(/<view [^>]*?index > 0[^>]*?mobile-row__divider[^>]*>/g)
+    assert.deepEqual(dividers(android), dividers(harmony))
+  }
   assert.match(native, /v-for="\(row, index\) in items"[^>]*class="mobile-row driver-service-option"/)
   assert.match(native, /<view v-if="index > 0" class="mobile-row__divider" aria-hidden="true"/)
   assert.match(section(home, harmony, 'html'), /class="mobile-row driver-service-option"[\s\S]*?<view v-if="index > 0" class="mobile-row__divider"/)
   assert.match(section(documents, harmony, 'html'), /<view v-if="!compact && index > 0" class="mobile-row__divider"/)
   assert.equal(styles(app)('driver-service-option', '--mobile-row-inset'), 13)
-  for (const flags of [web, { APP: true, APP_ANDROID: true, VUE3_VAPOR: true }]) {
+  for (const flags of [web, { MP_WEIXIN: true }]) {
     assert.doesNotMatch(section(picker, flags, 'html'), /mobile-row__divider/)
     assert.doesNotMatch(section(documents, flags, 'html'), /mobile-row__divider/)
     assert.doesNotMatch(section(app, flags), /\.driver-service-option/)
   }
 })
 
-test('Harmony waybill options inset the text instead of enlarging the action minimum', () => {
+test('Vapor waybill options inset the text instead of enlarging the action minimum', () => {
   const picker = page('components/business/layout/DriverServicePicker/index')
   const css = styles(shared('MobileAction'), picker)
   const row = /\.driver-service-option\.mobile-action\s*\{([^}]+)\}/
   const rule = section(picker, harmony).match(row)?.[1] || ''
+  assert.equal(section(picker, android).match(row)?.[1], rule)
   assert.match(rule, /padding-top:\s*0;/)
   assert.match(rule, /padding-bottom:\s*0;/)
   // This picker renders a plain mobile-group, without the inset minimum
@@ -322,12 +329,12 @@ test('Harmony waybill options inset the text instead of enlarging the action min
   close(Math.max(minimum, label + gap + detail), 63.1)
   close(label + gap + detail * 2, 81.95)
   assert.doesNotMatch(section(picker, harmony), /(?:^|[;{])\s*(?:max-)?height\s*:/m)
-  for (const flags of [web, { APP: true, APP_ANDROID: true, VUE3_VAPOR: true }]) {
+  for (const flags of [web, { MP_WEIXIN: true }]) {
     assert.doesNotMatch(section(picker, flags), /driver-service-option|mobile-row__/)
   }
 })
 
-test('driver appointment descriptions carry web text metrics through Harmony views', () => {
+test('driver appointment descriptions carry web text metrics through Vapor views', () => {
   const heading = shared('MobileSectionHeading')
   const empty = shared('MobileEmptyState')
   const css = styles(app, heading, empty)
@@ -341,8 +348,10 @@ test('driver appointment descriptions carry web text metrics through Harmony vie
   assert.equal(css('driver-page', '--mobile-empty-description-spacing'), .15)
   assert.equal(css('mobile-empty__description', 'letter-spacing'), 'var(--mobile-empty-description-spacing, 0px)')
   assert.equal(css('mobile-empty__description', 'max-width'), 'var(--mobile-empty-description-width, 240px)')
-  for (const flags of [web, { APP: true, APP_ANDROID: true, VUE3_VAPOR: true }]) {
-    for (const source of [app, heading, empty]) {
+  for (const source of [app, heading, empty]) {
+    const metrics = flags => section(source, flags).match(/--mobile-(empty|section)-description-(weight|spacing)[^;]+;/g)
+    assert.deepEqual(metrics(android), metrics(harmony))
+    for (const flags of [web, { MP_WEIXIN: true }]) {
       assert.doesNotMatch(section(source, flags), /--mobile-(empty|section)-description-(weight|spacing)/)
     }
   }

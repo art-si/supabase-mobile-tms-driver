@@ -371,8 +371,6 @@ async function submit() {
 .execution-heading { margin-bottom: 12px; }
 .execution-hint { margin-top: 7px; }
 .execution-photo-copy { margin-top: 8px; margin-bottom: 12px; }
-/* #endif */
-/* #ifdef APP-HARMONY && VUE3-VAPOR */
 .execution-hint { margin-top: 8px; }
 .execution-photo-copy { margin-top: 0; }
 /* #endif */

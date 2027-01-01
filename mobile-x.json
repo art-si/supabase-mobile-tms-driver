@@ -1,4 +1,5 @@
 {
+  "sharedIcons": ["auth-icons"],
   "nativeTypography": "tms-sc",
   "androidDebug": {
     "bundle": "com.artsi.tms.driver.debug",
@@ -17,7 +18,7 @@
     "app-harmony"
   ],
   "harmonyLocation": true,
-  "nativeLinks": ["app-android", "app-harmony"],
+  "nativeLinks": true,
   "manifest": {
     "name": "TMS司机端",
     "uni-app-x": {

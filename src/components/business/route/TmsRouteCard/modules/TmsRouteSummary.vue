@@ -58,10 +58,10 @@ const trip = computed(() => [
 <template>
   <view class="route-summary" :class="`route-summary--${variant}`">
     <view v-if="task" class="route-summary__identity route-summary__identity--top">
-      <!-- #ifdef APP-HARMONY -->
+      <!-- #ifdef APP && VUE3-VAPOR -->
       <MobileIcon name="waybill" :size="19" tone="muted" aria-hidden="true" />
       <!-- #endif -->
-      <!-- #ifndef APP-HARMONY -->
+      <!-- #ifndef APP && VUE3-VAPOR -->
       <MobileIcon name="waybill" :size="19" tone="accent" aria-hidden="true" />
       <!-- #endif -->
       <text class="route-summary__label">{{ heading }}</text>
@@ -232,6 +232,7 @@ const trip = computed(() => [
 }
 .route-summary__stop-label {
   flex: none;
+  line-height: 1.4;
   padding: 1px 3px;
   border-radius: 4px;
   color: var(--tms-primary);
@@ -253,12 +254,9 @@ const trip = computed(() => [
   margin-left: 6px;
 }
 .route-summary__cargo-name { margin-right: 8px; flex-shrink: 1; }
-.route-summary__label { margin: 0 8px; }
 .route-summary__task-route { margin-bottom: 8px; }
 .route-summary__station, .route-summary__time { color: var(--mobile-workspace-muted); }
 .route-summary__time--scheduled { color: var(--mobile-workspace-accent); font-weight: 700; }
-/* #endif */
-/* #ifdef APP-HARMONY && VUE3-VAPOR */
 .route-summary { --mobile-route-meta-row-gap: 0px; }
 .route-summary__identity, .route-summary__number, .route-summary__label, .route-summary__time { line-height: 1.35; }
 .route-summary__number, .route-summary__time { font-size: var(--mobile-type-caption, 12px); }

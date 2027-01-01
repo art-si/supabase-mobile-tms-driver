@@ -236,11 +236,11 @@ async function handleSuccess(costId: string) {
               <text v-if="record.costNo" class="driver-copy expense-record__number" translate="no">单号 {{ record.costNo }}</text>
               <view v-if="record.reviewRemark" class="expense-record__review mobile-inline-pair mobile-inline-pair--start" :class="{ 'expense-record__review--rejected': record.auditStatus === 'rejected' }">
                 <view class="mobile-inline-pair__icon expense-record__review-icon" aria-hidden="true">
-                  <!-- #ifdef APP-HARMONY && VUE3-VAPOR -->
+                  <!-- #ifdef APP && VUE3-VAPOR -->
                   <MobileIcon v-if="record.auditStatus === 'rejected'" name="warning" size="16px" tone="danger" />
                   <MobileIcon v-else name="info" size="16px" />
                   <!-- #endif -->
-                  <!-- #ifndef APP-HARMONY && VUE3-VAPOR -->
+                  <!-- #ifndef APP && VUE3-VAPOR -->
                   <MobileIcon :name="record.auditStatus === 'rejected' ? 'warning' : 'info'" size="16px" />
                   <!-- #endif -->
                 </view>
@@ -350,11 +350,9 @@ letter-spacing: -0.6px;
 .expense-totals__cell { flex: 1; }
 .expense-record__retry { align-self: flex-start; margin-top: 12px; }
 .expense-totals__value { margin-top: 3px; }
-/* #ifdef APP-HARMONY */
 .expense-totals__value { line-height: 1.5; }
 .expense-record__review-icon { height: 19px; }
 .expense-record__review-copy { flex: 1; margin-left: 8px; font-size: var(--mobile-type-label, 13px); line-height: 1.45; }
-/* #endif */
 /* #endif */
 
 /* #ifdef APP && VUE3-VAPOR */
@@ -364,12 +362,9 @@ letter-spacing: -0.6px;
 .expense-total, .expense-totals, .expense-record__number,
 .expense-record__proofs, .expense-record__review { margin-top: 12px; }
 .expense-total__amount { font-size: var(--mobile-type-display, 26px); }
-.expense-records { margin-top: 16px; }
-/* #ifdef APP-HARMONY */
 .expense-totals__cell--approved { margin-left: 12px; }
 .expense-record__title { font-size: var(--mobile-type-subtitle, 16px); line-height: 1.35; font-weight: 700; }
 .expense-record__name { flex-shrink: 1; }
 .expense-records, .expense-records-empty { margin-top: 12px; }
-/* #endif */
 /* #endif */
 </style>
