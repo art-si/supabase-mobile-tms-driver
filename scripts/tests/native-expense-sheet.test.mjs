@@ -18,29 +18,42 @@ function mount(platform = 'APP_HARMONY') {
   return { insets: insets.value, glass, styles: setup(computed, insets, glass) }
 }
 
-test('both expense pairs follow the space available inside the web card', () => {
+test('both expense pairs use the rendered card width and keep full-width fields flush after wrapping', () => {
   const { insets, styles } = mount()
-  assert.equal(source.match(/:style="expenseLayout\?\.first"/g)?.length, 2)
-  assert.equal(source.match(/:style="expenseLayout\?\.second"/g)?.length, 2)
-  for (const width of [320, 339, 340, 359, 361, 362, 390, 768]) {
+  assert.equal(source.match(/:style="expenseLayout\?\.row"/g)?.length, 2)
+  assert.equal(source.match(/:style="expenseLayout\?\.cell"/g)?.length, 4)
+  assert.match(source, /field="expense-invoice"[^>]*:style="expenseLayout\?\.invoice"/)
+  const px = Number.parseFloat
+  function checkRow(innerWidth, columns) {
+    const { row, cell, invoice } = styles.value
+    const available = innerWidth - px(row.marginLeft) - px(row.marginRight)
+    assert.equal(available >= px(cell.flexBasis) * 2 ? 2 : 1, columns)
+    assert.equal(cell.marginRight, '0px')
+    assert.equal(cell.marginBottom, '12px')
+    assert.equal(px(cell.paddingLeft) + px(row.marginLeft), 0)
+    assert.equal(px(cell.paddingRight) + px(row.marginRight), 0)
+    assert.equal(px(cell.paddingLeft) + px(cell.paddingRight), 12)
+    assert.equal(available - px(invoice.paddingLeft) - px(invoice.paddingRight), innerWidth)
+  }
+  for (const width of [320, 339, 340, 359, 361, 362, 375, 390, 440, 768]) {
     insets['--mobile-window-width'] = width + 'px'
-    const { sections, first, second } = styles.value
+    const { sections } = styles.value
     const gutter = width <= 339 ? '20px' : '24px'
     assert.equal(sections.paddingLeft, gutter)
     assert.equal(sections.paddingRight, gutter)
-    assert.equal(first.flexBasis, width < 362 ? '100%' : '136px')
-    assert.equal(second.flexBasis, first.flexBasis)
-    assert.equal(first.marginRight, width < 362 ? '0px' : '12px')
-    assert.equal(second.marginRight, '0px')
-    assert.equal(second.marginBottom, '12px')
+    checkRow(width - 2 * px(gutter) - 30, width < 362 ? 1 : 2)
   }
+  // The reported viewport can accommodate a pair even when the actual card cannot.
   insets['--mobile-window-width'] = '390px'
+  checkRow(283, 1)
+  checkRow(284, 2)
   insets['--mobile-safe-right'] = '64px'
   assert.equal(styles.value.sections.paddingRight, '64px')
-  assert.equal(styles.value.second.flexBasis, '100%')
+  checkRow(390 - 24 - 64 - 30, 1)
   insets['--mobile-safe-right'] = '0px'
   insets['--mobile-type-input'] = '20px'
-  assert.equal(styles.value.second.flexBasis, '100%')
+  checkRow(331, 1)
+  checkRow(332, 2)
   assert.equal(styles.value.remarkHeight, 132)
 })
 
@@ -60,6 +73,17 @@ test('Harmony uses the grouped web label, picker, note and submit dimensions wit
   assert.equal(footer.paddingBottom, undefined)
   assert.match(source, /<MobileBottomSheet\b[^>]*:keyboard-height="keyboardHeight"[^>]*:body-scroll-target="bodyScrollTarget"[^>]*\bcontent-insets\b/)
   assert.match(source, /:disabled="!canSubmit"\s+@click="submit"/)
+})
+
+test('the three expense cards keep the web gap only between sections on Vapor', () => {
+  const cards = [...source.matchAll(/<view class="expense-field mobile-card-surface([^"]*)"/g)]
+  assert.deepEqual(cards.map(match => match[1].trim()), ['', '', 'expense-field--last'])
+  const scss = source.slice(source.indexOf('<style'))
+  const css = native => preprocess(scss, { APP: native, VUE3_VAPOR: native }, { type: 'css' })
+  assert.match(css(true), /\.expense-field\s*\{\s*--mobile-transport-card-gap: 12px;/)
+  assert.match(css(true), /\.expense-field--last\s*\{\s*--mobile-transport-card-gap: 0px;/)
+  assert.doesNotMatch(css(false), /--mobile-transport-card-gap/)
+  assert.match(css(false), /\.expense-sheet__sections\s*\{[^}]*native-layout\.gap\(12px\)/)
 })
 
 test('other renderers and glass-off retain the original expense form layout', () => {

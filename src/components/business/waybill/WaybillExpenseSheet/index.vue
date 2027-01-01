@@ -131,11 +131,10 @@ const expenseLayout = computed(() => {
     const left = Math.max(gutter, Number.parseFloat(tokens["--mobile-safe-left"]) || 0);
     const right = Math.max(gutter, Number.parseFloat(tokens["--mobile-safe-right"]) || 0);
     const input = Math.max(16, Number.parseFloat(tokens["--mobile-type-input"]) || 16);
-    // Mirror form.field-grid's two minmax(136px / 8rem) columns and 12px gap.
-    // Two 14px card insets plus their borders leave 281px on a 359px screen.
+    // Let the rendered card decide when to wrap. As in MobileControlRow,
+    // symmetric half-gutters keep both edges flush even on a single-column row.
     const minimum = Math.max(136, input * 8);
-    const paired = width - left - right - 30 >= minimum * 2 + 12;
-    const cell = { flexBasis: paired ? minimum + "px" : "100%", marginBottom: "12px", marginRight: "0px" };
+    const inset = { paddingLeft: "6px", paddingRight: "6px" };
     const label = Math.max(14, Number.parseFloat(tokens["--mobile-type-label"]) || 14);
     const action = Math.max(15, Number.parseFloat(tokens["--mobile-type-action"]) || 15);
     return {
@@ -149,8 +148,9 @@ const expenseLayout = computed(() => {
         "--mobile-picker-inner-height": "46px",
         "--mobile-picker-value-size": action + "px",
       },
-      first: paired ? { ...cell, marginRight: "12px" } : cell,
-      second: cell,
+      row: { marginLeft: "-6px", marginRight: "-6px" },
+      cell: { ...inset, flexBasis: minimum + 12 + "px", marginBottom: "12px", marginRight: "0px" },
+      invoice: inset,
       remarkHeight: Math.round((input * 5.6 + 20) * 100) / 100,
       footer: {
         "--mobile-dock-action-basis": "48px",
@@ -682,10 +682,10 @@ async function submit() {
             :disabled="busy"
           />
         </MobileField>
-        <view class="expense-field--split" :class="{ 'expense-field__flow': !!expenseLayout }">
+        <view class="expense-field--split" :class="{ 'expense-field__flow': !!expenseLayout }" :style="expenseLayout?.row">
           <MobileField
             class="mobile-form-pair__cell"
-            :style="expenseLayout?.first"
+            :style="expenseLayout?.cell"
             v-model="form.amount"
             field="expense-amount"
             :adjust-position="adjustPosition"
@@ -698,7 +698,7 @@ async function submit() {
             :disabled="busy"
             required
           />
-          <MobileField class="mobile-form-pair__cell" :style="expenseLayout?.second" field="expense-date" label="发生日期" required>
+          <MobileField class="mobile-form-pair__cell" :style="expenseLayout?.cell" field="expense-date" label="发生日期" required>
             <MobilePickerTrigger
               id="expense-date"
               label="选择费用发生日期"
@@ -758,12 +758,12 @@ async function submit() {
         </view>
       </view>
 
-      <view class="expense-field mobile-card-surface" :class="{ 'expense-field--glass': !!expenseLayout, 'expense-field--last': !!expenseLayout }">
+      <view class="expense-field mobile-card-surface expense-field--last" :class="{ 'expense-field--glass': !!expenseLayout }">
         <text class="expense-field__title" role="heading" aria-level="3">补充信息</text>
-        <view class="expense-field__input-grid" :class="{ 'expense-field__flow': !!expenseLayout }">
+        <view class="expense-field__input-grid" :class="{ 'expense-field__flow': !!expenseLayout }" :style="expenseLayout?.row">
           <MobileField
             class="mobile-form-pair__cell"
-            :style="expenseLayout?.first"
+            :style="expenseLayout?.cell"
             v-model="form.providerName"
             field="expense-provider"
             :adjust-position="adjustPosition"
@@ -773,7 +773,7 @@ async function submit() {
             :maxlength="100"
             :disabled="busy"
           />
-          <MobileField class="mobile-form-pair__cell" :style="expenseLayout?.second" field="expense-payment" label="支付方式">
+          <MobileField class="mobile-form-pair__cell" :style="expenseLayout?.cell" field="expense-payment" label="支付方式">
             <MobileSelect anchored
               v-model="form.paymentChannel"
               field="expense-payment"
@@ -790,6 +790,7 @@ async function submit() {
             :adjust-position="adjustPosition"
             @keyboard="fieldKeyboard($event, 'expense-invoice')"
             class="expense-field__invoice mobile-form-pair__full"
+            :style="expenseLayout?.invoice"
             label="发票号码"
             placeholder="选填"
             :maxlength="100"
@@ -986,7 +987,11 @@ async function submit() {
 /* #endif */
 
 /* #ifdef APP && VUE3-VAPOR */
-.expense-field, .expense-sheet__reject-note { margin-bottom: 12px; }
+// The native transport surface reads its margin from this token. The sheet
+// sits outside the operation form, so it must supply the same 12px gap.
+.expense-field { --mobile-transport-card-gap: 12px; }
+.expense-field--last { --mobile-transport-card-gap: 0px; }
+.expense-sheet__reject-note { margin-bottom: 12px; }
 .expense-field__title { margin-bottom: 12px; }
 .expense-field__heading, .expense-location__result-header { flex-direction: row; }
 .expense-field--split, .expense-ocr, .expense-location, .expense-field__input-grid { margin-top: 12px; }
@@ -996,7 +1001,8 @@ async function submit() {
 /* #endif */
 /* #ifdef APP-HARMONY && VUE3-VAPOR */
 .expense-field--glass { border-width: 1px; border-color: transparent; }
-.expense-field--last, .expense-field__help--flush { margin-bottom: 0; }
+.mobile-form-pair__cell, .expense-field__invoice { box-sizing: border-box; }
+.expense-field__help--flush { margin-bottom: 0; }
 // MobileField already reserves the 12px gap following each control.
 .expense-field__flow { margin-top: 0; }
 .expense-field__evidence-heading, .expense-field__help--evidence { margin-bottom: 12px; }
