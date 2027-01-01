@@ -147,7 +147,7 @@ function openApplication() {
 
 .appointment-action__notice { padding-top: 8px; border-top: 1px solid var(--mobile-workspace-line); }
 .appointment-records__heading .mobile-group-title { min-width: 0; margin: 0; overflow-wrap: anywhere; }
-/* #ifdef APP-HARMONY && VUE3-VAPOR */
+/* #ifdef APP && VUE3-VAPOR */
 .appointment-records__title { min-width: 0; margin: 0; }
 /* #endif */
 .appointment-record { @include native-layout.grid-flow; min-width: 0; @include native-layout.gap(6px); overflow-wrap: anywhere; }

@@ -4,7 +4,7 @@ import { showMobileNotice } from "@mobile-core/mobile-notice";
 import MobileSectionHeading from '@mobile-core/components/MobileSectionHeading.vue'
 import MobileWorkspace from '@mobile-core/components/MobileWorkspace.vue'
 import { computed, reactive, ref } from "vue";
-// #ifdef APP-HARMONY && VUE3-VAPOR
+// #ifdef APP && VUE3-VAPOR
 import { inject } from "vue";
 import { systemInsetsKey, useSystemInsets } from "@mobile-core/system-insets";
 // #endif
@@ -64,11 +64,11 @@ interface OperationForm {
 }
 
 const { theme, themeName, screenClass } = usePageTheme();
-// #ifdef APP-HARMONY && VUE3-VAPOR
+// #ifdef APP && VUE3-VAPOR
 const insets = inject(systemInsetsKey, useSystemInsets, true);
 // #endif
 const weightCells = computed(() => {
-  // #ifdef APP-HARMONY && VUE3-VAPOR
+  // #ifdef APP && VUE3-VAPOR
   const tokens = insets.value;
   const width = Number.parseFloat(tokens["--mobile-window-width"]) || 0;
   const left = Math.max(16, Number.parseFloat(tokens["--mobile-safe-left"]) || 0);
@@ -80,7 +80,7 @@ const weightCells = computed(() => {
   const cell = { flexBasis: paired ? minimum + "px" : "100%", marginRight: "0px", marginBottom: "12px" };
   return { first: paired ? { ...cell, marginRight: "12px" } : cell, second: cell };
   // #endif
-  // #ifndef APP-HARMONY && VUE3-VAPOR
+  // #ifndef APP && VUE3-VAPOR
   return undefined;
   // #endif
 });
@@ -590,10 +590,10 @@ async function submit() {
 
         <view v-if="!checkinOnly && !context.operation" class="driver-card driver-copy cargo-locked mobile-inline-pair mobile-inline-pair--start">
           <view class="mobile-inline-pair__icon cargo-locked__icon" aria-hidden="true">
-            <!-- #ifdef APP-HARMONY && VUE3-VAPOR -->
+            <!-- #ifdef APP && VUE3-VAPOR -->
             <MobileIcon name="lock" size="18px" tone="muted" />
             <!-- #endif -->
-            <!-- #ifndef APP-HARMONY && VUE3-VAPOR -->
+            <!-- #ifndef APP && VUE3-VAPOR -->
             <MobileIcon name="lock" size="18px" />
             <!-- #endif -->
           </view>
@@ -798,10 +798,6 @@ async function submit() {
 }
 
 /* #ifdef APP && VUE3-VAPOR */
-/* #ifndef APP-HARMONY */
-.cargo-checkin__fact { margin-right: 16px; margin-bottom: 6px; }
-/* #endif */
-/* #ifdef APP-HARMONY */
 .cargo-checkin__title { margin-bottom: 2px; }
 .cargo-checkin__heading { min-height: 44px; }
 .cargo-policy { margin: 12px 0; }
@@ -810,7 +806,6 @@ async function submit() {
 .cargo-checkin__fact-value { font-size: var(--mobile-type-name, 14px); font-weight: 650; }
 .cargo-locked__icon { height: 20px; }
 .cargo-locked__copy { flex: 1; margin-left: 8px; color: var(--mobile-workspace-muted, #566174); font-size: 13px; line-height: 1.55; }
-/* #endif */
 /* #endif */
 
 /* #ifdef APP && VUE3-VAPOR */

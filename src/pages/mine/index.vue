@@ -28,7 +28,7 @@ import { useAuthStore } from '@/stores/auth'
 import { maskIdCard, maskPhone } from '@/utils/format'
 import { usePageTheme } from '@/composables/usePageTheme'
 import { themePreset } from '@mobile-core/theme'
-// #ifdef APP-HARMONY || H5
+// #ifdef APP || H5
 import TmsDriverPrivacy from '@/components/business/layout/TmsDriverPrivacy/index.vue'
 const privacyVisible = ref(false)
 // #endif
@@ -222,7 +222,7 @@ const sceneMotion = useSceneMotion(() => 'mine')
             </template>
             <template #settings>
               <MobileWechatPhoneBinding v-if="isWechatPhoneLoginEnabled && auth.isLoggedIn" :key="auth.user?.id" :bind-phone="auth.bindWechatPhone" />
-              <!-- #ifdef APP-HARMONY || H5 -->
+              <!-- #ifdef APP || H5 -->
               <MobileAction class="mobile-row mobile-business-account__row" @click="privacyVisible = true">
                 <!-- #ifdef APP && VUE3-VAPOR -->
                 <view class="mobile-row__divider" aria-hidden="true" />
@@ -240,7 +240,7 @@ const sceneMotion = useSceneMotion(() => 'mine')
       <template #overlay>
         <TmsBottomNav v-if="!embedded" active="mine" />
         <DriverRootMenu v-if="!embedded" v-model="actionsOpen" tab="mine" native-hosted />
-        <!-- #ifdef APP-HARMONY || H5 -->
+        <!-- #ifdef APP || H5 -->
         <TmsDriverPrivacy v-model="privacyVisible" />
         <!-- #endif -->
 

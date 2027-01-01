@@ -8,9 +8,7 @@ import MobileAction from '@mobile-core/components/MobileAction.vue'
 import MobileAuthMark from '@mobile-core/components/MobileAuthMark.vue'
 import MobileConfirmDialog from '@mobile-core/components/MobileConfirmDialog.vue'
 import MobileLogin from '@mobile-core/components/MobileLogin.vue'
-// #ifndef MP-WEIXIN
 import MobileHuaweiLogin from '@mobile-core/components/MobileHuaweiLogin.vue'
-// #endif
 // #ifdef H5
 import { hasMobileOAuthCallback } from '@mobile-core/mobile-oauth'
 // #endif
@@ -25,7 +23,7 @@ import { DriverProfileDenied } from '@/api/fleet/profile'
 import { prepareHome, takeHomeTask } from '@/utils/home-startup'
 import { usePageTheme } from '@/composables/usePageTheme'
 import { useAuthStore } from '@/stores/auth'
-// #ifdef APP-HARMONY || H5
+// #ifdef APP || H5
 import TmsDriverPrivacy from '@/components/business/layout/TmsDriverPrivacy/index.vue'
 const privacyVisible = ref(false)
 // #endif
@@ -126,11 +124,9 @@ function explainError(error: unknown, channel?: 'phone') {
         <MobileAuthMark :fallback="driverMark" />
       </template>
       <template #login-options>
-        <!-- #ifndef MP-WEIXIN -->
         <MobileHuaweiLogin v-if="!fromWorkspace" app="tms-driver"
           :api="SUPABASE_URL" :public-key="SUPABASE_KEY" callback="com.artsi.tms.driver://auth/callback"
           :accept="auth.loginWithHuawei" @success="openHome" />
-        <!-- #endif -->
         <view class="driver-login-links">
           <MobileAction variant="link" @click="accountHelpVisible = true">
             <text class="driver-login-links__label">如何开通账号？</text>
@@ -138,7 +134,7 @@ function explainError(error: unknown, channel?: 'phone') {
           <MobileAction v-if="returnToWorkspace" variant="link" @click="returnToWorkspace">
             <text class="driver-login-links__label">返回工作台</text>
           </MobileAction>
-          <!-- #ifdef APP-HARMONY || H5 -->
+          <!-- #ifdef APP || H5 -->
           <MobileAction variant="link" @click="privacyVisible = true">
             <text class="driver-login-links__label">隐私政策</text>
           </MobileAction>
@@ -149,7 +145,7 @@ function explainError(error: unknown, channel?: 'phone') {
           confirm-text="知道了" :show-cancel="false" :destructive="false" />
       </template>
     </MobileLogin>
-    <!-- #ifdef APP-HARMONY || H5 -->
+    <!-- #ifdef APP || H5 -->
     <TmsDriverPrivacy v-model="privacyVisible" />
     <!-- #endif -->
   </MobileWorkspace>

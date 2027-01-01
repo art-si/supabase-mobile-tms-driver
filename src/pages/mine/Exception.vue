@@ -312,18 +312,12 @@ async function showRecords() {
 <style scoped lang="scss">
 .exception-actions { display: flex; flex-wrap: wrap; }
 /* #ifdef APP && VUE3-VAPOR */
-/* #ifndef APP-HARMONY */
-.exception-list-head { margin-bottom: 16px; }
-.exception-empty { padding-top: 32px; padding-bottom: 32px; }
-/* #endif */
-/* #ifdef APP-HARMONY */
 /* Match the 46px picker plus its two 1px edges, including the clear target. */
 .exception-select { --mobile-touch-min: 48px; min-height: 48px; }
 .exception-time-field { margin-bottom: 0; }
 .exception-list-head { margin-bottom: 12px; }
 .exception-list-title { margin-bottom: 0; }
 .exception-empty { padding: 16px; }
-/* #endif */
 .exception-actions { flex-direction: row; }
 .exception-actions__submit { margin-left: 8px; }
 /* Vapor needs the heading's horizontal gap on the visible child. */

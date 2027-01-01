@@ -43,7 +43,7 @@ import { useDictionaryStore } from "@/stores/dictionary";
 import { useAuthStore } from "@/stores/auth";
 import { useWaybillStore } from "@/stores/waybill";
 import { canReportWaybillExpense } from "@/utils/expense/expense-status";
-// #ifdef APP-HARMONY && VUE3-VAPOR
+// #ifdef APP && VUE3-VAPOR
 import { getEstimatedDurationMin } from "@/utils/map/route";
 // #endif
 import {
@@ -113,7 +113,7 @@ const cancellationReasonError = computed(() =>
 const isPending = computed(() => current.value?.status === "pending");
 const isCompleted = computed(() => current.value?.status === "completed");
 const hasTripSummary = computed(() => {
-  // #ifdef APP-HARMONY && VUE3-VAPOR
+  // #ifdef APP && VUE3-VAPOR
   const item = current.value;
   if (item && !isCompleted.value && item.status !== "cancelled") {
     // A distance-only route also gets a duration in TmsRouteSummary.
@@ -604,10 +604,10 @@ const proofEvidence = ref<InstanceType<typeof MobileEvidence>>();
               <view v-for="(row, index) in stationRows" :class="{ 'mobile-row--divided': index > 0 }" :key="row.label" class="mobile-row mobile-row--static detail-station">
                 <view class="mobile-row__body">
                   <view class="detail-station__heading">
-                    <!-- #ifdef APP-HARMONY -->
+                    <!-- #ifdef APP && VUE3-VAPOR -->
                     <MobileInlineLabel :icon="index === 0 ? 'location' : 'flag'" :label="row.label" label-tone="ink" icon-size="16px" />
                     <!-- #endif -->
-                    <!-- #ifndef APP-HARMONY -->
+                    <!-- #ifndef APP && VUE3-VAPOR -->
                     <MobileInlineLabel :icon="index === 0 ? 'location' : 'flag'" :label="row.label" label-tone="accent" icon-size="16px" />
                     <!-- #endif -->
                     <text v-if="row.schedule" class="mobile-row__detail detail-station__time">计划 {{ formatDateTime(row.schedule) }}</text>
@@ -760,12 +760,7 @@ const proofEvidence = ref<InstanceType<typeof MobileEvidence>>();
 .detail-actions__progress { margin-top: 2px; }
 /* #ifdef APP && VUE3-VAPOR */
 .detail-route-card { margin-bottom: 14px; }
-/* #ifndef APP-HARMONY */
-.detail-actions { padding-bottom: 8px; }
-/* #endif */
-/* #ifdef APP-HARMONY */
 .detail-actions--before-trip { padding-bottom: 8px; }
-/* #endif */
 .detail-actions__progress { margin-top: 10px; }
 /* #endif */
 .detail-sync-warning { display: flex; align-items: center; justify-content: space-between; @include native-layout.gap(8px); }
@@ -835,17 +830,12 @@ const proofEvidence = ref<InstanceType<typeof MobileEvidence>>();
 /* #ifdef APP && VUE3-VAPOR */
 .detail-info-row__value { flex: 1; margin-left: 20px; }
 .detail-station__heading { margin-bottom: 6px; }
-/* #ifndef APP-HARMONY */
-.detail-station__contact { margin-top: 4px; }
-/* #endif */
-/* #ifdef APP-HARMONY */
 .detail-section { margin-top: 8px; }
 .detail-station { padding: 16px; }
 .detail-station__heading { --mobile-inline-label-color: var(--mobile-workspace-ink, #172033); }
 .detail-station__time { font-size: var(--mobile-type-label, 13px); line-height: 1.45; }
 .detail-station__name { margin-bottom: 6px; }
 .detail-station__contact { margin-top: 6px; }
-/* #endif */
 .detail-phone.mobile-action { margin-left: 12px; }
 .detail-view-tabs { margin-top: 8px; margin-bottom: 8px; }
 .pending-footer__charge { flex: 1 1 44px; margin-right: 12px; }

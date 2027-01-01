@@ -262,8 +262,6 @@ async function submit() {
 .appointment-facts__row { display: flex; flex-direction: row; align-items: flex-start; margin-bottom: 8px; }
 .appointment-facts__label { width: 56px; flex-shrink: 0; }
 .appointment-facts__value { flex: 1; margin-left: 12px; }
-/* #endif */
-/* #ifdef APP-HARMONY && VUE3-VAPOR */
 .appointment-content { --mobile-field-grouped-textarea-height: 110px; }
 .appointment-waybill--last, .appointment-facts__row--last { margin-bottom: 0; }
 /* #endif */

@@ -141,7 +141,7 @@ uni-scroll-view .uni-scroll-view {
   @include workspace.glass-panels('driver', '.mobile-card-surface');
 }
 
-/* #ifdef APP-HARMONY && VUE3-VAPOR */
+/* #ifdef APP && VUE3-VAPOR */
 /* Native text does not inherit tracking or weight from the page and heading views. */
 .driver-page { --mobile-empty-description-spacing: 0.15px; }
 .section-title {

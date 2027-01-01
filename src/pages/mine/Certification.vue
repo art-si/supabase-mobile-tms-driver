@@ -110,7 +110,7 @@ async function load() {
             </view>
             <view class="mobile-group">
               <view v-for="(item, index) in documents" :class="{ 'mobile-row--divided': index > 0 }" :key="item.name + item.status" class="mobile-row mobile-row--static driver-document-row">
-                <!-- #ifdef APP-HARMONY && VUE3-VAPOR -->
+                <!-- #ifdef APP && VUE3-VAPOR -->
                 <view v-if="index > 0" class="mobile-row__divider" aria-hidden="true" />
                 <!-- #endif -->
                 <view class="mobile-row__icon"><MobileIcon :name="item.verified ? 'success' : 'document'" size="17px" tone="accent" /></view>

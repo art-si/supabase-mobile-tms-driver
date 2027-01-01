@@ -161,7 +161,7 @@ function retrySection(type: CargoOperationType) {
 .weighbridge-recovery { margin-top: 4px; }
 /* #endif */
 
-/* #ifdef APP-HARMONY && VUE3-VAPOR */
+/* #ifdef APP && VUE3-VAPOR */
 /* The 12px gap belongs between cards. At the end H5 leaves 3px for the shadow
    in addition to the content padding and system inset. */
 .weighbridge-section--last { margin-bottom: 3px; }

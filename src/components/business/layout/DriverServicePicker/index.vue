@@ -23,7 +23,7 @@ const { items, next, error, moreError, loading: requesting, loadingMore, clear, 
 const pulling = ref(false)
 const loading = computed(() => requesting.value && !pulling.value)
 function setAppointmentSnap(value: number) {
-  // #ifdef APP-HARMONY && VUE3-VAPOR
+  // #ifdef APP && VUE3-VAPOR
   if (opened.value && props.field === 'appointment-waybill') appointmentSnap.value = value
   // #endif
 }
@@ -88,7 +88,7 @@ function pick(row: EligibleAppointmentWaybill) {
       <view v-else-if="items.length" class="mobile-group">
         <MobileAction v-for="(row, index) in items" :key="row.id" class="mobile-row driver-service-option" variant="row"
           :aria-label="row.waybillNo" :aria-pressed="selected === row.id" :disabled="pulling" @click="pick(row)">
-          <!-- #ifdef APP-HARMONY && VUE3-VAPOR -->
+          <!-- #ifdef APP && VUE3-VAPOR -->
           <view v-if="index > 0" class="mobile-row__divider" aria-hidden="true" />
           <!-- #endif -->
           <view class="mobile-row__body"><text class="mobile-row__label">{{ row.waybillNo }}</text>
@@ -105,7 +105,7 @@ function pick(row: EligibleAppointmentWaybill) {
 <style scoped lang="scss">
 @use '@mobile-core/styles/native-layout.scss' as native-layout;
 .service-picker { @include native-layout.sheet-content-insets(12px, 12px); }
-/* #ifdef APP-HARMONY && VUE3-VAPOR */
+/* #ifdef APP && VUE3-VAPOR */
 // Vapor adds padding outside the action's 48px minimum. Inset the text
 // instead so a single line keeps that target and long locations can wrap.
 .driver-service-option.mobile-action { padding-top: 0; padding-bottom: 0; }

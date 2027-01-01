@@ -237,8 +237,6 @@ const accessibilityLabel = computed(() => {
 .route-card__actions { margin: 0 12px; padding: 3px 0; }
 .route-card__actions--task { padding: 8px 0 12px; }
 .route-card__nav--task { margin-left: 8px; }
-/* #endif */
-/* #ifdef APP-HARMONY && VUE3-VAPOR */
 /* Reserve the web card's edge outside the 12px content inset. */
 .route-card--list, .route-card--compact {
   border-width: 1px;
