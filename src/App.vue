@@ -33,12 +33,7 @@ useAndroidWindowTheme()
 @use '@mobile-core/styles/control-reset.scss';
 @use '@mobile-core/styles/form.scss' as form;
 
-/* #ifdef MP-WEIXIN */
-@include mobile.apply('tms', $embed-body-font: false);
-/* #endif */
-/* #ifndef MP-WEIXIN */
 @include mobile.apply('tms');
-/* #endif */
 @include workspace.apply('driver', $glass-error-panels: true);
 @include grouped-list.styles();
 
