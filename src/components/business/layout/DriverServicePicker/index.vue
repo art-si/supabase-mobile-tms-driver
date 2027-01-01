@@ -80,7 +80,8 @@ function pick(row: EligibleAppointmentWaybill) {
     @refresh="refresh" @reach-bottom="requestMore(true)" hide-footer glass-controls menu-backdrop>
     <template #toolbar>
       <MobileSearch v-model="search" :name="field + '-search'" label="搜索运单" placeholder="运单号、车牌或地点"
-        live liquid fit-keyboard @search="find" @keyboard="keyboard = $event" />
+        live liquid fit-keyboard separate-clear :clear-focus-active="opened && !disabled"
+        @search="find" @keyboard="keyboard = $event" />
     </template>
     <view class="service-picker driver-stack">
       <MobileLoadError v-if="error" :message="error" inline @retry="load()" />

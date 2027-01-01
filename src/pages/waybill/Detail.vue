@@ -584,7 +584,7 @@ const proofEvidence = ref<InstanceType<typeof MobileEvidence>>();
                   :disabled="actionBusy"
                   @click="runNextAction"
                 >
-                  <MobileInlineLabel :icon="nextAction.icon" label-tone="on-accent" :label="nextAction.label" icon-size="16px" />
+                  <MobileInlineLabel control :icon="nextAction.icon" label-tone="on-accent" :label="nextAction.label" icon-size="16px" />
                 </MobileAction>
                 <MobileAction
                   v-else-if="isCompleted && (otherProofs.length || receiptUrls.length)"

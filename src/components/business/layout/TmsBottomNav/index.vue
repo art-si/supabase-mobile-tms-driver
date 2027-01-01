@@ -14,5 +14,5 @@ const items = [
 </script>
 
 <template>
-  <MobileBottomNav :active="active" :items="items" :in-place="inPlace" liquid @navigate="$emit('navigate', $event)" />
+  <MobileBottomNav :active="active" :items="items" :in-place="inPlace" liquid wide-rail @navigate="$emit('navigate', $event)" />
 </template>

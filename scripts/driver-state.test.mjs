@@ -61,6 +61,10 @@ test('only a pull gesture opens the native refresh header, including empty and f
 test('embedded waybills use the native list for filter resets and one-time detail returns', async () => {
   const { preprocess } = createRequire(import.meta.url)('@dcloudio/uni-cli-shared/lib/preprocess')
   const page = readFileSync(new URL('../src/pages/waybill/index.vue', import.meta.url), 'utf8')
+  const search = page.match(/<MobileSearch\b[^>]*name="waybill-search"[^>]*\/>/)?.[0]
+  assert.ok(search)
+  assert.match(search, /\bseparate-clear\b/)
+  assert.match(search, /@clear="applySearch\(''\)"/)
   const source = preprocess(page.split('<script setup lang="ts">')[1].split('</script>')[0],
     { APP: true, APP_ANDROID: true, VUE3_VAPOR: true }, { type: 'js' })
   const list = { scrollTop: 780, scrollTo(x, y) { assert.equal(x, 0); this.scrollTop = y } }

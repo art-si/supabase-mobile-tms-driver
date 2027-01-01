@@ -67,6 +67,16 @@ function close(actual, expected) {
   assert.ok(Math.abs(actual - expected) < .2, actual + ' vs ' + expected)
 }
 
+test('driver account login opts into the detached glass clear button on both native targets', () => {
+  const login = page('pages/login/index')
+  for (const target of [harmony, { APP: true, APP_ANDROID: true, VUE3_VAPOR: true }]) {
+    const form = section(login, target, 'html').match(/<MobileLogin\b[^>]*>/)?.[0]
+    assert.ok(form)
+    assert.match(form, /presentation="workbench"/)
+    assert.match(form, /\sseparate-clear\s/)
+  }
+})
+
 test('the operation dock follows the web top corners and keeps the native safe inset', () => {
   const source = readCore('styles/business-appearance.scss')
   const mixin = source.slice(source.indexOf('@mixin operation-pages'), source.indexOf('@mixin shades'))

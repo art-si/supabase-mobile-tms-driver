@@ -583,7 +583,7 @@ async function submit() {
               :aria-describedby="state.checkInError ? 'cargo-checkin-error' : undefined"
               @click="handleCheckIn"
             >
-              <MobileInlineLabel icon="location" label-tone="on-accent" :label="state.locating ? '正在获取定位…' : state.checkInError ? '重新定位并打卡' : '获取定位并打卡'" :icon-size="18" />
+              <MobileInlineLabel control icon="location" label-tone="on-accent" :label="state.locating ? '正在获取定位…' : state.checkInError ? '重新定位并打卡' : '获取定位并打卡'" :icon-size="18" />
             </MobileAction>
           </template>
         </view>

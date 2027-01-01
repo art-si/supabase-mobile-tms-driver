@@ -32,6 +32,27 @@ async function openPicker(t, flags = harmony, field = 'appointment-waybill') {
   return { ...state, loading, loadCount: () => loads }
 }
 
+test('waybill picker uses a separate clear action only restoring focus in an active sheet', async t => {
+  const control = picker.match(/<MobileSearch\b[^>]*\/>/)?.[0]
+  assert.ok(control)
+  assert.match(control, /fit-keyboard separate-clear/)
+  assert.match(control, /:clear-focus-active="opened && !disabled"/)
+  for (const field of ['appointment-waybill', 'driver-exception-waybill']) {
+    const state = await openPicker(t, harmony, field)
+    state.search.value = '007'
+    state.find('007')
+    const snap = state.appointmentSnap.value
+    state.search.value = ''
+    state.find('')
+    assert.equal(state.appointmentSnap.value, snap)
+    assert.equal(state.loadCount(), 3)
+    state.opened.value = false
+    await nextTick()
+    state.find('')
+    assert.equal(state.loadCount(), 3)
+  }
+})
+
 test('Harmony expands an appointment search once and keeps the chosen stop as the query settles', async t => {
   const state = await openPicker(t)
   assert.match(picker, /:snap="appointmentSnap" @update:snap="setAppointmentSnap"/)

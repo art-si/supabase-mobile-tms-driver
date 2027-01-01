@@ -112,6 +112,7 @@ function explainError(error: unknown, channel?: 'phone') {
       :theme-name="themeName"
       :brand="brand"
       presentation="workbench"
+      separate-clear
       :backdrop-src="brandBase + 'driver-auth-art-' + theme.preset + '.svg'"
       account-label="司机账号"
       account-placeholder="手机号或邮箱"

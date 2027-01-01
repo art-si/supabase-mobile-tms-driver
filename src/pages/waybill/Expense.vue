@@ -270,7 +270,7 @@ async function handleSuccess(costId: string) {
 
       <view v-if="context?.canReport && !submitted" class="mobile-dock mobile-dock--sticky expense-footer" aria-label="费用上报操作">
         <MobileAction class="mobile-dock__action tms-primary-action" :disabled="loading || !!error" @click="openCreate">
-          <MobileInlineLabel icon="add" label-tone="on-accent" label="新增费用" :icon-size="18" />
+          <MobileInlineLabel control icon="add" label-tone="on-accent" label="新增费用" :icon-size="18" />
         </MobileAction>
       </view>
 

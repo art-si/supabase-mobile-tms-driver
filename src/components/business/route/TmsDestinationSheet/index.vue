@@ -61,10 +61,10 @@ async function open() {
       <view class="destination__actions">
         <MobileAction class="destination__copy" :class="{ 'tms-primary-action': !point }"
           :variant="point ? 'link' : 'plain'" :glass-material="point ? undefined : 'tinted'" @click="copy">
-          <MobileInlineLabel icon="clipboard" :icon-size="17" label="复制位置" :label-tone="point ? 'accent' : 'on-accent'" />
+          <MobileInlineLabel control icon="clipboard" :icon-size="17" label="复制位置" :label-tone="point ? 'accent' : 'on-accent'" />
         </MobileAction>
         <MobileAction v-if="!!point" class="tms-primary-action destination__open" :disabled="opening" @click="open">
-          <MobileInlineLabel icon="route-arrow" :icon-size="17" :label="route ? '规划路线' : '打开地图'" label-tone="on-accent" />
+          <MobileInlineLabel control icon="route-arrow" :icon-size="17" :label="route ? '规划路线' : '打开地图'" label-tone="on-accent" />
         </MobileAction>
       </view>
     </template>

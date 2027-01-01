@@ -284,7 +284,7 @@ const sceneMotion = useSceneMotion(() => 'waybill')
             @update:model-value="switchGroup"
           />
           <MobileSearch v-model="search" name="waybill-search" label="搜索运单号、货物或地点"
-            placeholder="搜索运单号、货物或地点" :debounce="120" liquid dismiss-on-submit fit-keyboard
+            placeholder="搜索运单号、货物或地点" :debounce="120" liquid separate-clear dismiss-on-submit fit-keyboard
             @keyboard="onSearchKeyboard"
             @search="applySearch" @clear="applySearch('')" />
         <!-- #ifndef APP-HARMONY -->
