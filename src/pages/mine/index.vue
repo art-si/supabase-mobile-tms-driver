@@ -178,7 +178,7 @@ const sceneMotion = useSceneMotion(() => 'mine')
             <template #services>
               <view class="mine-services">
                 <TmsVehicleSummary :vehicle="profile.vehicle" documents />
-                <view v-for="group in serviceGroups" :key="group.title" class="mobile-group-section mine-service-group">
+                <view v-for="group in serviceGroups" :key="group.title" class="mobile-group-section mobile-stack-item mine-service-group">
                   <MobileSectionHeading :title="group.title" :icon="group.icon" />
                   <view class="mobile-group">
                     <MobileAction v-for="(service, index) in group.services" :key="service.label"
@@ -196,12 +196,12 @@ const sceneMotion = useSceneMotion(() => 'mine')
                   </view>
                 </view>
 
-                <view class="mobile-group-section">
+                <view class="mobile-group-section mobile-stack-item">
                   <MobileSectionHeading title="履约表现" icon="speedometer2" />
                   <MobileMetricGrid :items="metrics" />
                 </view>
 
-                <view class="mobile-group-section">
+                <view class="mobile-group-section mobile-stack-item">
                   <MobileSectionHeading title="账户信息" icon="person-card" />
                   <view class="mobile-group">
                     <view class="mobile-row mobile-row--static">

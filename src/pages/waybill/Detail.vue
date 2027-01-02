@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { showMobileNotice } from "@mobile-core/mobile-notice";
 import MobileWorkspace from '@mobile-core/components/MobileWorkspace.vue'
-import { computed, nextTick, ref } from "vue";
+import { computed, nextTick, ref, watch } from "vue";
 import { onHide, onLoad, onPageScroll, onShow, onUnload } from "@dcloudio/uni-app";
 import { createLatestRequest } from "@mobile-core/latest-request";
 import { ApiRequestError, getUserFacingErrorMessage } from "@/api/supabase";
@@ -32,7 +32,6 @@ import MobileTopBar from "@mobile-core/components/MobileTopBar.vue";
 import MobilePageSkeleton from "@mobile-core/components/MobilePageSkeleton.vue";
 import type { MobileIconName } from "@mobile-core/icons";
 // #ifdef H5
-import { watch } from "vue";
 import { revealControl } from "@mobile-core/form-focus";
 // #endif
 import WaybillTrackingTimeline from "@/components/business/waybill/WaybillTrackingTimeline/index.vue";
@@ -246,6 +245,9 @@ onPageScroll((event) => { scrollTop = event.scrollTop; });
 // #ifdef H5
 let pendingRestore: AbortController | undefined;
 // #endif
+let touchRevision = 0;
+function interruptRestore() { touchRevision++; }
+
 onShow(async () => {
   // #ifdef H5
   pendingRestore?.abort();
@@ -264,6 +266,7 @@ onShow(async () => {
   const refresh = retained ? undefined : load();
   if (!saved || saved.top <= 0) return refresh;
   const isCurrent = requests.snapshot();
+  const beforeTouch = touchRevision;
   // #ifdef H5
   const pending = new AbortController();
   pendingRestore = pending;
@@ -273,7 +276,7 @@ onShow(async () => {
   }
   // #endif
   const restore = () => {
-    if (!isCurrent() || !sameTask() || detailError.value || trackingWarning.value) return;
+    if (beforeTouch !== touchRevision || !isCurrent() || !sameTask() || detailError.value || trackingWarning.value) return;
     // #ifdef H5
     if (!visible || pending.signal.aborted) return;
     const body = document.body;
@@ -285,12 +288,10 @@ onShow(async () => {
     uni.pageScrollTo({ scrollTop: saved.top, duration: 0 });
     // #endif
   };
-  // #ifdef H5
   // The expense summary and tracking requests finish after the detail is already visible.
-  if (!retained) {
-    const unwatch = watch(current, restore, { flush: "post" });
-    pending.signal.addEventListener("abort", unwatch, { once: true });
-  }
+  const unwatch = retained ? undefined : watch(current, restore, { flush: "post" });
+  // #ifdef H5
+  if (unwatch) pending.signal.addEventListener("abort", unwatch, { once: true });
   // #endif
   await refresh;
   await nextTick();
@@ -308,6 +309,7 @@ onShow(async () => {
   requestAnimationFrame(() => requestAnimationFrame(() => settle(4)));
   // #endif
   // #ifndef H5
+  unwatch?.();
   restore();
   // #endif
 });
@@ -551,7 +553,7 @@ const proofEvidence = ref<InstanceType<typeof MobileEvidence>>();
     <MobileWorkspace :workbench-preset="theme.preset" :container-class="['mobile-compact', 'page driver-page', screenClass, current && isPending ? 'mobile-workspace--sticky-dock' : '']">
       <MobileTopBar title="运单详情" show-back capsule="always" back-fallback="/pages/waybill/index" />
 
-      <view class="driver-content" :class="{ 'driver-content--docked': current && isPending }" role="main">
+      <view class="driver-content" :class="{ 'driver-content--docked': current && isPending }" role="main" @touchstart="interruptRestore">
         <template v-if="current">
           <TmsRouteCard
             :key="current.id + ':' + current.status"
@@ -645,8 +647,8 @@ const proofEvidence = ref<InstanceType<typeof MobileEvidence>>();
             </view>
           </view>
           <view v-if="otherProofs.length" class="mobile-group-section detail-section">
-            <view class="driver-heading">
-              <MobileSectionHeading class="detail-proof-heading" title="运输单据" icon="files" />
+            <view class="driver-heading mobile-section-heading-row mobile-section-heading-row--compact">
+              <MobileSectionHeading inline class="detail-proof-heading" title="运输单据" icon="files" />
               <text class="driver-copy">{{ otherProofs.length }} 份</text>
             </view>
             <view class="driver-card">

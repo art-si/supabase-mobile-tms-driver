@@ -158,6 +158,9 @@ function openApplication() {
 
 /* #ifdef APP && VUE3-VAPOR */
 .appointment-records__heading { margin-bottom: 12px; }
+/* Keep text scalable without taking Vapor's default tall line box. */
+.appointment-record__no,
+.appointment-record__time { line-height: 1.43; }
 .appointment-record__no { flex: 1; margin-right: 6px; }
 .appointment-record__when { margin-top: 6px; margin-bottom: 6px; }
 .appointment-record__time { margin-left: 8px; }

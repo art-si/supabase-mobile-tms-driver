@@ -107,8 +107,8 @@ function retrySection(type: CargoOperationType) {
           <view v-for="(stop, index) in sections" :key="stop.type" class="driver-card driver-stack"
             :class="{ 'weighbridge-section--last': index === sections.length - 1 }"
             :aria-busy="stop.pending">
-            <view class="driver-heading weighbridge-section__head">
-              <MobileSectionHeading class="section-title" icon="calculator" :title="stop.name + '过磅'" />
+            <view class="driver-heading weighbridge-section__head mobile-section-heading-row">
+              <MobileSectionHeading inline class="section-title" icon="calculator" :title="stop.name + '过磅'" />
               <MobileStatusTag v-if="stop.record" :label="stop.record.operationStatus === 'completed' ? '资料已提交' : '已打卡'" :tone="stop.record.operationStatus === 'completed' ? 'green' : 'blue'" hide-dot />
             </view>
             <view v-if="stop.failure" class="weighbridge-recovery">
@@ -156,7 +156,6 @@ function retrySection(type: CargoOperationType) {
 /* #ifdef APP && VUE3-VAPOR */
 .weighbridge-waybill { margin-bottom: 12px; }
 .weighbridge-difference { margin-top: 12px; }
-.weighbridge-section__head { margin-bottom: 4px; }
 .weighbridge-submitted { margin-top: 12px; margin-bottom: 12px; }
 .weighbridge-recovery { margin-top: 4px; }
 /* #endif */

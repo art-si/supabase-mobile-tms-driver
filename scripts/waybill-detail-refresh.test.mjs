@@ -26,6 +26,12 @@ function bind(target, deferred) {
     onHide(fn) { hooks.hide = fn },
     onUnload(fn) { hooks.unload = fn },
     onPageScroll(fn) { hooks.scroll = fn },
+    watch(source, fn, options) {
+      assert.equal(source, current)
+      assert.equal(options.flush, 'post')
+      hooks.render = fn
+      return () => { delete hooks.render }
+    },
     uni: {
       navigateTo(opts) { destination = opts },
       pageScrollTo(opts) { restored.push(opts) }
@@ -33,15 +39,9 @@ function bind(target, deferred) {
   }
   if (H5) Object.assign(state, {
     document: Object.assign(new EventTarget(), { body }),
-    requestAnimationFrame(fn) { frames.push(fn) },
-    watch(source, fn, options) {
-      assert.equal(source, current)
-      assert.equal(options.flush, 'post')
-      hooks.render = fn
-      return () => { delete hooks.render }
-    }
+    requestAnimationFrame(fn) { frames.push(fn) }
   })
-  const code = preprocess(script, H5 ? { H5: true } : { APP: true, APP_HARMONY: true, VUE3_VAPOR: true }, { type: 'js' })
+  const code = preprocess(script, H5 ? { H5: true } : { APP: true, APP_HARMONY: target === 'Harmony', APP_ANDROID: target === 'Android', VUE3_VAPOR: true }, { type: 'js' })
   const from = code.indexOf('onPageScroll(')
   const end = code.indexOf('async function load()', from)
   const startOpen = code.indexOf('function openExpense()')
@@ -50,7 +50,7 @@ function bind(target, deferred) {
   const js = ts.transpileModule(code.slice(from, end) + '\n' + code.slice(startOpen, endOpen),
     { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText
   const open = Function(...Object.keys(state),
-    'let visible=true,detailReturn,scrollTop=0;\n' + js + '\nreturn {openExpense,openWeighbridge}')(...Object.values(state))
+    'let visible=true,detailReturn,scrollTop=0;\n' + js + '\nreturn {openExpense,openWeighbridge,interruptRestore}')(...Object.values(state))
   return {
     hooks, body, state, open, restored, reads: () => reads, dest: () => destination,
     drain() { while (frames.length) frames.shift()() }
@@ -75,11 +75,36 @@ test('H5 restores the expense position when detail renders without waiting for t
   assert.equal(visit.hooks.render, undefined)
 })
 
-for (const platform of ['H5', 'Harmony']) {
+test('Android stops restoring the detail as soon as the user touches the page during refresh', async () => {
+  assert.match(page, /class="driver-content"[^>]+@touchstart="interruptRestore"/)
+  for (const early of [true, false]) {
+    const pending = Promise.withResolvers()
+    const visit = bind('Android', pending)
+    visit.state.isCompleted.value = false
+    visit.hooks.scroll({ scrollTop: 725 })
+    visit.open.openWeighbridge()
+    visit.hooks.hide()
+    const shown = visit.hooks.show()
+    if (!early) visit.hooks.render()
+    visit.open.interruptRestore()
+    visit.hooks.scroll({ scrollTop: 135 })
+    visit.hooks.render()
+    pending.resolve()
+    await shown
+    assert.deepEqual(visit.restored, early ? [] : [{ scrollTop: 725, duration: 0 }])
+    assert.equal(visit.hooks.render, undefined)
+    visit.open.openExpense()
+    visit.hooks.hide()
+    await visit.hooks.show()
+    assert.deepEqual(visit.restored.at(-1), { scrollTop: 135, duration: 0 })
+  }
+})
+
+for (const platform of ['H5', 'Harmony', 'Android']) {
   test(platform + ' restores the same waybill after weights or expenses, refreshing editable data', async () => {
     for (const expense of [false, true]) {
       const visit = bind(platform)
-      visit.hooks.scroll({ scrollTop: platform === 'Harmony' ? 725 : 221 })
+      visit.hooks.scroll({ scrollTop: platform !== 'H5' ? 725 : 221 })
       if (expense) visit.open.openExpense()
       else visit.open.openWeighbridge()
       assert.equal(visit.dest().url, expense
@@ -92,11 +117,11 @@ for (const platform of ['H5', 'Harmony']) {
       assert.equal(visit.reads(), expense ? 1 : 0)
       if (platform === 'H5') assert.equal(visit.body.scrollTop, 725)
       // The native read-only detail retains its existing position; the editable expense reload must restore it.
-      assert.deepEqual(visit.restored, platform === 'Harmony' && expense ? [{ scrollTop: 725, duration: 0 }] : [])
+      assert.deepEqual(visit.restored, platform !== 'H5' && expense ? [{ scrollTop: 725, duration: 0 }] : [])
       await visit.hooks.show()
       visit.drain()
       assert.equal(visit.reads(), expense ? 2 : 1)
-      assert.equal(visit.restored.length, platform === 'Harmony' && expense ? 1 : 0)
+      assert.equal(visit.restored.length, platform !== 'H5' && expense ? 1 : 0)
     }
   })
 

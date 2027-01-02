@@ -7,6 +7,7 @@ import { computed, effectScope, nextTick, ref, watch } from 'vue'
 const { preprocess } = createRequire(import.meta.url)('@dcloudio/uni-cli-shared/lib/preprocess')
 const picker = readFileSync(new URL('../src/components/business/layout/DriverServicePicker/index.vue', import.meta.url), 'utf8')
 const harmony = { APP: true, APP_HARMONY: true, VUE3_VAPOR: true }
+const android = { APP: true, APP_ANDROID: true, VUE3_VAPOR: true }
 
 async function openPicker(t, flags = harmony, field = 'appointment-waybill') {
   const source = picker.slice(picker.indexOf('const opened ='), picker.indexOf('function pick('))
@@ -53,8 +54,9 @@ test('waybill picker uses a separate clear action only restoring focus in an act
   }
 })
 
-test('Harmony expands an appointment search once and keeps the chosen stop as the query settles', async t => {
-  const state = await openPicker(t)
+for (const [os, target] of [['Android', android], ['Harmony', harmony]])
+test(os + ' expands an appointment search once and keeps the chosen stop as the query settles', async t => {
+  const state = await openPicker(t, target)
   assert.match(picker, /:snap="appointmentSnap" @update:snap="setAppointmentSnap"/)
   state.refresh()
   state.loading.value = false
@@ -89,10 +91,10 @@ test('Harmony expands an appointment search once and keeps the chosen stop as th
   assert.equal(state.appointmentSnap.value, .6)
 })
 
-test('only the Harmony appointment drawer takes control of its search stop', async t => {
+test('only a Vapor appointment drawer takes control of its search stop', async t => {
   for (const [flags, field] of [
     [harmony, 'driver-exception-waybill'],
-    [{ APP: true, APP_ANDROID: true, VUE3_VAPOR: true }],
+    [android, 'driver-exception-waybill'],
     [{ H5: true }], [{ MP_WEIXIN: true }]
   ]) {
     const state = await openPicker(t, flags, field)

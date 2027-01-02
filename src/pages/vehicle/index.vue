@@ -76,7 +76,7 @@ const vehicleFacts = computed(() => [
                   <text v-if="vehicleDescription" class="mobile-row__detail">{{ vehicleDescription }}</text>
                 </view>
               </view>
-              <MobileMetricGrid v-if="vehicleMetrics.length" :items="vehicleMetrics" />
+              <MobileMetricGrid v-if="vehicleMetrics.length" class="vehicle-card__metrics" :items="vehicleMetrics" />
             </view>
 
             <view>
@@ -139,8 +139,8 @@ const vehicleFacts = computed(() => [
 
 
 /* #ifdef APP && VUE3-VAPOR */
-.vehicle-specs { margin-bottom: 16px; }
-.vehicle-card__identity { margin-bottom: 12px; }
+.vehicle-specs { margin-bottom: 12px; }
+.vehicle-card__metrics { margin-top: 12px; }
 .vehicle-card__image { width: 88px; margin-right: 12px; }
 /* #endif */
 </style>

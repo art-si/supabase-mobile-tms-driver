@@ -297,8 +297,8 @@ async function submit() {
         </view>
 
         <view class="driver-card driver-stack" aria-labelledby="execution-photo-title">
-          <view class="driver-heading driver-evidence-heading">
-            <MobileSectionHeading id="execution-photo-title" class="section-title driver-evidence-title" icon="camera" :title="photoLabel" />
+          <view class="driver-heading mobile-section-heading-row">
+            <MobileSectionHeading inline id="execution-photo-title" class="section-title" icon="camera" :title="photoLabel" />
             <text class="driver-copy">{{ form.photoUrls.length }}/5 张</text>
           </view>
           <text class="driver-copy execution-photo-copy">拍摄车辆外观和仪表盘，确保车牌及里程清晰。</text>

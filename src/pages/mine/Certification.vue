@@ -78,8 +78,8 @@ async function load() {
           <view class="driver-card driver-stack">
             <!-- 鸿蒙原生文本复用旧尺寸，结论变化时重新测量，保留同步按钮。 -->
             <view :key="summary.label + summary.reason" class="driver-stack" :aria-busy="loading || undefined">
-              <view class="driver-heading certification-head">
-                <MobileSectionHeading class="section-title" icon="shield" title="认证状态" />
+              <view class="driver-heading certification-head mobile-section-heading-row">
+                <MobileSectionHeading inline class="section-title" icon="shield" title="认证状态" />
                 <MobileStatusTag :label="summary.label" :tone="summary.tone" hide-dot />
               </view>
               <text class="driver-copy certification-reason">{{ summary.reason }}</text>
@@ -148,7 +148,6 @@ async function load() {
 .certification-note { display: block; margin-top: 8px; }
 
 /* #ifdef APP && VUE3-VAPOR */
-.certification-reason { margin-top: 4px; }
 .certification-reviewed, .certification-sync { margin-top: 12px; }
 .certification-sync__copy { flex: 1; margin-right: 8px; }
 /* #endif */

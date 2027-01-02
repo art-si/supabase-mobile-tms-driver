@@ -25,7 +25,7 @@
     "build:x:app-ios": "mobile-pro x build app-ios"
   },
   "dependencies": {
-    "supabase-mobile-pro": "https://gitee.com/art-si/supabase-mobile-pro/repository/archive/f530df75e83ed54d1eb6be91114a6294835b2fe0.tar.gz"
+    "supabase-mobile-pro": "https://gitee.com/art-si/supabase-mobile-pro/repository/archive/41df05bce69fc1243f070681832f6b2f5e45291a.tar.gz"
   },
   "packageManager": "pnpm@12.31.0",
   "engines": {

@@ -77,8 +77,9 @@ const weightCells = computed(() => {
   // The web grid reserves two 17px card edges and only one inter-column gap.
   const minimum = Math.max(136, input * 8);
   const paired = width - left - right - 34 >= minimum * 2 + 12;
-  const cell = { flexBasis: paired ? minimum + "px" : "100%", marginRight: "0px", marginBottom: "12px" };
-  return { first: paired ? { ...cell, marginRight: "12px" } : cell, second: cell };
+  // The grid owns only the gap between cells. A following result owns its gap.
+  const cell = { flexBasis: paired ? minimum + "px" : "100%", marginRight: "0px", marginBottom: "0px" };
+  return { first: paired ? { ...cell, marginRight: "12px" } : { ...cell, marginBottom: "12px" }, second: cell };
   // #endif
   // #ifndef APP && VUE3-VAPOR
   return undefined;
@@ -637,14 +638,14 @@ async function submit() {
                   :disabled="state.submitting"
                 />
               </view>
-              <text v-if="calculatedNetWeight !== null" class="driver-copy">毛重减皮重：{{ calculatedNetWeight }} 吨</text>
+              <text v-if="calculatedNetWeight !== null" class="driver-copy cargo-weight-result">毛重减皮重：{{ calculatedNetWeight }} 吨</text>
             </template>
             <text v-if="weightDifferenceWarning" class="cargo-weight-warning" role="status">{{ weightDifferenceWarning }}</text>
           </view>
 
           <view class="driver-card driver-stack" aria-labelledby="cargo-photo-title">
-            <view class="driver-heading driver-evidence-heading">
-              <MobileSectionHeading id="cargo-photo-title" class="section-title driver-evidence-title" icon="camera" :title="title + '照片'" />
+            <view class="driver-heading mobile-section-heading-row">
+              <MobileSectionHeading inline id="cargo-photo-title" class="section-title" icon="camera" :title="title + '照片'" />
               <text class="driver-copy">{{ form.photoUrls.length }}{{ isCompleted ? '' : '/5' }} 张</text>
             </view>
             <text v-if="!isCompleted" class="driver-copy driver-evidence-copy">拍摄车辆、货物与现场，确保车牌清晰。</text>
@@ -662,8 +663,8 @@ async function submit() {
           </view>
 
           <view class="driver-card driver-stack" aria-labelledby="cargo-ticket-title">
-            <view class="driver-heading driver-evidence-heading">
-              <MobileSectionHeading id="cargo-ticket-title" class="section-title driver-evidence-title" icon="receipt" :title="title + '磅单'" />
+            <view class="driver-heading mobile-section-heading-row">
+              <MobileSectionHeading inline id="cargo-ticket-title" class="section-title" icon="receipt" :title="title + '磅单'" />
               <text class="driver-copy">{{ form.weighbridgeTicketUrls.length }}{{ isCompleted ? '' : '/3' }} 张</text>
             </view>
             <text v-if="!isCompleted" class="driver-copy driver-evidence-copy">拍摄完整磅单，确保重量、日期和单号清晰。</text>
@@ -803,7 +804,8 @@ async function submit() {
 .cargo-policy { margin: 12px 0; }
 .cargo-policy__title { color: var(--mobile-workspace-ink, #172033); line-height: 1.4; }
 .cargo-checkin__fact { margin-right: 20px; }
-.cargo-checkin__fact-value { font-size: var(--mobile-type-name, 14px); font-weight: 650; }
+.cargo-checkin__fact-value { font-size: var(--mobile-type-name, 14px); font-weight: 650; line-height: 1.4; }
+.cargo-weight-result, .cargo-weight-warning { margin-top: 12px; }
 .cargo-locked__icon { height: 20px; }
 .cargo-locked__copy { flex: 1; margin-left: 8px; color: var(--mobile-workspace-muted, #566174); font-size: 13px; line-height: 1.55; }
 /* #endif */

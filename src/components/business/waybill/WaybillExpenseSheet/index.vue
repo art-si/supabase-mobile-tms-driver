@@ -139,7 +139,7 @@ const expenseLayout = computed(() => {
     const action = Math.max(15, Number.parseFloat(tokens["--mobile-type-action"]) || 15);
     return {
       sections: {
-        paddingLeft: left + "px", paddingRight: right + "px", paddingTop: "16px",
+        paddingLeft: left + "px", paddingRight: right + "px",
         "--mobile-field-label-size": label + "px",
         "--mobile-field-label-line-height": Math.max(20, label * 1.4) + "px",
         "--mobile-field-label-weight": "500",

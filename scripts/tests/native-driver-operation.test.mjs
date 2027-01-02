@@ -218,8 +218,8 @@ for (const platform of ['APP_HARMONY', 'APP_ANDROID']) test(platform + ' gross a
     assert.equal(second.flexBasis, basis)
     assert.equal(first.marginRight, basis === '100%' ? '0px' : '12px')
     assert.equal(second.marginRight, '0px')
-    assert.equal(first.marginBottom, '12px')
-    assert.equal(second.marginBottom, '12px')
+    assert.equal(first.marginBottom, basis === '100%' ? '12px' : '0px')
+    assert.equal(second.marginBottom, '0px')
   }
   const { first } = at(359)
   const column = (359 - 2 * 33 - Number.parseFloat(first.marginRight)) / 2
@@ -232,14 +232,23 @@ for (const platform of ['APP_HARMONY', 'APP_ANDROID']) test(platform + ' gross a
 
 test('evidence, appointment rows and expense records each reserve their own gap once', () => {
   const css = styles(app, cargo, execution, appointment, expense)
-  const titleEnd = css('driver-evidence-title', 'margin-bottom') + css('driver-evidence-heading', 'margin-bottom')
+  assert.equal(css('cargo-weight-result', 'margin-top'), 12)
+  assert.equal(css('cargo-weight-warning', 'margin-top'), 12)
+  const grouped = styles('<style>' + readCore('styles/grouped-list.scss') + '</style>')
+  // A global title margin also pushes the status down inside a centred row.
+  assert.doesNotMatch(section(app, android), /\.section-title\s*\{[^}]*margin-bottom:/)
+  assert.doesNotMatch(section(app, harmony), /\.section-title\s*\{[^}]*margin-bottom:/)
+  const titleEnd = grouped('mobile-section-heading-row', 'margin-bottom')
   assert.equal(titleEnd, 12)
   assert.equal(titleEnd + css('execution-photo-copy', 'margin-top'), 12)
   assert.equal(css('execution-photo-copy', 'margin-bottom'), 12)
   assert.equal(css('driver-evidence-copy', 'margin-bottom'), 12)
   assert.equal(css('execution-hint', 'margin-top'), 8)
-  assert.equal(cargo.match(/class="section-title driver-evidence-title"/g)?.length, 2)
-  assert.match(execution, /class="section-title driver-evidence-title"/)
+  for (const [source, count] of [[cargo, 2], [execution, 1], [exception, 1], [page('pages/mine/Certification'), 1], [page('pages/waybill/Weighbridge'), 1]]) {
+    assert.equal(source.match(/class="driver-heading[^"]* mobile-section-heading-row">\s*<MobileSectionHeading inline\b/g)?.length, count)
+  }
+  assert.match(detail, /mobile-section-heading-row mobile-section-heading-row--compact">\s*<MobileSectionHeading inline\b/)
+  assert.equal(grouped('mobile-section-heading-row--compact', 'margin-bottom'), 8)
   for (const form of [execution, appointment]) assert.match(form, /class="[^"]*\bdriver-operation-form\b/)
   assert.equal(css('appointment-waybill--last', 'margin-bottom'), 0)
   assert.equal(css('appointment-facts__row--last', 'margin-bottom'), 0)
@@ -331,6 +340,23 @@ test('Vapor waybill options inset the text instead of enlarging the action minim
   assert.doesNotMatch(section(picker, harmony), /(?:^|[;{])\s*(?:max-)?height\s*:/m)
   for (const flags of [web, { MP_WEIXIN: true }]) {
     assert.doesNotMatch(section(picker, flags), /driver-service-option|mobile-row__/)
+  }
+})
+
+test('appointment records use the label, time and status height before the two six-pixel gaps', () => {
+  const records = page('pages/appointment/index')
+  const css = styles(records)
+  const when = 'appointment-record__when'
+  const label = 12 * css('appointment-record__no', 'line-height')
+  const time = 14 * css('appointment-record__time', 'line-height')
+  close(label, 17.16)
+  close(time, 20)
+  const row = Math.max(label, 24) + css(when, 'margin-top') + Math.max(18, time) + css(when, 'margin-bottom') + 13 * 1.55
+  close(2 * (16 + 1) + row, 110.2)
+  for (const flags of [android, harmony]) {
+    const native = section(records, flags)
+    assert.match(native, /\.appointment-record__no,\s*\.appointment-record__time\s*\{\s*line-height: 1\.43;/)
+    assert.doesNotMatch(native, /\.appointment-record__(?:no|time)\s*\{[^}]*?\sheight:/)
   }
 })
 

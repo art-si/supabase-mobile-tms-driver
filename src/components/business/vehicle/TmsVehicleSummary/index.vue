@@ -66,6 +66,8 @@ function openVehicle() {
   width: 58px;
   /* #ifdef APP && VUE3-VAPOR */
   margin-right: 12px;
+  /* H5's 48px photo occupies a 52px line box including its baseline. */
+  margin-bottom: 4px;
   /* #endif */
   flex-shrink: 0;
   border-radius: var(--mobile-control-radius);

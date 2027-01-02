@@ -59,7 +59,9 @@ for (const platform of ['APP_HARMONY', 'APP_ANDROID']) test(platform + ' both ex
 
 for (const platform of ['APP_HARMONY', 'APP_ANDROID']) test(platform + ' uses the grouped web label, picker, note and submit dimensions without adding a keyboard inset', () => {
   const { sections, remarkHeight, footer, submitLabel } = mount(platform).styles.value
-  assert.equal(sections.paddingTop, '16px')
+  // The shared sheet mixin owns both vertical insets at every safe width.
+  assert.equal(sections.paddingTop, undefined)
+  assert.match(source, /\.expense-sheet__sections\s*\{[^}]*native-layout\.sheet-content-insets\(12px, 16px\)/)
   assert.equal(sections['--mobile-field-label-size'], '14px')
   assert.equal(sections['--mobile-field-label-line-height'], '20px')
   assert.equal(sections['--mobile-field-label-weight'], '500')

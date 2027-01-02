@@ -134,7 +134,6 @@ uni-scroll-view .uni-scroll-view {
 /* #ifdef APP && VUE3-VAPOR */
 /* Match the H5 driver-content gap on Vapor, where grid gap is unavailable. */
 .driver-card { margin-bottom: 12px; }
-.section-title { margin-bottom: 8px; }
 /* #endif */
 
 @if meta.mixin-exists('glass-panels', 'workspace') {
@@ -165,8 +164,6 @@ uni-scroll-view .uni-scroll-view {
   --mobile-picker-inner-height: 46px;
 }
 .driver-operation-heading { margin-bottom: 12px; }
-.driver-evidence-heading { --mobile-section-heading-gap: 0px; margin-bottom: 12px; }
-.driver-evidence-title { margin-bottom: 0; }
 .driver-evidence-copy { margin-bottom: 12px; }
 /* Keep the same text and divider origins as a 12px web inset plus the
    compact card edge. The absolute divider leaves the row height intact. */

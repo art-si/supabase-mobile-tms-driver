@@ -258,8 +258,8 @@ async function showRecords() {
         </template>
         <template v-else>
           <text v-if="linkUnavailable" class="driver-copy" role="status">当前运单无法关联报备，请联系调度确认。</text>
-          <view class="driver-heading exception-list-head">
-            <MobileSectionHeading class="section-title exception-list-title" icon="notice" title="最近报备" />
+          <view class="driver-heading exception-list-head mobile-section-heading-row">
+            <MobileSectionHeading inline class="section-title exception-list-title" icon="notice" title="最近报备" />
             <MobileLoadingStatus
               v-if="loading"
               class="exception-refresh"
@@ -315,8 +315,6 @@ async function showRecords() {
 /* Match the 46px picker plus its two 1px edges, including the clear target. */
 .exception-select { --mobile-touch-min: 48px; min-height: 48px; }
 .exception-time-field { margin-bottom: 0; }
-.exception-list-head { margin-bottom: 12px; }
-.exception-list-title { margin-bottom: 0; }
 .exception-empty { padding: 16px; }
 .exception-actions { flex-direction: row; }
 .exception-actions__submit { margin-left: 8px; }
